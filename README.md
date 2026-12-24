@@ -1,1 +1,100 @@
-# connex-ops
+# CONNEX Operations Platform (v0.3)
+
+Web app for the CONNEX Africa clearing and forwarding team. Next.js in front, **Supabase** behind: logins (Auth), data (PostgreSQL) and documents (Storage).
+
+## Set up
+
+You need a Supabase project and, to run it on a computer, Node.js 22 or newer.
+
+**1. Create the database.** In Supabase open SQL Editor > New query, paste the file and press Run.
+
+| Your project | Run |
+| --- | --- |
+| New and empty | `supabase/paste-in/1_NEW_PROJECT.sql` |
+| You already ran the December 14 file | `supabase/paste-in/3_ONLY_IF_YOU_ALREADY_RAN_THE_DECEMBER_14_FILE.sql` |
+| Test project, with 5 sample shipments | also `2_OPTIONAL_SAMPLE_DATA.sql`, after file 1 |
+
+Do not put sample data in the project you will use for real work: nothing can be deleted, only archived.
+
+**2. Switch off public sign-ups.** Authentication > Sign In / Providers > turn off "Allow new users to sign up".
+
+**3. Make yourself the first manager.** Follow the three lines in `supabase/paste-in/4_MAKE_YOURSELF_MANAGER.sql`.
+
+**4. Give the app its three values.** The address is under the Connect button; the two keys are under Settings > API Keys.
+
+| Name | Value |
+| --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL` | Project URL |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Publishable key |
+| `SUPABASE_SECRET_KEY` | Secret key. It bypasses every permission: never share it or put it in GitHub |
+
+*Online:* enter them in the settings of your web host **before** the first build. Any host that runs Next.js works.
+
+*On a computer:* copy `.env.example` to `.env.local`, fill it in, then run these and open http://localhost:3000.
+
+```bash
+npm install
+```
+
+```bash
+npm run build
+```
+
+```bash
+npm start
+```
+
+**5. First day in the app**
+
+1. Limits & thresholds: replace the placeholder approval limits, exchange rates and service targets.
+2. Import register: choose the Excel register. You see what will happen before it is saved.
+3. Staff & logins: officers from the register are listed without a login. Add their email, then create it.
+4. Customers: check the price lists that came with the register.
+
+## Dropping a folder
+
+Papers may be PDF, scans, photos, Word, Excel, emails (.eml) or zip files. For each shipment the system:
+
+- sorts the papers by BL / AWB, declaration, container or file number, and names each type;
+- finds the open file they belong to, or prepares a new one with customer and officer;
+- fills in BL, vessel, ports, dates, shipper, cargo, packages, weight, HS codes, containers, sizes and seals;
+- completes the steps that a dated paper proves (permit, BOE, assessment, duty receipt, release, POD);
+- can prepare a draft duty payment from the assessment.
+
+Nothing is saved until an employee has checked it, and what is already on a file is never overwritten by itself. Papers are read in the employee's browser; no outside reading service is used. Clear PDFs read well. Poor scans need more typing, and handwriting is not read.
+
+## Who can do what
+
+| Role | Can |
+| --- | --- |
+| Viewer | Read only |
+| Officer | Work on any file, request payments and cash |
+| Desk Lead | Also approve and reject, within limits |
+| Finance | Also record payments and issue cash |
+| Operations Manager, Managing Director, Admin | Also archive, manage staff and limits, see the change log |
+
+The database enforces these rules, not only the screens:
+
+- Nobody approves their own payment request or cash advance.
+- Approvals must be within the role's limit. Other currencies are converted with the `fx_to_ghs` setting.
+- Payee and amount are frozen once a request is submitted.
+- Nothing is deleted. Rows are archived, and every change is logged.
+
+**The limits and exchange rates are placeholders. Set the real ones in Limits & thresholds before live use.**
+
+## For developers
+
+The look of every screen follows `DESIGN.md`. `REVIEW.md` lists every feature and what was fixed.
+
+| Command | What it does |
+| --- | --- |
+| `npm run db:start` | Local Supabase (needs Docker) |
+| `npm run db:reset` | Rebuild it from `supabase/migrations` and `seed.sql` |
+| `npm run db:types` | Regenerate `src/lib/database.types.ts` |
+| `npm run typecheck` | Type check |
+| `npm test` | Tests of the document and Excel readers |
+| `npm run test:security` | Tries to break the permission rules through the API. Local stack only |
+
+A nightly job in the database marks unpaid invoices and unretired cash as overdue, if the `pg_cron` extension is available. The screens work this out themselves, so nothing breaks without it.
+
+Finance figures are hidden from other roles on the Finance page only. Active staff can still see the price and margin of a single file.

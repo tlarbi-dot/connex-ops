@@ -1,0 +1,80 @@
+import { paymentStep, cashStep, invoiceStep } from '@/app/actions';
+import { Field, Popover, Back } from './form';
+import { FileField } from './FileField';
+import { canPay, canReject, limitFor, type Role } from '@/lib/roles';
+import type { Tables } from '@/lib/database.types';
+import { SubmitButton } from '@/components/SubmitButton';
+
+type PR = Pick<Tables<'payment_requests'>, 'id' | 'status' | 'amount' | 'currency' | 'requested_by'>;
+type CA = Pick<Tables<'cash_advances'>, 'id' | 'status' | 'amount' | 'officer_id' | 'approved_by'>;
+
+function Hidden({ id, step, back }: { id: string; step: string; back: string }) {
+  return <><input type="hidden" name="id" value={id} /><input type="hidden" name="step" value={step} /><Back to={back} /></>;
+}
+
+export function PaymentActions({ p, meId, role, settings, back }: { p: PR; meId: string; role: Role; settings: Record<string, unknown>; back: string }) {
+  const rates = (settings['fx_to_ghs'] as Record<string, number> | undefined) ?? { GHS: 1 };
+  const limit = limitFor(settings, 'authority.payment_request', role);
+  const mine = p.requested_by === meId;
+  const within = limit === null || p.amount * (rates[p.currency] ?? Infinity) <= limit;
+  return (
+    <div className="actions-cell">
+      {p.status === 'Draft' && <form action={paymentStep}><Hidden id={p.id} step="submit" back={back} /><SubmitButton className="btn sm pri">Submit</SubmitButton></form>}
+      {p.status === 'Submitted' && !mine && within && (limit === null || limit > 0) && (
+        <form action={paymentStep}><Hidden id={p.id} step="approve" back={back} /><SubmitButton className="btn sm acc">Approve</SubmitButton></form>)}
+      {p.status === 'Submitted' && !mine && !within && (limit ?? 0) > 0 && <span className="xs muted" title="Above your approval limit">Above your limit</span>}
+      {p.status === 'Submitted' && mine && <span className="xs muted">Waiting for approval</span>}
+      {p.status === 'Submitted' && !mine && canReject(role) && (
+        <Popover label="Reject">
+          <form action={paymentStep} className="stack"><Hidden id={p.id} step="reject" back={back} />
+            <Field label="Reason" name="reason" required /><SubmitButton className="btn danger">Reject</SubmitButton></form>
+        </Popover>)}
+      {p.status === 'Approved' && canPay(role) && (
+        <Popover label="Record payment" cls="btn sm acc">
+          <form action={paymentStep} className="stack"><Hidden id={p.id} step="pay" back={back} />
+            <Field label="Paid by (method)" name="payment_method" placeholder="Bank transfer, mobile money, cheque no." required />
+            <SubmitButton className="btn acc">Mark paid</SubmitButton></form>
+        </Popover>)}
+      {p.status === 'Paid' && (
+        <Popover label="Add receipt">
+          <form action={paymentStep} className="stack"><Hidden id={p.id} step="receipt" back={back} />
+            <FileField label="Receipt file" name="receipt" required />
+            <SubmitButton className="btn pri">Save receipt</SubmitButton></form>
+        </Popover>)}
+    </div>
+  );
+}
+
+export function CashActions({ c, meId, role, settings, back }: { c: CA; meId: string; role: Role; settings: Record<string, unknown>; back: string }) {
+  const limit = limitFor(settings, 'authority.cash_advance', role);
+  const canApprove = !c.approved_by && c.officer_id !== meId && (limit === null || (limit > 0 && c.amount <= limit));
+  return (
+    <div className="actions-cell">
+      {c.status === 'Requested' && canApprove && <form action={cashStep}><Hidden id={c.id} step="approve" back={back} /><SubmitButton className="btn sm acc">Approve</SubmitButton></form>}
+      {c.status === 'Requested' && c.approved_by && canPay(role) && <form action={cashStep}><Hidden id={c.id} step="issue" back={back} /><SubmitButton className="btn sm acc">Issue cash</SubmitButton></form>}
+      {c.status === 'Requested' && !c.approved_by && !canApprove && <span className="xs muted">Waiting for approval</span>}
+      {(c.status === 'Issued' || c.status === 'Overdue') && (c.officer_id === meId || canPay(role)) && (
+        <Popover label="Retire" cls={c.status === 'Overdue' ? 'btn sm acc' : 'btn sm'}>
+          <form action={cashStep} className="stack"><Hidden id={c.id} step="retire" back={back} />
+            <Field label="Amount spent (GHS)" name="amount_spent" type="number" min="0" required />
+            <Field label="Balance returned" name="balance_returned" type="number" min="0" hint="Leave empty: the rest of the advance" />
+            <FileField label="Receipts" name="receipts" multiple />
+            <SubmitButton className="btn acc">Retire advance</SubmitButton></form>
+        </Popover>)}
+    </div>
+  );
+}
+
+export function InvoiceActions({ i, back }: { i: Pick<Tables<'invoices'>, 'id' | 'status' | 'amount' | 'amount_paid'>; back: string }) {
+  return (
+    <div className="actions-cell">
+      {i.status === 'Draft' && <form action={invoiceStep}><Hidden id={i.id} step="issue" back={back} /><SubmitButton className="btn sm pri">Issue</SubmitButton></form>}
+      {['Issued', 'Part-paid', 'Overdue'].includes(i.status) && (
+        <Popover label="Payment received">
+          <form action={invoiceStep} className="stack"><Hidden id={i.id} step="pay" back={back} />
+            <Field label="Amount received" name="amount" type="number" min="0" defaultValue={i.amount - i.amount_paid} required />
+            <SubmitButton className="btn acc">Save</SubmitButton></form>
+        </Popover>)}
+    </div>
+  );
+}

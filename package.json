@@ -1,0 +1,45 @@
+{
+  "name": "connex-ops",
+  "version": "0.3.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "db:start": "supabase start",
+    "db:reset": "supabase db reset",
+    "db:types": "supabase gen types typescript --local > src/lib/database.types.ts",
+    "admin": "node --env-file=.env.local scripts/create-admin.mjs",
+    "test": "node --import ./tests/ts-paths.mjs --test tests/*.test.ts",
+    "reader": "node scripts/copy-reader.mjs",
+    "predev": "npm run -s reader",
+    "prebuild": "npm run -s reader",
+    "test:security": "node --env-file=.env.local tests/security.mjs"
+  },
+  "dependencies": {
+    "@fontsource/ibm-plex-mono": "^5.3.2",
+    "@fontsource/ibm-plex-sans": "^5.3.1",
+    "@fontsource/ibm-plex-sans-condensed": "^5.3.1",
+    "@supabase/ssr": "0.12.7",
+    "@supabase/supabase-js": "2.121.0",
+    "@tesseract.js-data/eng": "^1.0.0",
+    "fflate": "^0.8.4",
+    "next": "16.5.3",
+    "pdfjs-dist": "^6.5.438",
+    "react": "19",
+    "react-dom": "19",
+    "server-only": "0.0.1",
+    "tesseract.js": "^7.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "22",
+    "@types/react": "19",
+    "@types/react-dom": "19",
+    "supabase": "2.122.1",
+    "typescript": "5"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

@@ -1,0 +1,40 @@
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { requireMe } from '@/lib/auth';
+import { db } from '@/lib/supabase/server';
+import { fmtDate, money } from '@/lib/format';
+import { updateCustomer } from '@/app/actions';
+import { Back } from '@/components/form';
+import { PageHead, Empty, Pill, StageMini } from '@/components/ui';
+import { RateCard } from './RateCard';
+import { canPay } from '@/lib/roles';
+import { CustomerFields } from '../CustomerFields';
+import { every, formDefaults, loadSettings, isId, ok } from '@/lib/data';
+import { Table } from '@/components/Table';
+import { SubmitButton } from '@/components/SubmitButton';
+
+export const metadata = { title: 'Customer' };
+
+export default async function CustomerPage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
+  if (!isId(params.id)) notFound();
+  const me = await requireMe();
+  const sb = db();
+  const [{ data: c }, files, settings] = ok(await Promise.all([
+    sb.from('customers').select('*').eq('id', params.id).maybeSingle(),
+    every((a, b) => sb.from('shipments').select('id, file_ref, service_type, status, eta, margin, currency, cargo_description').eq('customer_id', params.id).eq('archived', false).order('created_at', { ascending: false }).order('id').range(a, b)),
+    loadSettings(),
+  ]));
+  if (!c) notFound();
+  return (
+    <>
+      <PageHead title={c.name} crumb={<Link href="/customers">Customers</Link>} sub={<span className="row"><Pill v={c.risk_rating}>{c.risk_rating} risk</Pill>{c.prepayment_required && <Pill cls="warn">Prepayment required</Pill>}</span>} />
+      <section className="card"><div className="sec-head"><h2>Files</h2><span className="pill mute">{files.length}</span></div>
+        {!files.length ? <Empty>No files yet.</Empty> : (
+          <Table><thead><tr><th>File</th><th>Cargo</th><th>Stage</th><th>ETA</th><th className="r">Margin</th></tr></thead>
+            <tbody>{files.map((f) => <tr key={f.id} className="hover"><td><Link className="mono go" href={`/shipments/${f.id}`}>{f.file_ref}</Link></td><td className="wrap">{f.cargo_description ?? '—'}</td><td><StageMini status={f.status} /> <span className="small">{f.status}</span></td><td>{fmtDate(f.eta)}</td><td className="r">{money(f.margin, f.currency)}</td></tr>)}</tbody></Table>)}</section>
+      {canPay(me.profile.role) && <RateCard id={c.id} card={c.rate_card} currency={formDefaults(settings).currency} />}
+      <form action={updateCustomer} className="card pad stack"><input type="hidden" name="id" value={c.id} /><Back to={`/customers/${c.id}`} /><h2>Details</h2><CustomerFields c={c} /><div><SubmitButton className="btn pri">Save customer</SubmitButton></div></form>
+    </>
+  );
+}

@@ -1,0 +1,33 @@
+-- CONNEX ERP · 6/6 · Default settings (PLACEHOLDER values — the Operations Manager must confirm them)
+-- Authority limits are in GHS. null = no limit; 0 = cannot approve.
+
+insert into public.settings (key, value, description) values
+('authority.payment_request',
+ '{"currency":"GHS","limits":{"Officer":0,"Desk Lead":5000,"Finance":20000,"Operations Manager":50000,"Managing Director":null,"Admin":0,"Viewer":0}}',
+ 'Largest payment request each role may approve.'),
+('authority.cash_advance',
+ '{"currency":"GHS","limits":{"Officer":0,"Desk Lead":2000,"Finance":5000,"Operations Manager":10000,"Managing Director":null,"Admin":0,"Viewer":0}}',
+ 'Largest cash advance each role may approve.'),
+('authority.cost_write_off',
+ '{"currency":"GHS","limits":{"Officer":0,"Desk Lead":0,"Finance":1000,"Operations Manager":5000,"Managing Director":null,"Admin":0,"Viewer":0}}',
+ 'Largest unbillable cost each role may write off.'),
+('authority.quote_discount',
+ '{"unit":"percent","limits":{"Officer":0,"Desk Lead":5,"Finance":0,"Operations Manager":10,"Managing Director":null,"Admin":0,"Viewer":0}}',
+ 'Largest discount off the standard rate each role may give.'),
+('authority.credit_extension',
+ '{"unit":"days","limits":{"Officer":0,"Desk Lead":0,"Finance":15,"Operations Manager":30,"Managing Director":null,"Admin":0,"Viewer":0}}',
+ 'Extra credit days each role may grant a customer.'),
+('cost_variance_pct', '10',
+ 'Flag a cost line when actual differs from estimate by more than this %.'),
+('invoicing_days_after_delivery', '2',
+ 'Invoice must be issued within this many days of delivery.'),
+('cash_advance_retire_hours', '48',
+ 'Cash advances must be retired within this many hours of issue.'),
+('thresholds.free_time', '{"amber_days":3,"red_days":1}',
+ 'Container free time: amber at ≤ 3 days left, red at ≤ 1 day left (or passed).'),
+('thresholds.payment_deadline', '{"amber_hours":48,"red_hours":24}',
+ 'Open payment requests: amber within 48 h of deadline, red within 24 h (or passed).'),
+('thresholds.next_action', '{"amber_hours":0,"red_hours":24}',
+ 'Next action: amber once due, red when 24 h overdue.'),
+('thresholds.invoice_overdue', '{"amber_days":0,"red_days":14}',
+ 'Customer invoices: amber once past due, red when 14 days past due.');

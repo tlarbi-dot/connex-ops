@@ -1,0 +1,689 @@
+'use server';
+
+import { redirect } from 'next/navigation';
+import { cookies } from 'next/headers';
+import { randomBytes } from 'crypto';
+import { db } from '@/lib/supabase/server';
+import { adminDb } from '@/lib/supabase/admin';
+import { requireMe } from '@/lib/auth';
+import { canPay, isManager } from '@/lib/roles';
+import { act, backPath, bool, date, dateTime, file, files, friendly, go, num, oneOf, str, type SB } from '@/lib/action';
+import type { Uploaded } from '@/lib/upload';
+import { converter } from '@/lib/metrics';
+import { isId, loadSettings } from '@/lib/data';
+import { BOE_STATUSES, ENUMS, PERMIT_STATUSES, CURRENCIES, STAGES, WAITING_ON, type Stage } from '@/lib/constants';
+import type { Json, TablesInsert, TablesUpdate } from '@/lib/database.types';
+
+const stored = (u: Uploaded) => ({ file_path: u.path, file_name: u.name, file_size: u.size, sha256: u.sha256 || null });
+
+/** Records an uploaded file as a document and returns its id. */
+async function saveDocument(sb: SB, shipmentId: string | null, u: Uploaded, docType: TablesInsert<'documents'>['doc_type'], me: string) {
+  const { data, error } = await sb.from('documents').insert({
+    shipment_id: shipmentId, doc_type: docType, ...stored(u), uploaded_by: me, received_at: new Date().toISOString(), status: 'Received',
+  }).select('id').single();
+  return error ? { error } : { id: data.id };
+}
+
+/** Keeps the file's cost and invoiced totals in step. Cost lines are in GHS; totals are in the file's own currency. */
+async function syncTotals(sb: SB, shipmentId: string) {
+  const [{ data: s }, { data: costs }, { data: invs }, settings] = await Promise.all([
+    sb.from('shipments').select('currency').eq('id', shipmentId).single(),
+    sb.from('cost_lines').select('estimated_amount, actual_amount').eq('shipment_id', shipmentId).eq('archived', false),
+    sb.from('invoices').select('amount, currency').eq('shipment_id', shipmentId).eq('archived', false),
+    loadSettings(),
+  ]);
+  const conv = converter(settings, s?.currency ?? 'GHS');
+  const total = (xs: number[]) => Math.round(xs.reduce((a, x) => a + x, 0) * 100) / 100;
+  const patch: TablesUpdate<'shipments'> = {};
+  if (costs?.length) {
+    patch.estimated_cost = total(costs.map((c) => conv(c.estimated_amount, 'GHS')));
+    if (costs.some((c) => c.actual_amount != null)) patch.actual_cost = total(costs.map((c) => conv(c.actual_amount, 'GHS')));
+  }
+  if (invs?.length) patch.invoiced_amount = total(invs.map((i) => conv(i.amount, i.currency)));
+  if (Object.keys(patch).length) await sb.from('shipments').update(patch).eq('id', shipmentId);
+}
+
+// ── Auth ──────────────────────────────────────────────────────────────────
+export async function login(fd: FormData) {
+  const email = str(fd, 'email')?.toLowerCase();
+  const password = str(fd, 'password');
+  if (!email || !password) go('/login', 'err', 'Enter your email and password.');
+  const sb = db();
+  const { data: auth, error } = await sb.auth.signInWithPassword({ email, password });
+  if (error) go('/login', 'err', 'Wrong email or password.');
+  const { data: p } = await sb.from('profiles').select('active, archived').eq('user_id', auth.user.id).maybeSingle();
+  if (!p || !p.active || p.archived) {
+    await sb.auth.signOut();
+    go('/login', 'err', 'Your account is not active yet. Ask the Operations Manager to activate it.');
+  }
+  redirect('/dashboard');
+}
+
+export async function logout() {
+  await db().auth.signOut();
+  redirect('/login');
+}
+
+export async function changePassword(fd: FormData) {
+  const pw = str(fd, 'password');
+  if (!pw || pw.length < 10) go('/account', 'err', 'Use at least 10 characters.');
+  if (pw !== str(fd, 'confirm')) go('/account', 'err', 'The two passwords do not match.');
+  const { error } = await db().auth.updateUser({ password: pw, data: { must_change_password: false } });
+  if (error) go('/account', 'err', error.message);
+  go('/account', 'ok', 'Password changed.');
+}
+
+export async function updateMyProfile(fd: FormData) {
+  const me = await requireMe();
+  await act(fd, '/account', 'Saved.', async (sb) => (await sb.from('profiles').update({ full_name: str(fd, 'full_name') ?? me.profile.full_name, phone: str(fd, 'phone') }).eq('id', me.profile.id)).error);
+}
+
+// ── Shipments ─────────────────────────────────────────────────────────────
+const TEXT = ['bl_or_awb_no', 'shipping_line_or_airline', 'vessel_or_flight', 'voyage', 'port_of_loading', 'port_of_discharge', 'cargo_description', 'declaration_no',
+  'assigned_officer_id', 'desk_lead_id', 'shipper', 'container_spec', 'permit_agencies', 'regime', 'register_remarks'] as const;
+const NUMBERS = ['packages', 'weight_kg', 'quoted_amount', 'estimated_cost', 'free_days', 'truck_delay_days'] as const;
+const DATES = ['eta', 'ata', 'etd', 'pre_alert_on', 'opened_on', 'permits_applied_on', 'permits_approved_on', 'exemption_applied_on', 'exemption_approved_on', 'boe_submitted_on', 'boe_assessed_on',
+  'duty_paid_on', 'line_requested_on', 'line_paid_on', 'trucks_requested_on', 'trucks_received_on', 'cleared_on', 'delivered_at', 'invoiced_at', 'invoice_sent_on', 'closed_at'] as const;
+const STAMPS = new Set(['delivered_at', 'invoiced_at', 'closed_at']);
+
+/** Only the boxes that are on the form are changed, so each desk can save its own part. */
+function shipmentFields(fd: FormData): TablesUpdate<'shipments'> {
+  const out: Record<string, unknown> = {};
+  for (const k of TEXT) if (fd.has(k)) out[k] = str(fd, k);
+  for (const k of NUMBERS) if (fd.has(k)) out[k] = num(fd, k);
+  // A stage date that did not change keeps its exact time.
+  for (const k of DATES) if (fd.has(k) && !(STAMPS.has(k) && date(fd, k) === str(fd, `was_${k}`))) out[k] = date(fd, k);
+  if (fd.has('mode')) out.mode = oneOf(fd, 'mode', ENUMS.mode);
+  if (fd.has('currency')) out.currency = str(fd, 'currency') ?? 'GHS';
+  if (fd.has('hs_codes')) out.hs_codes = (str(fd, 'hs_codes') ?? '').split(/[\s,;]+/).filter(Boolean);
+  if (fd.has('permit_status')) out.permit_status = oneOf(fd, 'permit_status', PERMIT_STATUSES);
+  if (fd.has('exemption_status')) out.exemption_status = oneOf(fd, 'exemption_status', PERMIT_STATUSES);
+  if (fd.has('boe_status')) out.boe_status = oneOf(fd, 'boe_status', BOE_STATUSES);
+  return out as TablesUpdate<'shipments'>;
+}
+
+/** Other files with the same BL / AWB, shown while a new file is typed in. */
+export async function findSameBl(bl: string): Promise<{ id: string; file_ref: string; customer: string; status: string }[]> {
+  await requireMe();
+  const v = bl.trim().toUpperCase().replace(/\s+/g, ' ');
+  if (v.length < 5) return [];
+  const { data } = await db().from('shipment_facts').select('id, file_ref, customer_name, status').eq('bl_or_awb_no', v).limit(5);
+  return (data ?? []).map((s) => ({ id: s.id!, file_ref: s.file_ref!, customer: s.customer_name!, status: s.status! }));
+}
+
+export async function createShipment(fd: FormData) {
+  await requireMe();
+  const customer = str(fd, 'customer_id');
+  const service = oneOf(fd, 'service_type', ENUMS.service);
+  if (!customer || !service) go('/shipments/new', 'err', 'Choose the customer and the service.');
+  const { data, error } = await db().from('shipments')
+    .insert({ ...shipmentFields(fd), customer_id: customer, service_type: service, file_ref: '' as string, next_action: str(fd, 'next_action'), next_action_due: dateTime(fd, 'next_action_due'), next_action_owner_id: str(fd, 'next_action') ? str(fd, 'assigned_officer_id') : null } as TablesInsert<'shipments'>)
+    .select('id, file_ref').single();
+  if (error) go('/shipments/new', 'err', friendly(error));
+  go(`/shipments/${data.id}`, 'ok', `File ${data.file_ref} opened.`);
+}
+
+export async function updateShipment(fd: FormData) {
+  const id = str(fd, 'id')!;
+  await act(fd, `/shipments/${id}`, 'File updated.', async (sb) => {
+    const e = (await sb.from('shipments').update(shipmentFields(fd)).eq('id', id)).error;
+    if (!e && fd.has('currency') && str(fd, 'currency') !== str(fd, 'was_currency')) await syncTotals(sb, id);
+    return e;
+  });
+}
+
+// ── Working steps ─────────────────────────────────────────────────────────
+/** Start, finish (with a date), undo or skip one step. Finishing fills the date on the file; the database moves the stage. */
+export async function stepAction(fd: FormData) {
+  const id = str(fd, 'id')!, step = str(fd, 'step')!, todo = str(fd, 'do');
+  const said = todo === 'start' ? 'Started. The clock is running.' : todo === 'skip' ? 'Marked as not needed.' : todo === 'undo' ? 'Step opened again.' : 'Step done.';
+  await act(fd, `/shipments/${id}?tab=steps`, said, async (sb) => {
+    if (todo === 'start') return (await sb.from('shipment_steps').upsert({ shipment_id: id, step, started_at: new Date().toISOString(), skipped: false }, { onConflict: 'shipment_id,step' })).error;
+    if (todo === 'skip') return (await sb.from('shipment_steps').upsert({ shipment_id: id, step, skipped: true, note: str(fd, 'note') }, { onConflict: 'shipment_id,step' })).error;
+    const { data: w, error } = await sb.from('work_steps').select('key, date_column').eq('key', step).single();
+    if (error) return error;
+    if (!(DATES as readonly string[]).includes(w.date_column)) return { message: 'This step cannot be recorded here.' };
+    const today = new Date().toISOString();
+    const day = date(fd, 'date');
+    if (day && day > today.slice(0, 10)) return { message: 'A step cannot be finished in the future. Check the date.' };
+    const value = todo === 'undo' ? null : STAMPS.has(w.date_column) && (!day || day === today.slice(0, 10)) ? today : day ?? today.slice(0, 10);
+    if (todo === 'undo') { const e = (await sb.from('shipment_steps').update({ skipped: false }).eq('shipment_id', id).eq('step', step)).error; if (e) return e; }
+    return (await sb.from('shipments').update({ [w.date_column]: value } as TablesUpdate<'shipments'>).eq('id', id)).error;
+  });
+}
+
+export async function setWaiting(fd: FormData) {
+  const id = str(fd, 'id')!, on = oneOf(fd, 'waiting_on', WAITING_ON);
+  await act(fd, `/shipments/${id}`, on ? `Marked as waiting on ${on.toLowerCase()}.` : 'No longer waiting.', async (sb) =>
+    (await sb.from('shipments').update({ waiting_on: on, blocked_reason: on ? str(fd, 'blocked_reason') : null }).eq('id', id)).error);
+}
+
+export async function addComment(fd: FormData) {
+  const me = await requireMe();
+  const id = str(fd, 'id')!, body = str(fd, 'body');
+  if (!body) go(backPath(fd, `/shipments/${id}?tab=activity`), 'err', 'Write a comment first.');
+  await act(fd, `/shipments/${id}?tab=activity`, 'Comment added.', async (sb) => (await sb.from('comments').insert({ shipment_id: id, body: body.slice(0, 4000), desk: me.profile.desk })).error);
+}
+
+/** The same change on many files at once, from the Shipments list. */
+export async function bulkUpdate(fd: FormData) {
+  const ids = fd.getAll('ids').map(String).filter(isId).slice(0, 200);
+  if (!ids.length) go(backPath(fd, '/shipments'), 'err', 'Tick at least one file.');
+  const patch: TablesUpdate<'shipments'> = {};
+  const officer = str(fd, 'bulk_officer');
+  if (officer) patch.assigned_officer_id = officer === 'none' ? null : officer;
+  for (const k of ['eta', 'ata', 'trucks_requested_on', 'trucks_received_on'] as const) if (str(fd, 'bulk_field') === k && date(fd, 'bulk_date')) patch[k] = date(fd, 'bulk_date');
+  if (!Object.keys(patch).length) go(backPath(fd, '/shipments'), 'err', 'Choose an officer or a date to set.');
+  await act(fd, '/shipments', `${ids.length} file${ids.length > 1 ? 's' : ''} updated.`, async (sb) => (await sb.from('shipments').update(patch).in('id', ids)).error);
+}
+
+export async function updateNextAction(fd: FormData) {
+  const id = str(fd, 'id')!;
+  await act(fd, `/shipments/${id}`, 'Next action saved.', async (sb) => (await sb.from('shipments').update({
+    next_action: str(fd, 'next_action'), next_action_owner_id: str(fd, 'next_action_owner_id'),
+    next_action_due: dateTime(fd, 'next_action_due'), delay_reason: str(fd, 'delay_reason'),
+  }).eq('id', id)).error);
+}
+
+export async function advanceShipment(fd: FormData) {
+  const me = await requireMe();
+  const id = str(fd, 'id')!;
+  const status = oneOf(fd, 'status', STAGES) as Stage | null;
+  if (!status) go(backPath(fd, `/shipments/${id}`), 'err', 'Choose the stage.');
+  await act(fd, `/shipments/${id}`, `Moved to ${status}.`, async (sb) => {
+    let evidence: string | null = str(fd, 'evidence_file_id');
+    const f = file(fd, 'evidence');
+    if (f) {
+      const r = await saveDocument(sb, id, f, oneOf(fd, 'evidence_type', ENUMS.docType) ?? 'Other', me.profile.id);
+      if (r.error) return r.error;
+      evidence = r.id!;
+    }
+    return (await sb.rpc('advance_shipment', { p_shipment_id: id, p_status: status, p_note: str(fd, 'note') ?? undefined, p_evidence_file_id: evidence ?? undefined })).error;
+  });
+}
+
+export async function archiveShipment(fd: FormData) {
+  const id = str(fd, 'id')!;
+  await act(fd, '/shipments', 'File archived.', async (sb) => (await sb.from('shipments').update({ archived: true }).eq('id', id)).error);
+}
+
+// ── Containers ────────────────────────────────────────────────────────────
+export async function addContainer(fd: FormData) {
+  const sid = str(fd, 'shipment_id')!;
+  const nos = (str(fd, 'container_no') ?? '').split(/[\s,;]+/).filter(Boolean);
+  if (!nos.length) go(backPath(fd), 'err', 'Enter at least one container number.');
+  await act(fd, `/shipments/${sid}?tab=containers`, `${nos.length} container${nos.length > 1 ? 's' : ''} added.`, async (sb) =>
+    (await sb.from('containers').insert(nos.map((n) => ({
+      shipment_id: sid, container_no: n, size_type: str(fd, 'size_type'), seal_no: nos.length === 1 ? str(fd, 'seal_no') : null,
+      discharge_date: date(fd, 'discharge_date'), free_days: num(fd, 'free_days'),
+    })))).error);
+}
+
+export async function updateContainer(fd: FormData) {
+  const id = str(fd, 'id')!;
+  await act(fd, '/dashboard', 'Container updated.', async (sb) => (await sb.from('containers').update({
+    size_type: str(fd, 'size_type'), seal_no: str(fd, 'seal_no'), discharge_date: date(fd, 'discharge_date'), free_days: num(fd, 'free_days'),
+    released_at: dateTime(fd, 'released_at'), gated_out_at: dateTime(fd, 'gated_out_at'), empty_return_due: date(fd, 'empty_return_due'),
+    empty_returned_at: dateTime(fd, 'empty_returned_at'), demurrage_cost: num(fd, 'demurrage_cost'), detention_cost: num(fd, 'detention_cost'),
+  }).eq('id', id)).error);
+}
+
+// ── Documents ─────────────────────────────────────────────────────────────
+export async function addDocument(fd: FormData) {
+  const me = await requireMe();
+  const sid = str(fd, 'shipment_id');
+  const type = oneOf(fd, 'doc_type', ENUMS.docType);
+  if (!type) go(backPath(fd), 'err', 'Choose the document type.');
+  await act(fd, `/shipments/${sid}?tab=documents`, 'Document saved.', async (sb) => {
+    const f = file(fd, 'file');
+    const status = f ? 'Received' : oneOf(fd, 'status', ENUMS.docStatus) ?? 'Missing';
+    return (await sb.from('documents').insert({
+      shipment_id: sid, doc_type: type, is_original: bool(fd, 'is_original'), ...(f ? stored(f) : {}), status,
+      received_at: status === 'Missing' ? null : new Date().toISOString(), uploaded_by: f ? me.profile.id : null,
+    })).error;
+  });
+}
+
+export async function attachFile(fd: FormData) {
+  const me = await requireMe();
+  const id = str(fd, 'id')!;
+  const f = file(fd, 'file');
+  if (!f) go(backPath(fd), 'err', 'Choose a file.');
+  await act(fd, '/dashboard', 'File attached.', async (sb) => {
+    const { data: doc } = await sb.from('documents').select('status').eq('id', id).single();
+    return (await sb.from('documents').update({ ...stored(f), uploaded_by: me.profile.id, received_at: new Date().toISOString(), status: doc?.status === 'Missing' ? 'Received' : doc?.status }).eq('id', id)).error;
+  });
+}
+
+export async function setDocumentStatus(fd: FormData) {
+  const id = str(fd, 'id')!;
+  const status = oneOf(fd, 'status', ENUMS.docStatus)!;
+  await act(fd, '/dashboard', `Document marked ${status}.`, async (sb) => (await sb.from('documents').update({
+    status, rejection_reason: status === 'Rejected' ? str(fd, 'rejection_reason') : null,
+    received_at: status === 'Missing' ? null : undefined,
+  }).eq('id', id)).error);
+}
+
+export async function takeDocument(fd: FormData) {
+  const me = await requireMe();
+  const purpose = str(fd, 'purpose');
+  if (!purpose) go(backPath(fd), 'err', 'Say why you are taking the document.');
+  await act(fd, '/dashboard', 'Recorded: you have the document.', async (sb) => (await sb.from('document_custody').insert({ document_id: str(fd, 'document_id')!, taken_by: me.profile.id, purpose })).error);
+}
+
+export async function returnDocument(fd: FormData) {
+  await act(fd, '/dashboard', 'Document returned.', async (sb) => (await sb.from('document_custody').update({ returned_at: new Date().toISOString() }).eq('id', str(fd, 'id')!)).error);
+}
+
+// ── Handovers ─────────────────────────────────────────────────────────────
+export async function createHandover(fd: FormData) {
+  const me = await requireMe();
+  const sid = str(fd, 'shipment_id')!;
+  const items = (str(fd, 'items') ?? '').split('\n').map((s) => s.trim()).filter(Boolean);
+  const checklist = items.map((item, i) => ({ item, ok: fd.get(`ok_${i}`) === 'on' || !fd.has('items_checked') }));
+  const missing = checklist.filter((c) => !c.ok).map((c) => c.item);
+  await act(fd, `/shipments/${sid}?tab=documents`, 'Handover recorded.', async (sb) => (await sb.from('handovers').insert({
+    shipment_id: sid, from_user: me.profile.id, to_user: str(fd, 'to_user')!, checklist,
+    missing_items: [str(fd, 'missing_items'), ...missing].filter(Boolean).join('; ') || null,
+    correction_owner_id: str(fd, 'correction_owner_id'), resubmission_due: dateTime(fd, 'resubmission_due'),
+  })).error);
+}
+
+export async function confirmHandover(fd: FormData) {
+  await act(fd, '/dashboard', 'Receipt confirmed.', async (sb) => (await sb.from('handovers').update({ received_confirmed_at: new Date().toISOString() }).eq('id', str(fd, 'id')!)).error);
+}
+
+// ── Payment requests ──────────────────────────────────────────────────────
+export async function createPaymentRequest(fd: FormData) {
+  const me = await requireMe();
+  const sid = str(fd, 'shipment_id')!;
+  const amount = num(fd, 'amount');
+  const payee = str(fd, 'payee');
+  const payeeType = oneOf(fd, 'payee_type', ENUMS.payee);
+  if (!amount || amount <= 0 || !payee || !payeeType) go(backPath(fd), 'err', 'Payee, type and amount are needed.');
+  const submit = fd.get('submit') === 'yes';
+  await act(fd, `/shipments/${sid}?tab=money`, submit ? 'Payment request submitted for approval.' : 'Draft saved.', async (sb) => {
+    let support = str(fd, 'supporting_doc_id');
+    const f = file(fd, 'supporting_file');
+    if (f) { const r = await saveDocument(sb, sid, f, 'Other', me.profile.id); if (r.error) return r.error; support = r.id!; }
+    return (await sb.from('payment_requests').insert({
+      shipment_id: sid, payee, payee_type: payeeType, amount, currency: str(fd, 'currency') ?? 'GHS', supporting_doc_id: support,
+      deadline: dateTime(fd, 'deadline'), consequence_if_late: str(fd, 'consequence_if_late'),
+      priority: oneOf(fd, 'priority', ENUMS.priority) ?? 'Routine', status: submit ? 'Submitted' : 'Draft',
+    })).error;
+  });
+}
+
+export async function paymentStep(fd: FormData) {
+  const me = await requireMe();
+  const id = str(fd, 'id')!;
+  const step = str(fd, 'step');
+  await act(fd, '/payments', 'Payment request updated.', async (sb) => {
+    if (step === 'submit') return (await sb.from('payment_requests').update({ status: 'Submitted' }).eq('id', id)).error;
+    if (step === 'approve') return (await sb.from('payment_requests').update({ status: 'Approved' }).eq('id', id)).error;
+    if (step === 'reject') return (await sb.from('payment_requests').update({ status: 'Rejected', rejected_reason: str(fd, 'reason') }).eq('id', id)).error;
+    if (step === 'pay') return (await sb.from('payment_requests').update({ status: 'Paid', payment_method: str(fd, 'payment_method') }).eq('id', id)).error;
+    if (step === 'receipt') {
+      const { data: pr } = await sb.from('payment_requests').select('shipment_id').eq('id', id).single();
+      const f = file(fd, 'receipt');
+      if (!f) return { message: 'Attach the receipt file.' };
+      const r = await saveDocument(sb, pr?.shipment_id ?? null, f, 'Receipt', me.profile.id);
+      if (r.error) return r.error;
+      return (await sb.from('payment_requests').update({ status: 'Receipted', receipt_doc_id: r.id }).eq('id', id)).error;
+    }
+    return { message: 'Unknown step.' };
+  });
+}
+
+// ── Cash advances ─────────────────────────────────────────────────────────
+export async function requestCash(fd: FormData) {
+  const me = await requireMe();
+  const sid = str(fd, 'shipment_id')!;
+  const amount = num(fd, 'amount');
+  const purpose = str(fd, 'purpose');
+  if (!amount || amount <= 0 || !purpose) go(backPath(fd), 'err', 'Amount and purpose are needed.');
+  await act(fd, `/shipments/${sid}?tab=money`, 'Cash advance requested.', async (sb) => (await sb.from('cash_advances').insert({
+    shipment_id: sid, officer_id: str(fd, 'officer_id') ?? me.profile.id, amount, purpose,
+  })).error);
+}
+
+export async function cashStep(fd: FormData) {
+  const me = await requireMe();
+  const id = str(fd, 'id')!;
+  const step = str(fd, 'step');
+  await act(fd, '/cash', 'Cash advance updated.', async (sb) => {
+    if (step === 'approve') return (await sb.from('cash_advances').update({ approved_by: me.profile.id }).eq('id', id)).error;
+    if (step === 'issue') return (await sb.from('cash_advances').update({ status: 'Issued' }).eq('id', id)).error;
+    if (step === 'retire') {
+      const spent = num(fd, 'amount_spent');
+      if (spent == null) return { message: 'Enter the amount spent.' };
+      const { data: ca } = await sb.from('cash_advances').select('shipment_id, amount').eq('id', id).single();
+      for (const f of files(fd, 'receipts')) {
+        const r = await saveDocument(sb, ca?.shipment_id ?? null, f, 'Receipt', me.profile.id);
+        if (r.error) return r.error;
+        const link = await sb.from('cash_advance_receipts').insert({ cash_advance_id: id, document_id: r.id! });
+        if (link.error) return link.error;
+      }
+      return (await sb.from('cash_advances').update({
+        amount_spent: spent, balance_returned: num(fd, 'balance_returned') ?? Math.max(0, (ca?.amount ?? 0) - spent), retired_at: new Date().toISOString(),
+      }).eq('id', id)).error;
+    }
+    return { message: 'Unknown step.' };
+  });
+}
+
+// ── Costs and invoices ────────────────────────────────────────────────────
+export async function addCostLine(fd: FormData) {
+  const sid = str(fd, 'shipment_id')!;
+  const category = oneOf(fd, 'category', ENUMS.cost);
+  if (!category) go(backPath(fd), 'err', 'Choose the cost category.');
+  await act(fd, `/shipments/${sid}?tab=money`, 'Cost line added.', async (sb) => {
+    const e = (await sb.from('cost_lines').insert({ shipment_id: sid, category, estimated_amount: num(fd, 'estimated_amount'), actual_amount: num(fd, 'actual_amount'), billable_to_customer: bool(fd, 'billable_to_customer'), variance_note: str(fd, 'variance_note'), payment_request_id: str(fd, 'payment_request_id') })).error;
+    if (!e) await syncTotals(sb, sid);
+    return e;
+  });
+}
+
+export async function updateCostLine(fd: FormData) {
+  const id = str(fd, 'id')!;
+  const sid = str(fd, 'shipment_id')!;
+  await act(fd, `/shipments/${sid}?tab=money`, 'Cost line updated.', async (sb) => {
+    const e = (await sb.from('cost_lines').update({ estimated_amount: num(fd, 'estimated_amount'), actual_amount: num(fd, 'actual_amount'), variance_note: str(fd, 'variance_note') }).eq('id', id)).error;
+    if (!e) await syncTotals(sb, sid);
+    return e;
+  });
+}
+
+export async function addInvoice(fd: FormData) {
+  const sid = str(fd, 'shipment_id')!;
+  const no = str(fd, 'invoice_no');
+  const amount = num(fd, 'amount');
+  if (!no || amount == null) go(backPath(fd), 'err', 'Invoice number and amount are needed.');
+  await act(fd, `/shipments/${sid}?tab=money`, `Invoice ${no} saved.`, async (sb) => {
+    const e = (await sb.from('invoices').insert({ shipment_id: sid, invoice_no: no, amount, currency: str(fd, 'currency') ?? 'GHS', invoice_date: date(fd, 'invoice_date') ?? undefined, due_date: date(fd, 'due_date'), status: fd.get('issue') === 'yes' ? 'Issued' : 'Draft' })).error;
+    if (!e) await syncTotals(sb, sid);
+    return e;
+  });
+}
+
+export async function invoiceStep(fd: FormData) {
+  const id = str(fd, 'id')!;
+  const step = str(fd, 'step');
+  await act(fd, '/dashboard', 'Invoice updated.', async (sb) => {
+    if (step === 'issue') return (await sb.from('invoices').update({ status: 'Issued' }).eq('id', id)).error;
+    if (step === 'pay') {
+      const amt = num(fd, 'amount');
+      if (!amt || amt <= 0) return { message: 'Enter the amount received.' };
+      const { data: inv } = await sb.from('invoices').select('amount_paid').eq('id', id).single();
+      return (await sb.from('invoices').update({ amount_paid: (inv?.amount_paid ?? 0) + amt }).eq('id', id)).error;
+    }
+    return { message: 'Unknown step.' };
+  });
+}
+
+// ── Transport and warehouse ───────────────────────────────────────────────
+export async function addTransportJob(fd: FormData) {
+  const sid = str(fd, 'shipment_id')!;
+  const transporter = str(fd, 'transporter');
+  if (!transporter) go(backPath(fd), 'err', 'Enter the transporter.');
+  await act(fd, `/shipments/${sid}?tab=field`, 'Transport job added.', async (sb) => (await sb.from('transport_jobs').insert({
+    shipment_id: sid, container_id: str(fd, 'container_id'), transporter, truck_no: str(fd, 'truck_no'), driver_name: str(fd, 'driver_name'),
+    driver_phone: str(fd, 'driver_phone'), rate: num(fd, 'rate'), pickup_at: dateTime(fd, 'pickup_at'), delivery_address: str(fd, 'delivery_address'),
+    status: oneOf(fd, 'status', ENUMS.transport) ?? 'Planned',
+  })).error);
+}
+
+export async function transportStep(fd: FormData) {
+  const me = await requireMe();
+  const id = str(fd, 'id')!;
+  const status = oneOf(fd, 'status', ENUMS.transport)!;
+  await act(fd, '/dashboard', `Transport job: ${status}.`, async (sb) => {
+    const patch: TablesUpdate<'transport_jobs'> = { status };
+    if (status === 'Dispatched' || status === 'In transit') patch.pickup_at = dateTime(fd, 'at') ?? new Date().toISOString();
+    if (status === 'Delivered') {
+      patch.delivered_at = dateTime(fd, 'at') ?? new Date().toISOString();
+      const f = file(fd, 'pod');
+      if (f) {
+        const { data: job } = await sb.from('transport_jobs').select('shipment_id').eq('id', id).single();
+        const r = await saveDocument(sb, job?.shipment_id ?? null, f, 'POD', me.profile.id);
+        if (r.error) return r.error;
+        patch.pod_doc_id = r.id;
+      }
+    }
+    return (await sb.from('transport_jobs').update(patch).eq('id', id)).error;
+  });
+}
+
+export async function addMovement(fd: FormData) {
+  const me = await requireMe();
+  const type = oneOf(fd, 'movement_type', ENUMS.movement);
+  const qty = num(fd, 'quantity');
+  const customer = str(fd, 'customer_id');
+  const item = str(fd, 'item');
+  if (!type || !qty || !customer || !item) go(backPath(fd, '/warehouse'), 'err', 'Customer, type, item and quantity are needed.');
+  await act(fd, '/warehouse', `${type} recorded.`, async (sb) => {
+    let photo: string | null = null;
+    const f = file(fd, 'photo');
+    const sid = str(fd, 'shipment_id');
+    if (f) { const r = await saveDocument(sb, sid, f, 'Other', me.profile.id); if (r.error) return r.error; photo = r.id!; }
+    return (await sb.from('warehouse_movements').insert({
+      shipment_id: sid, customer_id: customer, movement_type: type, item, quantity: type === 'Dispatch' ? Math.abs(qty) : qty,
+      unit: str(fd, 'unit') ?? 'pcs', location: str(fd, 'location'), condition_notes: str(fd, 'condition_notes'), photo_file_id: photo,
+      moved_at: dateTime(fd, 'moved_at') ?? undefined, handled_by: me.profile.id,
+    })).error;
+  });
+}
+
+// ── Exceptions and actions ────────────────────────────────────────────────
+export async function raiseException(fd: FormData) {
+  const me = await requireMe();
+  const type = oneOf(fd, 'type', ENUMS.exception);
+  const description = str(fd, 'description');
+  if (!type || !description) go(backPath(fd, '/exceptions'), 'err', 'Type and description are needed.');
+  await act(fd, '/exceptions', 'Exception raised.', async (sb) => (await sb.from('exceptions').insert({
+    shipment_id: str(fd, 'shipment_id'), type, description, raised_by: me.profile.id, owner_id: str(fd, 'owner_id'),
+    escalation_level: Math.min(4, Math.max(1, num(fd, 'escalation_level') ?? 1)), due: dateTime(fd, 'due'), cost_impact: num(fd, 'cost_impact'),
+  })).error);
+}
+
+export async function updateException(fd: FormData) {
+  const id = str(fd, 'id')!;
+  const step = str(fd, 'step');
+  await act(fd, '/exceptions', 'Exception updated.', async (sb) => {
+    if (step === 'escalate') {
+      const { data: x } = await sb.from('exceptions').select('escalation_level').eq('id', id).single();
+      return (await sb.from('exceptions').update({ escalation_level: Math.min(4, (x?.escalation_level ?? 1) + 1), owner_id: str(fd, 'owner_id') ?? undefined }).eq('id', id)).error;
+    }
+    if (step === 'resolve') return (await sb.from('exceptions').update({
+      resolution: str(fd, 'resolution'), root_cause: oneOf(fd, 'root_cause', ENUMS.rootCause), cost_impact: num(fd, 'cost_impact'), resolved_at: new Date().toISOString(),
+    }).eq('id', id)).error;
+    if (step === 'assign') return (await sb.from('exceptions').update({ owner_id: str(fd, 'owner_id'), due: dateTime(fd, 'due') }).eq('id', id)).error;
+    return { message: 'Unknown step.' };
+  });
+}
+
+export async function addAction(fd: FormData) {
+  const description = str(fd, 'description');
+  const source = oneOf(fd, 'source', ENUMS.actionSource);
+  if (!description || !source) go(backPath(fd, '/exceptions'), 'err', 'Source and description are needed.');
+  await act(fd, '/exceptions', 'Action added.', async (sb) => (await sb.from('actions').insert({
+    source, description, owner_id: str(fd, 'owner_id'), due: date(fd, 'due'), exception_id: str(fd, 'exception_id'),
+  })).error);
+}
+
+export async function setActionStatus(fd: FormData) {
+  const status = oneOf(fd, 'status', ENUMS.actionStatus)!;
+  await act(fd, '/exceptions', `Action: ${status}.`, async (sb) => (await sb.from('actions').update({
+    status, completed_at: status === 'Done' ? new Date().toISOString() : null,
+  }).eq('id', str(fd, 'id')!)).error);
+}
+
+// ── Customers ─────────────────────────────────────────────────────────────
+function customerFields(fd: FormData): TablesUpdate<'customers'> {
+  return {
+    name: str(fd, 'name') ?? undefined, tin: str(fd, 'tin'), contact_person: str(fd, 'contact_person'), phone: str(fd, 'phone'),
+    email: str(fd, 'email'), address: str(fd, 'address'), credit_terms_days: num(fd, 'credit_terms_days') ?? 0,
+    risk_rating: oneOf(fd, 'risk_rating', ENUMS.risk) ?? 'Low', prepayment_required: bool(fd, 'prepayment_required'), notes: str(fd, 'notes'),
+    ...(fd.has('free_days') ? { free_days: num(fd, 'free_days') } : {}),
+    ...(fd.has('aliases') ? { aliases: [...new Set((str(fd, 'aliases') ?? '').split(/\n/).map((x) => x.trim().toUpperCase()).filter(Boolean))] } : {}),
+  };
+}
+
+export async function createCustomer(fd: FormData) {
+  await requireMe();
+  if (!str(fd, 'name')) go('/customers', 'err', 'Enter the customer name.');
+  const { data, error } = await db().from('customers').insert(customerFields(fd) as TablesInsert<'customers'>).select('id').single();
+  if (error) go('/customers', 'err', friendly(error));
+  go(`/customers/${data.id}`, 'ok', 'Customer added.');
+}
+
+export async function updateCustomer(fd: FormData) {
+  const id = str(fd, 'id')!;
+  await act(fd, `/customers/${id}`, 'Customer saved.', async (sb) => (await sb.from('customers').update(customerFields(fd)).eq('id', id)).error);
+}
+
+/** The customer's price list: it prices new files by itself. */
+export async function updateRateCard(fd: FormData) {
+  const me = await requireMe();
+  const id = str(fd, 'id')!;
+  if (!canPay(me.profile.role)) go(`/customers/${id}`, 'err', 'Only finance or a manager can change prices.');
+  const box = (names: Record<string, string>) => Object.fromEntries(Object.entries(names).flatMap(([k, f]) => { const n = amount(fd, f); return n ? [[k, n]] : []; }));
+  const tiers = bool(fd, 'tiered') ? [1, 2, 3].map((t) => ({ upTo: t === 3 ? null : amount(fd, `t${t}upTo`), per20: amount(fd, `t${t}r20`) ?? 0, per40: amount(fd, `t${t}r40`) ?? 0 })).filter((t) => t.per20 || t.per40) : [];
+  const revenue: Record<string, Json> = box({ per20: 'rev20', per40: 'rev40', perOther: 'revOther', perBL: 'perBL', perShipment: 'revShipment' });
+  if (tiers.length) revenue.tiers = tiers;
+  const expense = box({ per20: 'exp20', per40: 'exp40', perOther: 'expOther', opsMin: 'opsMin', opsPerExtra: 'opsPerExtra', perShipment: 'expShipment' });
+  const card: Json = Object.keys(revenue).length || Object.keys(expense).length ? { currency: oneOf(fd, 'card_currency', CURRENCIES) ?? 'USD', revenue, expense } : {};
+  await act(fd, `/customers/${id}`, 'Price list saved.', async (sb) => {
+    const e = (await sb.from('customers').update({ rate_card: card }).eq('id', id)).error;
+    if (e || !bool(fd, 'reprice')) return e;
+    return (await sb.rpc('reprice_customer', { p_customer_id: id })).error;
+  });
+}
+
+// ── Settings and users (managers) ─────────────────────────────────────────
+async function requireManager(back: string) {
+  const me = await requireMe();
+  if (!isManager(me.profile.role)) go(back, 'err', 'Only a manager can do that.');
+  return me;
+}
+
+/** A number typed in a form, zero or more; null when it is empty or not a number. */
+const amount = (fd: FormData, k: string) => { const n = num(fd, k); return n != null && n >= 0 ? n : null; };
+
+export async function updateLimits(fd: FormData) {
+  await requireManager('/settings');
+  const key = str(fd, 'key')!;
+  await act(fd, '/settings', 'Limits saved.', async (sb) => {
+    const { data: s, error } = await sb.from('settings').select('value').eq('key', key).single();
+    if (error) return error;
+    const limits: Record<string, number | null> = {};
+    for (const r of ENUMS.role) {
+      const n = amount(fd, `role_${r}`);
+      if (n == null && !bool(fd, `nolimit_${r}`)) return { message: `Enter a number for ${r}, or tick "No limit". Nothing was changed.` };
+      limits[r] = bool(fd, `nolimit_${r}`) ? null : n;
+    }
+    return (await sb.from('settings').update({ value: { ...(s.value as Record<string, Json>), limits } }).eq('key', key)).error;
+  });
+}
+
+export async function updateSetting(fd: FormData) {
+  await requireManager('/settings');
+  const key = str(fd, 'key')!;
+  await act(fd, '/settings', 'Setting saved.', async (sb) => {
+    const { data: s, error } = await sb.from('settings').select('value').eq('key', key).single();
+    if (error) return error;
+    let value: Json = amount(fd, 'value');
+    if (s.value && typeof s.value === 'object' && !Array.isArray(s.value)) {
+      value = { ...s.value };
+      for (const k of Object.keys(value).filter((k) => fd.has(`v_${k}`))) {
+        const n = amount(fd, `v_${k}`);
+        if (n == null || (key === 'fx_to_ghs' && n === 0)) return { message: `Enter a number${key === 'fx_to_ghs' ? ' above zero' : ''} in every box. Nothing was changed.` };
+        value[k] = n;
+      }
+    }
+    if (value == null) return { message: 'Enter a number. Nothing was changed.' };
+    return (await sb.from('settings').update({ value }).eq('key', key)).error;
+  });
+}
+
+/** What the form for a new file starts with. */
+export async function updateDefaults(fd: FormData) {
+  await requireManager('/settings');
+  const regimes = [...new Set((str(fd, 'regimes') ?? '').split('\n').map((r) => r.trim().slice(0, 60)).filter(Boolean))].slice(0, 40);
+  await act(fd, '/settings', 'Starting values saved.', async (sb) => {
+    const currency = oneOf(fd, 'currency', CURRENCIES);
+    if (!currency) return { message: 'Choose a currency. Nothing was changed.' };
+    return (await sb.from('settings').update({ value: { port_of_discharge: str(fd, 'port_of_discharge')?.slice(0, 80) ?? '', currency, regimes } }).eq('key', 'form_defaults')).error;
+  });
+}
+
+/** Which papers a new file should expect, per service. */
+export async function updateExpected(fd: FormData) {
+  await requireManager('/settings');
+  const value = Object.fromEntries(ENUMS.service.map((sv) => [sv, fd.getAll(`docs_${sv}`).map(String).filter((d) => (ENUMS.docType as readonly string[]).includes(d))]));
+  await act(fd, '/settings', 'Expected papers saved.', async (sb) => (await sb.from('settings').update({ value }).eq('key', 'expected_documents')).error);
+}
+
+/** Hours allowed for each working step: this sets the deadline of the automatic next action. */
+export async function updateStepHours(fd: FormData) {
+  await requireManager('/settings');
+  await act(fd, '/settings', 'Deadlines saved.', async (sb) => {
+    const { data, error } = await sb.from('work_steps').select('key, due_hours');
+    if (error) return error;
+    for (const w of data) {
+      const n = amount(fd, `h_${w.key}`);
+      if (!n) return { message: 'Enter the hours for every step.' };
+      if (Math.round(n) !== w.due_hours) { const e = (await sb.from('work_steps').update({ due_hours: Math.round(n) }).eq('key', w.key)).error; if (e) return e; }
+    }
+  });
+}
+
+const tempPassword = () => 'Cnx-' + randomBytes(9).toString('base64url');
+async function showPassword(email: string, pw: string) {
+  (await cookies()).set('new_pw', JSON.stringify({ email, pw }), { httpOnly: true, sameSite: 'strict', maxAge: 300, path: '/settings/users', secure: process.env.NODE_ENV === 'production' });
+}
+
+export async function createStaff(fd: FormData) {
+  await requireManager('/settings/users');
+  const email = str(fd, 'email')?.toLowerCase();
+  const name = str(fd, 'full_name');
+  if (!email || !name) go('/settings/users', 'err', 'Name and email are needed.');
+  const sb = db();
+  const { error } = await sb.from('profiles').insert({
+    full_name: name, email, phone: str(fd, 'phone'), role: oneOf(fd, 'role', ENUMS.role) ?? 'Officer',
+    desk: oneOf(fd, 'desk', ENUMS.desk), line_manager_id: str(fd, 'line_manager_id'), active: true,
+  });
+  if (error) go('/settings/users', 'err', friendly(error));
+  const pw = tempPassword();
+  const { error: ae } = await adminDb().auth.admin.createUser({ email, password: pw, email_confirm: true, user_metadata: { full_name: name, must_change_password: true } });
+  if (ae) go('/settings/users', 'err', `Profile saved, but the login could not be created: ${ae.message}`);
+  await showPassword(email, pw);
+  go('/settings/users', 'ok', `${name} added.`);
+}
+
+export async function updateStaff(fd: FormData) {
+  await requireManager('/settings/users');
+  const id = str(fd, 'id')!;
+  await act(fd, '/settings/users', 'Staff member saved.', async (sb) => (await sb.from('profiles').update({
+    full_name: str(fd, 'full_name') ?? undefined, phone: str(fd, 'phone'), role: oneOf(fd, 'role', ENUMS.role) ?? undefined,
+    ...(fd.has('email') ? { email: str(fd, 'email')?.toLowerCase() ?? null } : {}),
+    desk: oneOf(fd, 'desk', ENUMS.desk), line_manager_id: str(fd, 'line_manager_id'), active: bool(fd, 'active'),
+  }).eq('id', id)).error);
+}
+
+export async function resetStaffPassword(fd: FormData) {
+  await requireManager('/settings/users');
+  const { data: p } = await db().from('profiles').select('user_id, email, full_name').eq('id', str(fd, 'id')!).single();
+  if (!p?.email) go('/settings/users', 'err', 'This person has no email.');
+  // Supabase Auth changes are not in the change log, so record this one first.
+  const { error: le } = await db().rpc('log_password_reset', { p_profile_id: str(fd, 'id')! });
+  if (le) go('/settings/users', 'err', friendly(le));
+  const pw = tempPassword();
+  const admin = adminDb();
+  const { error } = p.user_id
+    ? await admin.auth.admin.updateUserById(p.user_id, { password: pw, user_metadata: { must_change_password: true } })
+    : await admin.auth.admin.createUser({ email: p.email, password: pw, email_confirm: true, user_metadata: { full_name: p.full_name, must_change_password: true } });
+  if (error) go('/settings/users', 'err', error.message);
+  await showPassword(p.email, pw);
+  go('/settings/users', 'ok', `New one-time password for ${p.full_name}.`);
+}

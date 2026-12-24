@@ -1,0 +1,103 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { extract, findDate, toNumber, toPage, validAwb, validContainer, type Page } from '../src/lib/intake/extract.ts';
+import { combine, groupPapers, matchCustomer, nameScore, type Paper } from '../src/lib/intake/match.ts';
+import { readXlsx, writeXlsx, excelDate } from '../src/lib/xlsx.ts';
+import { specTeu, lineName } from '../src/lib/register.ts';
+
+const read = (text: string, name = 'file.pdf') => extract([toPage(text)], name);
+const paper = (id: string, path: string, text: string): Paper => ({ id, path, name: path.split('/').pop()!, ...read(text, path) });
+
+const BL = `MSC   MEDITERRANEAN SHIPPING COMPANY S.A.        BILL OF LADING No.  MEDUXY466014
+SHIPPER:                                          CARRIER'S AGENT
+Sample Mills NV
+Harbour road 12, Antwerp
+CONSIGNEE:
+SAMPLE FOODS GHANA LIMITED
+P.O. Box 100, Tema
+NOTIFY PARTIES:
+SAME AS CONSIGNEE
+VESSEL AND VOYAGE NO        PORT OF LOADING        PORT OF DISCHARGE
+MSC SAMPLE / XA123R         Antwerp, Belgium       TEMA, GHANA
+Container Numbers, Seal Numbers and Marks      Description of Packages and Goods      Gross Cargo Weight
+MSCU1234566  40' HIGH CUBE                     500 CARTONS OF FROZEN FISH             24,500.000 kgs
+Seal Number: EU12345678                        HS CODE 0303.55
+TGHU7654320  40' HIGH CUBE                     480 CARTONS                            23,100.000 kgs
+Seal Number: EU12345679
+Total Gross Weight: 47,600.000 kgs             Total Items: 980
+SHIPPED ON BOARD DATE  12-Nov-2026`;
+const ASSESS = `GHANA REVENUE AUTHORITY - CUSTOMS DIVISION
+NOTICE OF ASSESSMENT
+Declaration No:  41126991461
+Assessment Date:  03/12/2026
+Importer:  Sample Foods Ghana Ltd
+B/L No:  MEDUXY466014
+Import Duty   GHS 45,000.00
+Total Amount Payable:  GHS 123,456.78`;
+
+test('check digits', () => {
+  assert.ok(validContainer('CSQU3054383')); assert.ok(!validContainer('CSQU3054384')); assert.ok(!validContainer('MEDUXX46601'));
+  assert.ok(validAwb('020-12345675')); assert.ok(!validAwb('020-12345676'));
+});
+test('dates are read day first; impossible ones are refused', () => {
+  assert.equal(findDate('03/12/2026'), '2026-12-03'); assert.equal(findDate('12-Nov-2026'), '2026-11-12'); assert.equal(findDate('NOV 12, 2026'), '2026-11-12');
+  assert.equal(findDate('2026-11-12'), '2026-11-12'); assert.equal(findDate('12/25/2026'), '2026-12-25'); assert.equal(findDate('31/02/2026'), null); assert.equal(findDate('5.11.26'), '2026-11-05'); assert.equal(findDate('BL 275892958'), null);
+});
+test('numbers in both styles', () => { assert.equal(toNumber('47,600.000'), 47600); assert.equal(toNumber('12.500,50'), 12500.5); assert.equal(toNumber('123,456.78'), 123456.78); });
+
+test('ocean bill of lading', () => {
+  const x = read(BL);
+  assert.equal(x.type, 'Bill of Lading'); assert.ok(x.sure);
+  const f = x.fields;
+  assert.equal(f.bl_or_awb_no, 'MEDUXY466014'); assert.equal(f.consignee, 'SAMPLE FOODS GHANA LIMITED'); assert.equal(f.shipper, 'Sample Mills NV');
+  assert.equal(f.vessel_or_flight, 'MSC SAMPLE'); assert.equal(f.voyage, 'XA123R'); assert.match(f.port_of_loading!, /Antwerp/); assert.match(f.port_of_discharge!, /tema/i);
+  assert.equal(f.shipping_line_or_airline, 'MSC'); assert.equal(f.etd, '2026-11-12'); assert.equal(f.weight_kg, 47600); assert.deepEqual(f.hs_codes, ['030355']); assert.match(f.cargo_description!, /FROZEN FISH/);
+  assert.deepEqual(x.containers.map((c) => [c.no, c.size, c.seal]), [['MSCU1234566', '40HC', 'EU12345678'], ['TGHU7654320', '40HC', 'EU12345679']]);
+});
+test('customs assessment', () => {
+  const x = read(ASSESS);
+  assert.equal(x.type, 'Assessment'); assert.equal(x.fields.declaration_no, '41126991461'); assert.equal(x.fields.amount, 123456.78); assert.equal(x.fields.amount_currency, 'GHS'); assert.equal(x.fields.date, '2026-12-03'); assert.equal(x.fields.bl_or_awb_no, 'MEDUXY466014');
+});
+test('invoice, packing list, air waybill, receipt and unknown papers', () => {
+  const i = read('COMMERCIAL INVOICE\nInvoice No: 2026-114   Date: 01/11/2026\nSeller: Sample Mills NV\nBuyer: Sample Foods Ghana Ltd\nDescription of goods     Quantity\nFrozen fish     980 cartons');
+  assert.equal(i.type, 'Commercial Invoice'); assert.equal(i.fields.consignee, 'Sample Foods Ghana Ltd'); assert.equal(i.fields.bl_or_awb_no, undefined);
+  assert.equal(read('PACKING LIST\nInvoice No: 114').type, 'Packing List');
+  const a = read('AIR WAYBILL\n020 - 1234 5675\nShipper: Sample Pharma GmbH\nAirport of departure: Frankfurt\nAirport of destination: Accra\nFlight: LH566');
+  assert.equal(a.type, 'AWB'); assert.equal(a.fields.bl_or_awb_no, '020-12345675'); assert.equal(a.fields.shipping_line_or_airline, 'Lufthansa Cargo'); assert.equal(a.fields.vessel_or_flight, 'LH566');
+  assert.equal(read('OFFICIAL RECEIPT\nReceived from Sample Foods\nAmount paid GHS 500.00').type, 'Receipt');
+  const o = read('Dear team,\nplease see attached.\nRegards', 'note.txt'); assert.equal(o.type, 'Other'); assert.deepEqual(o.fields, {});
+  assert.equal(read('', 'Packing_List_114.pdf').type, 'Packing List');
+});
+test('a wrong container number is left out, a common misreading is put right', () => {
+  assert.deepEqual(read('Container CSQU3054384 40HC').containers, []); assert.equal(read('Container CSQU 3O54383 40HC').containers[0]?.no, 'CSQU3054383');
+});
+test('values under a boxed label use the column', () => {
+  const page: Page = [[{ x0: 20, x1: 120, t: 'Vessel' }, { x0: 200, x1: 300, t: 'Voyage No.' }, { x0: 400, x1: 480, t: 'B/L No.' }], [{ x0: 20, x1: 140, t: 'MAERSK SAMPLE' }, { x0: 200, x1: 240, t: '645W' }, { x0: 400, x1: 470, t: '275892958' }]];
+  const f = extract([page], 'x.pdf').fields; assert.equal(f.vessel_or_flight, 'MAERSK SAMPLE'); assert.equal(f.voyage, '645W'); assert.equal(f.bl_or_awb_no, '275892958'); assert.equal(f.shipping_line_or_airline, 'MAERSK');
+});
+
+test('papers are sorted into shipments', () => {
+  const inv = 'COMMERCIAL INVOICE\nInvoice No: 7';
+  const other = BL.replaceAll('MEDUXY466014', 'MEDUZZ990011').replace('MSCU1234566', 'CSQU3054383').replace('TGHU7654320', 'MSKU1234565');
+  // one folder per shipment, duty paper elsewhere but with the same BL
+  let g = groupPapers([paper('1', 'All/A/bl.pdf', BL), paper('2', 'All/A/inv.pdf', inv), paper('3', 'All/B/bl.pdf', other), paper('4', 'All/B/inv.pdf', inv), paper('5', 'All/duty.pdf', ASSESS)]);
+  assert.deepEqual(g.map((x) => x.map((p) => p.id).sort().join('')).sort(), ['125', '34']);
+  // everything loose in one folder with two BLs: papers without a number stay apart for a person to place
+  g = groupPapers([paper('1', 'In/a.pdf', BL), paper('2', 'In/b.pdf', other), paper('3', 'In/inv.pdf', inv)]);
+  assert.equal(g.length, 3);
+});
+test('one shipment from several papers', () => {
+  const c = combine([paper('1', 'A/bl.pdf', BL), paper('2', 'A/duty.pdf', ASSESS)]);
+  assert.equal(c.service, 'Import'); assert.equal(c.mode, 'Sea'); assert.equal(c.found.declaration_no!.from, 'duty.pdf'); assert.equal(c.found.boe_assessed_on!.value, '2026-12-03'); assert.equal(c.duty!.amount, 123456.78); assert.equal(c.containers.length, 2);
+  assert.equal(combine([paper('1', 'a.pdf', 'BILL OF LADING\nPort of loading: Tema, Ghana\nPort of discharge: Antwerp')]).service, 'Export');
+});
+test('customer names', () => {
+  const list = [{ id: 'a', name: 'Sample Foods Ltd', aliases: [] }, { id: 'b', name: 'Sample Agro Ltd', aliases: ['AGRO SAMPLE TRADING'] }];
+  assert.deepEqual(matchCustomer('SAMPLE FOODS GHANA LIMITED', list), { id: 'a', sure: true }); assert.deepEqual(matchCustomer('Agro Sample Trading', list), { id: 'b', sure: true });
+  assert.equal(matchCustomer('Sample', list), null); assert.equal(matchCustomer('Other Company', list), null); assert.ok(nameScore('Total', 'TotalSample') < 0.6);
+});
+test('Excel files written here can be read back', () => {
+  const [s] = readXlsx(writeXlsx('Files', ['File', 'ETA', 'TEU'], [['CNX & <1>', '2026-11-12', 2.5], ['=1+1', null, 0]]));
+  assert.equal(s!.name, 'Files'); assert.equal(s!.rows[1]![0], 'CNX & <1>'); assert.equal(excelDate(s!.rows[1]![1]!), '2026-11-12'); assert.equal(s!.rows[1]![2], 2.5); assert.equal(s!.rows[2]![0], '=1+1');
+});
+test('register helpers', () => { assert.equal(specTeu('1 X 20FT, 5 X 40HC'), 11); assert.equal(specTeu('2 vehicles'), 0); assert.equal(lineName('hapag lloyd'), 'HAPAG-LLOYD'); });

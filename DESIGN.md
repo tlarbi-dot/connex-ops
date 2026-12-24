@@ -1,0 +1,121 @@
+# CONNEX Operations: design system
+
+**Status: approved, and applied to every screen (v0.3). Follow it for every new screen.**
+
+## 1. Idea
+
+A harbour control room: calm, exact, quick to read. Colour is kept for meaning, so a late file is the loudest thing on the screen. The look comes from the port: container stencil lettering, painted steel, deep water.
+
+Three rules decide every doubt:
+
+1. The next thing to do is visible without scrolling.
+2. Orange means "press here". Red, amber, green and blue mean status. They never swap jobs.
+3. Numbers line up. Same width, right-aligned, with their unit.
+
+## 2. Colour
+
+Use the names, never the values, in code. Text pairs below meet at least 4.5:1.
+
+| Name | Light | Dark | Use |
+| --- | --- | --- | --- |
+| `ground` | #EEF2F1 | #0A1718 | Page background |
+| `surface` | #FFFFFF | #112324 | Tables, panels, forms |
+| `sunken` | #E3E9E8 | #0C1C1D | Table headings, board lanes |
+| `line` | #CDD7D5 | #27403F | Dividers, outlines |
+| `control` | #7C8E8B | #5F7B79 | Borders of inputs (3:1) |
+| `ink` | #0C1F20 | #EAF1F0 | Text |
+| `ink-soft` | #4A5E5D | #A3B7B5 | Secondary text |
+| `harbour` | #0B3B3C | #0D2B2C | Menu, page band, selected item |
+| `harbour-ink` | #DCEAE8 | #DCEAE8 | Text on harbour |
+| `action` | #C8400F | #C8400F | Main button only, with white text |
+| `link` | #0A5F60 | #7FD0CB | Links, selected tab |
+| `focus` | #0A5F60 | #7FD0CB | Keyboard focus ring |
+
+Status, always with a word or icon, never colour alone:
+
+| Status | Light: text on tint | Dark: text on tint |
+| --- | --- | --- |
+| Late | #9B1C1C on #FBE4E2 | #FFB4AC on #4A1916 |
+| At risk | #7A4300 on #FCEBC8 | #FFD48A on #443006 |
+| Done | #14532D on #DAF1E0 | #9BE3B4 on #123A22 |
+| In progress | #1E4583 on #DFE9FA | #AECBFF on #1A3157 |
+| Neutral | #3F5150 on #E3E9E8 | #BFD0CE on #21393A |
+
+## 3. Type
+
+Self-hosted, no outside font service.
+
+| Role | Font | Size / line |
+| --- | --- | --- |
+| Page title | IBM Plex Sans Condensed 600 | 32 / 36, phone 26 / 30 |
+| Large figure | IBM Plex Sans Condensed 600, tabular | 40 / 42, phone 32 / 34 |
+| Section title | IBM Plex Sans 600 | 18 / 24 |
+| Body, forms | IBM Plex Sans 400 | 15 / 22, inputs on phone 16 |
+| Table, label | IBM Plex Sans 400 / 500 | 14 / 20 |
+| Small note | IBM Plex Sans 400 | 13 / 18, the smallest allowed |
+| File, BL and container numbers | IBM Plex Mono 500 | as the text around it |
+
+Sentence case everywhere. No spaced-out capitals.
+
+## 4. Space and layout
+
+- Steps: 4, 8, 12, 16, 24, 32, 48.
+- Desktop (from 1100): menu 232 wide and fixed, content up to 1520.
+- Tablet (700 to 1099): menu shrinks to a 72 icon rail with names on focus and hover.
+- Phone (below 700): top bar, plus a bottom bar with Command Center, Shipments, Drop a folder, Payments and Menu. Menu opens every other page.
+- Main page action stays in the page band. On a phone, a form's Save button stays at the bottom of the screen.
+- Panels are used to group, not to decorate. Figures sit in one ruled strip, not in ten boxes.
+
+## 5. Corners, lines, shadow
+
+- Corners: 4 for tags, 6 for inputs and buttons, 10 for panels and dialogs. Nothing fully round except people.
+- Panels have a 1 px line and no shadow.
+- Only things that float have a shadow: `0 12px 32px rgb(6 30 31 / .22)`.
+
+## 6. Icons and graphics
+
+- One set, Lucide: 20 px, 1.75 line. Trade-specific ones (container, vessel, truck, customs seal, bill of lading) are drawn on the same grid.
+- Icons always go with a word, except in the tablet rail, where the name appears on focus and hover and is read by screen readers.
+- No emoji. No stock pictures.
+- The voyage line (nine stages on one line, with the vessel at the current one) is the app's own graphic. It appears on the shipment file, and small in lists.
+
+## 7. Components
+
+| Component | Rules |
+| --- | --- |
+| Button | Main (`action`), standard (outline), quiet, danger. 40 high, 44 on touch. One main button per view. Shows "Saving…" while it works |
+| Input | Label above, hint below, error below in red with an icon. 40 high, 44 on touch |
+| Table | Heading stays in view. Numbers right. Whole row opens the file. On a phone each row becomes a short card with the same data |
+| Filter bar | Search first, then filters. Active filters are visible and can be removed one by one |
+| Status tag | Icon and word, colours from section 2 |
+| Figure strip | Number, label, link to its list |
+| Tabs | Underline in `link`. Scroll sideways on phones with a visible edge |
+| Dialog | Centred on desktop, a sheet from the bottom on phones. Esc closes, focus returns |
+| Message | Bottom right on desktop, top on phones. Success goes by itself, errors stay |
+| Loading | Grey outline of the page that is coming, after 200 ms |
+| Empty | One sentence on what belongs here, and the button that fills it |
+| Error | What happened, what is safe, and Try again |
+
+## 8. Charts
+
+- Always from the database. If there is no data, the empty message, never a drawing.
+- Bars start at zero. Values are written on the bar; a target is a labelled line.
+- Series: `harbour` #0B3B3C / #7FD0CB, then #7FA8A5 / #4F7674. Status colours only for status.
+- Each chart has a title that says what it measures, and a text version for screen readers.
+
+## 9. Motion
+
+- 120 ms for hover and press, 200 ms for dialogs and menus, ease-out.
+- The voyage line moves once when a stage changes.
+- Nothing loops. All of it is off when the computer is set to reduce motion.
+
+## 10. Light and dark
+
+Follows the computer's setting. Status colours keep their meaning. Printed pages are always light.
+
+## 11. Access
+
+- Everything works with the keyboard, in reading order, with a 2 px focus ring.
+- "Skip to content" is the first link.
+- Text 4.5:1, controls 3:1. Touch targets 44 px.
+- Usable at 360 px wide and at 200% zoom.

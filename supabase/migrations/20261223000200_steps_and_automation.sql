@@ -1,0 +1,781 @@
+-- CONNEX ERP · 8 · Working steps, automation, price lists, comments, register import and folder intake
+-- Adds to the approved tables; nothing in them is removed or renamed.
+
+-- ── Customers: price list, free days, and the names found on their papers ─
+alter table public.customers
+  add column rate_card jsonb not null default '{}'::jsonb check (jsonb_typeof(rate_card) = 'object'),
+  add column free_days integer check (free_days >= 0),
+  add column aliases   text[] not null default '{}';
+comment on column public.customers.aliases is 'Consignee names seen on documents, so the next folder matches by itself.';
+
+-- ── Shipments: the working dates of the master register ──────────────────
+alter table public.shipments
+  add column register_no       text,           -- Shipment ID in the Excel register
+  add column register_status   text,
+  add column register_remarks  text,
+  add column regime            text,           -- Transit, Transshipment …
+  add column shipper           text,
+  add column etd               date,
+  add column container_spec    text,           -- "2 x 40", while container numbers are not known
+  add column teu               numeric(7,2) check (teu >= 0),
+  add column free_days         integer check (free_days >= 0),
+  add column pre_alert_on      date,
+  add column opened_on         date,
+  add column permit_agencies   text,
+  add column permits_applied_on    date,
+  add column permits_approved_on   date,
+  add column permit_status     text check (permit_status in ('Submitted', 'Approved', 'Partially Approved', 'Query', 'Rejected', 'N/A')),
+  add column exemption_applied_on  date,
+  add column exemption_approved_on date,
+  add column exemption_status  text check (exemption_status in ('Submitted', 'Approved', 'Partially Approved', 'Query', 'Rejected', 'N/A')),
+  add column boe_submitted_on  date,
+  add column boe_assessed_on   date,
+  add column boe_status        text check (boe_status in ('Submitted', 'Classification', 'Assessed', 'Post Entry', 'Correction Query', 'Appeal', 'Valuation', 'Risk Selectivity/Verification')),
+  add column duty_paid_on      date,
+  add column line_requested_on date,
+  add column line_paid_on      date,
+  add column trucks_requested_on date,
+  add column trucks_received_on  date,
+  add column truck_delay_days  integer check (truck_delay_days >= 0),
+  add column cleared_on        date,
+  add column invoice_sent_on   date,
+  add column waiting_on        text check (waiting_on in ('Customer', 'Customer duty payment', 'Customs', 'Regulatory agency', 'Shipping line', 'Accounts', 'Transporter', 'Terminal', 'Internal')),
+  add column blocked_reason    text,
+  add column blocked_at        timestamptz,
+  add column price_manual      boolean not null default false,
+  add column next_step         text,
+  add column next_action_auto  boolean not null default true,
+  add column last_activity_at  timestamptz not null default now();
+create unique index shipments_register_no_key on public.shipments (register_no) where register_no is not null;
+create index shipments_pre_alert_idx on public.shipments (pre_alert_on);
+
+-- ── Documents: original file name, fingerprint and what was read from it ─
+alter table public.documents
+  add column file_name text,
+  add column file_size integer,
+  add column sha256    text,
+  add column extracted jsonb;
+create index documents_sha256_idx on public.documents (sha256) where sha256 is not null;
+
+-- ── Working steps ─────────────────────────────────────────────────────────
+-- Completing a step means filling its date on the shipment. moves_to = the stage the file then reaches.
+create table public.work_steps (
+  id          uuid primary key default gen_random_uuid(),
+  created_at  timestamptz not null default now(),
+  created_by  uuid references public.profiles(id) on delete set null,
+  updated_at  timestamptz not null default now(),
+  updated_by  uuid references public.profiles(id) on delete set null,
+  archived    boolean not null default false,
+  key         text not null unique,
+  position    smallint not null unique,
+  label       text not null,
+  action      text not null,                   -- what to tell the officer when this step is next
+  date_column text not null,
+  moves_to    public.shipment_status,
+  services    public.service_type[] not null,
+  optional    boolean not null default false,  -- may be marked "not needed"
+  due_hours   integer not null check (due_hours > 0),
+  done_by     text not null                    -- who usually does it
+);
+
+-- One row per step of a file: who started, who finished, how long it took.
+create table public.shipment_steps (
+  id          uuid primary key default gen_random_uuid(),
+  created_at  timestamptz not null default now(),
+  created_by  uuid references public.profiles(id) on delete set null,
+  updated_at  timestamptz not null default now(),
+  updated_by  uuid references public.profiles(id) on delete set null,
+  archived    boolean not null default false,
+  shipment_id uuid not null references public.shipments(id) on delete restrict,
+  step        text not null references public.work_steps(key) on update cascade,
+  started_at  timestamptz,
+  started_by  uuid references public.profiles(id) on delete set null,
+  completed_at timestamptz,                    -- when it was recorded; the working date is on the shipment
+  completed_by uuid references public.profiles(id) on delete set null,
+  skipped     boolean not null default false,
+  note        text,
+  unique (shipment_id, step)
+);
+
+create table public.comments (
+  id          uuid primary key default gen_random_uuid(),
+  created_at  timestamptz not null default now(),
+  created_by  uuid references public.profiles(id) on delete set null,
+  updated_at  timestamptz not null default now(),
+  updated_by  uuid references public.profiles(id) on delete set null,
+  archived    boolean not null default false,
+  shipment_id uuid not null references public.shipments(id) on delete restrict,
+  desk        public.desk,
+  body        text not null check (length(body) between 1 and 4000)
+);
+create index comments_shipment_idx on public.comments (shipment_id, created_at desc);
+
+create table public.import_runs (
+  id          uuid primary key default gen_random_uuid(),
+  created_at  timestamptz not null default now(),
+  created_by  uuid references public.profiles(id) on delete set null,
+  updated_at  timestamptz not null default now(),
+  updated_by  uuid references public.profiles(id) on delete set null,
+  archived    boolean not null default false,
+  file_name   text not null,
+  files_created integer not null default 0,
+  files_updated integer not null default 0,
+  files_skipped integer not null default 0,
+  warnings    jsonb not null default '[]'::jsonb
+);
+
+create index shipment_steps_step_idx on public.shipment_steps (step);
+create index shipment_steps_started_by_idx on public.shipment_steps (started_by);
+create index shipment_steps_completed_by_idx on public.shipment_steps (completed_by);
+
+insert into public.work_steps (position, key, label, action, date_column, moves_to, services, optional, due_hours, done_by) values
+( 1, 'pre_alert',        'Pre-alert received', 'Record the date the pre-alert came in', 'pre_alert_on', null, '{Import,Export}', true, 24, 'Import desk'),
+( 2, 'opened',           'File opened',        'Open the file', 'opened_on', null, '{Import,Export,Transport,Warehouse}', false, 24, 'Import desk'),
+( 3, 'permits_applied',  'Permits applied',    'Apply for the permits', 'permits_applied_on', 'Permits & exemptions', '{Import,Export}', true, 24, 'Documentation'),
+( 4, 'permits_approved', 'Permits approved',   'Follow up the permits with the agencies', 'permits_approved_on', null, '{Import,Export}', true, 120, 'Agencies'),
+( 5, 'boe_submitted',    'BOE submitted',      'Submit the Bill of Entry in ICUMS', 'boe_submitted_on', 'Declared', '{Import,Export}', false, 24, 'Documentation'),
+( 6, 'boe_assessed',     'BOE assessed',       'Follow up the BOE assessment with Customs', 'boe_assessed_on', 'Declared', '{Import,Export}', false, 72, 'Customs'),
+( 7, 'duty_paid',        'Duty paid',          'Get the duty paid', 'duty_paid_on', 'Duty paid', '{Import}', true, 48, 'Customer'),
+( 8, 'arrived',          'Arrived (ATA)',      'Confirm the arrival date', 'ata', null, '{Import}', false, 24, 'Shipping line'),
+( 9, 'line_paid',        'Line paid, DO out',  'Pay the shipping line and collect the delivery order', 'line_paid_on', null, '{Import}', true, 48, 'Finance'),
+(10, 'trucks_received',  'Trucks received',    'Get the trucks in place', 'trucks_received_on', null, '{Import,Export,Transport}', true, 24, 'Transporter'),
+(11, 'cleared',          'Customs cleared',    'Clear the cargo out of the terminal', 'cleared_on', 'Released', '{Import,Export}', false, 48, 'Field officer'),
+(12, 'delivered',        'Delivered (POD)',    'Deliver and get the POD signed', 'delivered_at', 'Delivered', '{Import,Export,Transport,Warehouse}', true, 48, 'Transporter'),
+(13, 'invoiced',         'Invoiced',           'Invoice the customer', 'invoiced_at', 'Invoiced', '{Import,Export,Transport,Warehouse}', false, 24, 'Finance'),
+(14, 'closed',           'File closed',        'Check the file and close it', 'closed_at', 'Closed', '{Import,Export,Transport,Warehouse}', false, 120, 'Finance');
+
+insert into public.settings (key, value, description) values
+('sla_targets',
+ '{"boe_hours":72,"clearance_hours":48,"arrival_to_clear_days":7,"permit_days":5,"invoice_hours":24,"idle_days":5,"arrival_window_days":7,"default_free_days":14,"on_time_pct":95}',
+ 'Service targets used by the dashboard, the alerts and the Performance page.'),
+('expected_documents',
+ '{"Import":["Bill of Lading","Commercial Invoice","Packing List"],"Export":["Commercial Invoice","Packing List"],"Transport":["Waybill"],"Warehouse":[]}',
+ 'Papers listed as missing when a new file is opened. Air files expect an AWB, road files a waybill.')
+on conflict (key) do nothing;
+
+do $$
+declare t text;
+begin
+  foreach t in array array['work_steps', 'shipment_steps', 'comments', 'import_runs'] loop
+    execute format('create trigger a_set_row_meta before insert or update on public.%I
+                    for each row execute function private.set_row_meta()', t);
+    execute format('create trigger z_write_audit after insert or update or delete on public.%I
+                    for each row execute function private.write_audit()', t);
+  end loop;
+end $$;
+
+-- last_activity_at changes with every action, so it is left out of the change log.
+create or replace function private.write_audit()
+returns trigger language plpgsql security definer set search_path = '' as $$
+declare
+  v_old jsonb; v_new jsonb; v_action public.audit_action; v_id uuid;
+begin
+  if tg_op = 'INSERT' then
+    v_new := to_jsonb(new); v_action := 'insert'; v_id := new.id;
+  elsif tg_op = 'DELETE' then
+    v_old := to_jsonb(old); v_action := 'delete'; v_id := old.id;
+  else
+    select jsonb_object_agg(n.key, o.value), jsonb_object_agg(n.key, n.value)
+      into v_old, v_new
+      from jsonb_each(to_jsonb(new)) n
+      join jsonb_each(to_jsonb(old)) o using (key)
+     where n.value is distinct from o.value
+       and n.key not in ('updated_at', 'updated_by', 'last_activity_at');
+    if v_new is null then return null; end if;          -- nothing really changed
+    v_action := case
+      when not old.archived and new.archived then 'archive'
+      when old.archived and not new.archived then 'restore'
+      else 'update' end;
+    v_id := new.id;
+  end if;
+
+  insert into public.audit_log (table_name, record_id, action, old_values, new_values, user_id, auth_uid)
+  values (tg_table_name, v_id, v_action, v_old, v_new, public.current_profile_id(), auth.uid());
+  return null;
+end $$;
+
+-- ── The file moves by itself ──────────────────────────────────────────────
+-- First step that still has to be done. Steps before the last stage reached are behind us.
+create function private.next_step(s public.shipments, p_skipped text[])
+returns text language sql stable set search_path = '' as $$
+  with st as (
+    select w.key, w.position, w.moves_to, (to_jsonb(s) ->> w.date_column) is not null as done
+      from public.work_steps w
+     where s.service_type = any (w.services) and not w.archived)
+  select st.key from st
+   where not st.done and st.key <> all (p_skipped)
+     and st.position > coalesce((select max(d.position) from st d
+                                  where d.moves_to is not null and (d.done or d.moves_to <= s.status)), 0)
+   order by st.position limit 1
+$$;
+
+-- Guards only; dates are handled by shipment_autopilot below.
+create or replace function private.protect_shipment()
+returns trigger language plpgsql set search_path = '' as $$
+begin
+  if tg_op = 'UPDATE' then
+    if new.file_ref is distinct from old.file_ref then
+      raise exception 'File reference % cannot be changed', old.file_ref;
+    end if;
+    if new.service_type is distinct from old.service_type then
+      raise exception 'Service type cannot be changed (it is part of file reference %)', old.file_ref;
+    end if;
+  end if;
+  return new;
+end $$;
+
+create function private.shipment_autopilot()
+returns trigger language plpgsql security definer set search_path = '' as $$
+declare
+  me uuid := public.current_profile_id();
+  v_register boolean := tg_op = 'INSERT' and new.register_no is not null;
+  v_old jsonb := '{}'; v_new jsonb;
+  v_skipped text[] := '{}';
+  v_back boolean := false;
+  v_step public.work_steps;
+  w public.work_steps;
+begin
+  new.bl_or_awb_no := nullif(upper(regexp_replace(trim(new.bl_or_awb_no), '\s+', ' ', 'g')), '');
+  new.declaration_no := nullif(upper(trim(new.declaration_no)), '');
+
+  if tg_op = 'INSERT' then
+    if not v_register then new.opened_on := coalesce(new.opened_on, current_date); end if;
+    new.next_action_auto := new.next_action is null;
+    new.price_manual := new.quoted_amount is not null;
+  else
+    v_old := to_jsonb(old);
+    -- Typing a next action switches the automatic one off; clearing it switches it on again.
+    if new.next_action is distinct from old.next_action then new.next_action_auto := new.next_action is null; end if;
+    if new.quoted_amount is distinct from old.quoted_amount
+       and coalesce(current_setting('connex.auto_price', true), '') <> 'on' then
+      new.price_manual := new.quoted_amount is not null;
+    end if;
+    select coalesce(array_agg(x.step), '{}') into v_skipped
+      from public.shipment_steps x where x.shipment_id = new.id and x.skipped and not x.archived;
+  end if;
+
+  if not v_register and (tg_op = 'INSERT' or new.status is distinct from old.status) then
+    -- A person chose the stage: stamp that stage's date, and take back the stages after it.
+    if new.status = 'Permits & exemptions' then new.permits_applied_on := coalesce(new.permits_applied_on, current_date); end if;
+    if new.status = 'Declared'  then new.boe_submitted_on := coalesce(new.boe_submitted_on, current_date); end if;
+    if new.status = 'Duty paid' then new.duty_paid_on := coalesce(new.duty_paid_on, current_date); end if;
+    if new.status = 'Released'  then new.cleared_on := coalesce(new.cleared_on, current_date); end if;
+    if new.status = 'Delivered' then new.delivered_at := coalesce(new.delivered_at, now()); end if;
+    if new.status = 'Invoiced'  then new.invoiced_at := coalesce(new.invoiced_at, now()); end if;
+    if new.status = 'Closed'    then new.closed_at := coalesce(new.closed_at, now()); end if;
+    if tg_op = 'UPDATE' and new.status < old.status then
+      if new.status < 'Closed'    then new.closed_at := null; end if;
+      if new.status < 'Invoiced'  then new.invoiced_at := null; end if;
+      if new.status < 'Delivered' then new.delivered_at := null; end if;
+      if new.status < 'Released'  then new.cleared_on := null; end if;
+      if new.status < 'Duty paid' then new.duty_paid_on := null; end if;
+      if new.status < 'Declared'  then new.boe_submitted_on := null; new.boe_assessed_on := null; end if;
+      if new.status < 'Permits & exemptions' then new.permits_applied_on := null; new.permits_approved_on := null; end if;
+    end if;
+  else
+    -- A date was entered or taken out: the stage follows.
+    v_new := to_jsonb(new);
+    for w in select * from public.work_steps x where x.moves_to is not null and not x.archived order by x.position loop
+      if v_new ->> w.date_column is null and v_old ->> w.date_column is not null and w.moves_to = new.status then
+        v_back := true;
+      end if;
+    end loop;
+    if v_back then new.status := 'Documentation'; end if;
+    for w in select * from public.work_steps x where x.moves_to is not null and not x.archived order by x.position loop
+      if v_new ->> w.date_column is not null and w.moves_to > new.status
+         and (v_back or v_old ->> w.date_column is null) then
+        new.status := w.moves_to;
+      end if;
+    end loop;
+  end if;
+
+  -- Statuses that follow from the dates.
+  if new.permits_approved_on is not null and coalesce(new.permit_status, 'Submitted') = 'Submitted' then new.permit_status := 'Approved'; end if;
+  if new.permits_applied_on is not null and new.permit_status is null then new.permit_status := 'Submitted'; end if;
+  if new.exemption_approved_on is not null and coalesce(new.exemption_status, 'Submitted') = 'Submitted' then new.exemption_status := 'Approved'; end if;
+  if new.exemption_applied_on is not null and new.exemption_status is null then new.exemption_status := 'Submitted'; end if;
+  if new.boe_assessed_on is not null and coalesce(new.boe_status, 'Submitted') = 'Submitted' then new.boe_status := 'Assessed'; end if;
+  if new.boe_submitted_on is not null and new.boe_status is null then new.boe_status := 'Submitted'; end if;
+
+  -- Waiting on someone: the clock starts and stops by itself.
+  if new.waiting_on is null then
+    new.blocked_at := null; new.blocked_reason := null;
+  elsif tg_op = 'INSERT' or old.waiting_on is null then
+    new.blocked_at := now();
+  else
+    new.blocked_at := old.blocked_at;
+  end if;
+
+  -- Next step and next action.
+  new.next_step := private.next_step(new, v_skipped);
+  if new.next_step is null or new.status = 'Closed' then
+    new.next_step := null; new.next_action := null; new.next_action_due := null; new.next_action_auto := true;
+  elsif new.next_action_auto then
+    if tg_op = 'INSERT' or new.next_action is null or new.next_step is distinct from old.next_step then
+      select * into v_step from public.work_steps x where x.key = new.next_step;
+      new.next_action := v_step.action;
+      new.next_action_due := case
+        when v_register then null                                  -- old files: no invented deadlines
+        when new.next_step = 'arrived' and new.eta is not null then greatest(new.eta + 1, current_date + 1)::timestamptz
+        else now() + make_interval(hours => v_step.due_hours) end;
+      new.next_action_owner_id := coalesce(new.assigned_officer_id, new.next_action_owner_id);
+    elsif new.assigned_officer_id is distinct from old.assigned_officer_id then
+      new.next_action_owner_id := new.assigned_officer_id;
+    end if;
+  end if;
+
+  if tg_op = 'UPDATE' and me is not null then new.last_activity_at := now(); end if;
+  return new;
+end $$;
+create trigger b_autopilot before insert or update on public.shipments
+  for each row execute function private.shipment_autopilot();
+
+-- The stage can now change without being typed, so look at every update.
+create or replace trigger m_log_status_change after insert or update on public.shipments
+  for each row execute function private.log_status_change();
+
+-- Who finished which step, and when it was recorded.
+create function private.record_steps()
+returns trigger language plpgsql security definer set search_path = '' as $$
+declare
+  me uuid := public.current_profile_id();
+  v_old jsonb := case when tg_op = 'UPDATE' then to_jsonb(old) else '{}'::jsonb end;
+  v_new jsonb := to_jsonb(new);
+  w record;
+begin
+  if tg_op = 'INSERT' and new.register_no is not null then return null; end if;   -- dates from the register
+  for w in select x.key, x.date_column from public.work_steps x
+            where new.service_type = any (x.services) and not x.archived loop
+    if v_new ->> w.date_column is not null and v_old ->> w.date_column is null then
+      insert into public.shipment_steps as t (shipment_id, step, completed_at, completed_by)
+      values (new.id, w.key, now(), me)
+      on conflict (shipment_id, step) do update set completed_at = now(), completed_by = me, skipped = false;
+    elsif v_new ->> w.date_column is null and v_old ->> w.date_column is not null then
+      update public.shipment_steps t set completed_at = null, completed_by = null
+       where t.shipment_id = new.id and t.step = w.key;
+    end if;
+  end loop;
+  return null;
+end $$;
+create trigger n_record_steps after insert or update on public.shipments
+  for each row execute function private.record_steps();
+
+-- Staff can start a step or mark it not needed. Completion only comes from the date on the file.
+create function private.protect_step()
+returns trigger language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.current_profile_id();
+begin
+  if me is null or pg_trigger_depth() > 1 then return new; end if;
+  if tg_op = 'INSERT' then
+    new.completed_at := null; new.completed_by := null;
+  else
+    new.completed_at := old.completed_at; new.completed_by := old.completed_by;
+    new.shipment_id := old.shipment_id; new.step := old.step;
+  end if;
+  if new.started_at is not null and (tg_op = 'INSERT' or old.started_at is null) then
+    new.started_at := now(); new.started_by := me;
+  elsif tg_op = 'UPDATE' and old.started_at is not null then
+    new.started_at := old.started_at; new.started_by := old.started_by;
+  end if;
+  if new.skipped and not exists (select 1 from public.work_steps w where w.key = new.step and w.optional) then
+    raise exception 'This step cannot be skipped';
+  end if;
+  return new;
+end $$;
+create trigger b_protect_step before insert or update on public.shipment_steps
+  for each row execute function private.protect_step();
+
+-- ── Things that happen elsewhere and move the file ───────────────────────
+create function private.after_file_event()
+returns trigger language plpgsql security definer set search_path = '' as $$
+declare
+  s public.shipments;
+  v_free integer;
+  v_day date;
+begin
+  if new.shipment_id is null then return null; end if;
+  if tg_table_name = 'shipment_steps' and pg_trigger_depth() > 1 then return null; end if;   -- came from the file itself
+  select * into s from public.shipments x where x.id = new.shipment_id;
+
+  if tg_table_name = 'documents' then
+    -- The first customer paper is in: work on the documents has started.
+    if s.status = 'Opened' and new.status in ('Received', 'Verified')
+       and new.doc_type in ('Bill of Lading', 'AWB', 'Waybill', 'Commercial Invoice', 'Packing List') then
+      update public.shipments x set status = 'Documentation' where x.id = s.id;
+    end if;
+
+  elsif tg_table_name = 'containers' then
+    -- Every container has left the port: customs cleared.
+    if s.cleared_on is null and new.gated_out_at is not null and s.service_type in ('Import', 'Export') then
+      select max(c.gated_out_at)::date into v_day from public.containers c
+       where c.shipment_id = s.id and not c.archived having bool_and(c.gated_out_at is not null);
+      if v_day is not null then update public.shipments x set cleared_on = v_day where x.id = s.id; end if;
+    end if;
+
+  elsif tg_table_name = 'transport_jobs' then
+    -- Enough delivered trucks for every container: delivered.
+    if s.delivered_at is null and new.status = 'Delivered' then
+      select max(j.delivered_at)::date into v_day from public.transport_jobs j
+       where j.shipment_id = s.id and not j.archived and j.status <> 'Cancelled'
+      having bool_and(j.status = 'Delivered')
+         and count(*) >= (select count(*) from public.containers c where c.shipment_id = s.id and not c.archived);
+      if v_day is not null then update public.shipments x set delivered_at = v_day where x.id = s.id; end if;
+    end if;
+
+  elsif tg_table_name = 'payment_requests' then
+    -- The last open request to Customs or the line is paid: duty paid / line paid.
+    if new.status = 'Paid' and tg_op = 'UPDATE' and old.status is distinct from new.status
+       and not exists (select 1 from public.payment_requests p where p.shipment_id = s.id and p.payee_type = new.payee_type
+                         and p.status in ('Draft', 'Submitted', 'Approved') and not p.archived) then
+      if new.payee_type = 'Customs' and s.duty_paid_on is null then
+        update public.shipments x set duty_paid_on = current_date where x.id = s.id;
+      elsif new.payee_type = 'Shipping Line' and s.line_paid_on is null then
+        update public.shipments x set line_paid_on = current_date where x.id = s.id;
+      end if;
+    end if;
+
+  elsif tg_table_name = 'invoices' then
+    if s.invoiced_at is null and new.status <> 'Draft' and s.status in ('Released', 'Delivered') then
+      update public.shipments x set invoiced_at = now() where x.id = s.id;
+    end if;
+
+  elsif tg_table_name = 'shipment_steps' then
+    null;                                       -- the touch below works out the next step again
+  end if;
+
+  if public.current_profile_id() is not null then
+    update public.shipments x set last_activity_at = now() where x.id = s.id;
+  end if;
+  return null;
+end $$;
+do $$
+declare t text;
+begin
+  foreach t in array array['documents', 'containers', 'transport_jobs', 'payment_requests', 'invoices', 'comments',
+                           'handovers', 'cash_advances', 'exceptions', 'cost_lines'] loop
+    execute format('create trigger n_file_event after insert or update on public.%I
+                    for each row execute function private.after_file_event()', t);
+  end loop;
+end $$;
+create trigger n_file_event after insert or update on public.shipment_steps
+  for each row execute function private.after_file_event();
+
+-- Containers take their arrival date and free days from the file and the customer.
+create function private.container_defaults()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if public.current_profile_id() is null then return new; end if;
+  select coalesce(new.discharge_date, s.ata),
+         coalesce(new.free_days, s.free_days, c.free_days, (public.setting('sla_targets') ->> 'default_free_days')::int)
+    into new.discharge_date, new.free_days
+    from public.shipments s join public.customers c on c.id = s.customer_id where s.id = new.shipment_id;
+  return new;
+end $$;
+create trigger c_container_defaults before insert on public.containers
+  for each row execute function private.container_defaults();
+
+create function private.shipment_children()
+returns trigger language plpgsql security definer set search_path = '' as $$
+declare v_doc text; v_type public.document_type;
+begin
+  if tg_op = 'UPDATE' then
+    if new.ata is not null and old.ata is null then
+      update public.containers c set discharge_date = new.ata
+       where c.shipment_id = new.id and c.discharge_date is null and not c.archived;
+    end if;
+  elsif public.current_profile_id() is not null and new.register_no is null then
+    -- A new file starts with its list of expected papers.
+    for v_doc in select jsonb_array_elements_text(coalesce(public.setting('expected_documents') -> new.service_type::text, '[]')) loop
+      v_type := case when v_doc = 'Bill of Lading' and new.mode = 'Air' then 'AWB'
+                     when v_doc = 'Bill of Lading' and new.mode = 'Road' then 'Waybill'
+                     else v_doc end::public.document_type;
+      insert into public.documents (shipment_id, doc_type, status) values (new.id, v_type, 'Missing');
+    end loop;
+  end if;
+  return null;
+end $$;
+create trigger o_shipment_children after insert or update on public.shipments
+  for each row execute function private.shipment_children();
+
+-- ── Price lists (rate cards) ──────────────────────────────────────────────
+-- Revenue: per container by size, or by tier; plus per BL and per shipment.
+-- Cost: per container, "minimum then per extra container", plus per shipment.
+create function private.price_from_card(p_shipment uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+declare
+  s public.shipments; card jsonb; r jsonb; e jsonb; tier jsonb;
+  n20 int; n40 int; nx int; n int; p20 numeric; p40 numeric; v_rev numeric; v_cost numeric;
+begin
+  select * into s from public.shipments x where x.id = p_shipment;
+  select c.rate_card into card from public.customers c where c.id = s.customer_id;
+  if s.price_manual or s.invoiced_amount is not null or coalesce(card, '{}') = '{}' then return; end if;
+
+  select count(*) filter (where c.size_type like '20%'), count(*) filter (where c.size_type ~ '^4[05]'),
+         count(*) filter (where c.size_type is null or c.size_type !~ '^(20|4[05])')
+    into n20, n40, nx from public.containers c where c.shipment_id = s.id and not c.archived;
+  if n20 + n40 + nx = 0 then
+    select coalesce(sum(m[1]::int) filter (where m[2] = '20'), 0), coalesce(sum(m[1]::int) filter (where m[2] <> '20'), 0)
+      into n20, n40 from regexp_matches(coalesce(s.container_spec, ''), '(\d{1,3})\s*[xX×]\s*(20|40|45)', 'g') m;
+  end if;
+  n := n20 + n40 + nx;
+  if n = 0 then return; end if;
+
+  r := coalesce(card -> 'revenue', '{}'); e := coalesce(card -> 'expense', '{}');
+  p20 := coalesce((r ->> 'per20')::numeric, 0); p40 := coalesce((r ->> 'per40')::numeric, 0);
+  if jsonb_array_length(coalesce(r -> 'tiers', '[]')) > 0 then
+    select t.value into tier from jsonb_array_elements(r -> 'tiers') with ordinality t(value, i)
+     where t.value ->> 'upTo' is null or n <= (t.value ->> 'upTo')::int order by t.i limit 1;
+    if tier is null then tier := r -> 'tiers' -> -1; end if;
+    p20 := coalesce((tier ->> 'per20')::numeric, 0); p40 := coalesce((tier ->> 'per40')::numeric, 0);
+  end if;
+  v_rev := n20 * p20 + n40 * p40 + nx * coalesce((r ->> 'perOther')::numeric, p40)
+           + coalesce((r ->> 'perBL')::numeric, 0) + coalesce((r ->> 'perShipment')::numeric, 0);
+  v_cost := n20 * coalesce((e ->> 'per20')::numeric, 0) + n40 * coalesce((e ->> 'per40')::numeric, 0)
+            + nx * coalesce((e ->> 'perOther')::numeric, (e ->> 'per40')::numeric, 0)
+            + case when coalesce((e ->> 'opsMin')::numeric, 0) > 0
+                   then (e ->> 'opsMin')::numeric + (n - 1) * coalesce((e ->> 'opsPerExtra')::numeric, 0) else 0 end
+            + coalesce((e ->> 'perShipment')::numeric, 0);
+
+  perform set_config('connex.auto_price', 'on', true);
+  update public.shipments x set
+    currency = coalesce(card ->> 'currency', 'USD'),
+    quoted_amount = round(v_rev, 2),
+    estimated_cost = case when exists (select 1 from public.cost_lines l where l.shipment_id = s.id and not l.archived)
+                          then x.estimated_cost else round(v_cost, 2) end
+   where x.id = s.id;
+  perform set_config('connex.auto_price', 'off', true);
+end $$;
+
+create function private.reprice_file()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if public.current_profile_id() is null then return null; end if;
+  if tg_table_name = 'containers' then
+    perform private.price_from_card(new.shipment_id);
+  elsif not new.price_manual and (tg_op = 'INSERT'
+        or (new.customer_id, new.container_spec, new.price_manual) is distinct from (old.customer_id, old.container_spec, old.price_manual)) then
+    perform private.price_from_card(new.id);
+  end if;
+  return null;
+end $$;
+create trigger p_reprice_file after insert or update on public.containers
+  for each row execute function private.reprice_file();
+create trigger p_reprice_file after insert or update on public.shipments
+  for each row execute function private.reprice_file();
+
+-- Price every open file of one customer again after the price list changed.
+create function public.reprice_customer(p_customer_id uuid)
+returns integer language plpgsql security definer set search_path = '' as $$
+declare v_id uuid; n int := 0;
+begin
+  if coalesce(public.current_role_name() not in ('Finance', 'Operations Manager', 'Managing Director', 'Admin'), true) then
+    raise exception 'Only finance or a manager can change prices';
+  end if;
+  for v_id in select s.id from public.shipments s where s.customer_id = p_customer_id and not s.archived
+                 and not s.price_manual and s.status not in ('Invoiced', 'Closed') loop
+    perform private.price_from_card(v_id); n := n + 1;
+  end loop;
+  return n;
+end $$;
+
+-- Money that only finance or a manager may touch.
+create function private.money_controls()
+returns trigger language plpgsql security definer set search_path = '' as $$
+declare v_role public.user_role := public.current_role_name();
+begin
+  if auth.uid() is null or v_role in ('Finance', 'Operations Manager', 'Managing Director', 'Admin') then return new; end if;
+  if tg_table_name = 'invoices' then
+    raise exception 'Only finance or a manager can raise or change invoices';
+  elsif new.rate_card is distinct from (case when tg_op = 'UPDATE' then old.rate_card else '{}'::jsonb end) then
+    raise exception 'Only finance or a manager can change a price list';
+  end if;
+  return new;
+end $$;
+create trigger d_money_controls before insert or update on public.invoices
+  for each row execute function private.money_controls();
+create trigger d_money_controls before insert or update on public.customers
+  for each row execute function private.money_controls();
+
+-- ── Folder intake: save one checked folder in a single step ──────────────
+create function public.intake_save(p jsonb)
+returns jsonb language plpgsql security invoker set search_path = '' as $$
+declare
+  v_allowed constant text[] := array['mode', 'regime', 'bl_or_awb_no', 'shipping_line_or_airline', 'vessel_or_flight', 'voyage',
+    'port_of_loading', 'port_of_discharge', 'etd', 'eta', 'ata', 'shipper', 'cargo_description', 'hs_codes', 'packages',
+    'weight_kg', 'declaration_no', 'container_spec', 'permit_agencies', 'assigned_officer_id', 'pre_alert_on',
+    'permits_applied_on', 'permits_approved_on', 'boe_submitted_on', 'boe_assessed_on', 'duty_paid_on', 'cleared_on', 'delivered_at'];
+  v_file jsonb; v_id uuid := (p ->> 'shipment_id')::uuid; v_customer uuid := (p ->> 'customer_id')::uuid;
+  s public.shipments; r public.shipments; d jsonb; k jsonb; v_doc uuid; v_ref text;
+  n_docs int := 0; n_skipped int := 0; n_containers int := 0; v_payment uuid; v_docs uuid[] := '{}';
+begin
+  select coalesce(jsonb_object_agg(f.key, f.value), '{}') into v_file
+    from jsonb_each(coalesce(p -> 'file', '{}')) f where f.key = any (v_allowed);
+
+  if v_id is null then
+    if v_customer is null then
+      insert into public.customers (name) values (trim(p ->> 'new_customer')) returning id into v_customer;
+    end if;
+    insert into public.shipments (customer_id, service_type, mode, file_ref)
+    values (v_customer, (p ->> 'service_type')::public.service_type, (v_file ->> 'mode')::public.transport_mode, '')
+    returning id into v_id;
+  end if;
+
+  select * into s from public.shipments x where x.id = v_id and not x.archived for update;
+  if not found then raise exception 'That file no longer exists'; end if;
+  r := jsonb_populate_record(s, v_file);
+  update public.shipments x set
+    mode = r.mode, regime = r.regime, bl_or_awb_no = r.bl_or_awb_no, shipping_line_or_airline = r.shipping_line_or_airline,
+    vessel_or_flight = r.vessel_or_flight, voyage = r.voyage, port_of_loading = r.port_of_loading,
+    port_of_discharge = r.port_of_discharge, etd = r.etd, eta = r.eta, ata = r.ata, shipper = r.shipper,
+    cargo_description = r.cargo_description, hs_codes = r.hs_codes, packages = r.packages, weight_kg = r.weight_kg,
+    declaration_no = r.declaration_no, container_spec = r.container_spec, permit_agencies = r.permit_agencies,
+    assigned_officer_id = r.assigned_officer_id, pre_alert_on = r.pre_alert_on,
+    permits_applied_on = r.permits_applied_on, permits_approved_on = r.permits_approved_on,
+    boe_submitted_on = r.boe_submitted_on, boe_assessed_on = r.boe_assessed_on, duty_paid_on = r.duty_paid_on,
+    cleared_on = r.cleared_on, delivered_at = r.delivered_at
+   where x.id = v_id returning x.file_ref into v_ref;
+
+  for k in select * from jsonb_array_elements(coalesce(p -> 'containers', '[]')) loop
+    insert into public.containers as c (shipment_id, container_no, size_type, seal_no)
+    values (v_id, k ->> 'container_no', k ->> 'size_type', k ->> 'seal_no')
+    on conflict (shipment_id, container_no) where not archived
+    do update set size_type = coalesce(c.size_type, excluded.size_type), seal_no = coalesce(c.seal_no, excluded.seal_no);
+    n_containers := n_containers + 1;
+  end loop;
+
+  for d in select * from jsonb_array_elements(coalesce(p -> 'documents', '[]')) loop
+    v_doc := null;
+    -- The same paper dropped twice is kept once.
+    select x.id into v_doc from public.documents x
+     where x.shipment_id = v_id and not x.archived and x.sha256 = nullif(d ->> 'sha256', '') limit 1;
+    if v_doc is not null then
+      n_skipped := n_skipped + 1;
+    elsif d ->> 'file_path' is null then
+      raise exception 'The paper % was not uploaded', d ->> 'file_name';
+    else
+      update public.documents x set file_path = d ->> 'file_path', file_name = d ->> 'file_name', file_size = (d ->> 'file_size')::int,
+             sha256 = d ->> 'sha256', extracted = d -> 'extracted', status = 'Received', received_at = now(),
+             uploaded_by = public.current_profile_id()
+       where x.id = (select m.id from public.documents m where m.shipment_id = v_id and not m.archived and m.status = 'Missing'
+                       and m.file_path is null and m.doc_type = (d ->> 'doc_type')::public.document_type order by m.created_at limit 1)
+      returning x.id into v_doc;
+      if v_doc is null then
+        insert into public.documents (shipment_id, doc_type, file_path, file_name, file_size, sha256, extracted, status, received_at, uploaded_by)
+        values (v_id, (d ->> 'doc_type')::public.document_type, d ->> 'file_path', d ->> 'file_name', (d ->> 'file_size')::int,
+                d ->> 'sha256', d -> 'extracted', 'Received', now(), public.current_profile_id())
+        returning id into v_doc;
+      end if;
+      n_docs := n_docs + 1;
+    end if;
+    v_docs := v_docs || v_doc;
+  end loop;
+
+  -- The same duty is asked for once, even when the folder is dropped again.
+  if p -> 'payment' ->> 'amount' is not null and not exists (select 1 from public.payment_requests x where x.shipment_id = v_id and not x.archived and x.status <> 'Rejected'
+       and x.payee_type::text = p -> 'payment' ->> 'payee_type' and x.amount = (p -> 'payment' ->> 'amount')::numeric) then
+    insert into public.payment_requests (shipment_id, payee, payee_type, amount, currency, supporting_doc_id, priority, status, consequence_if_late)
+    values (v_id, p -> 'payment' ->> 'payee', (p -> 'payment' ->> 'payee_type')::public.payee_type, (p -> 'payment' ->> 'amount')::numeric,
+            coalesce(p -> 'payment' ->> 'currency', 'GHS'), v_docs[(p -> 'payment' ->> 'document')::int + 1], 'High', 'Draft',
+            p -> 'payment' ->> 'consequence')
+    returning id into v_payment;
+  end if;
+
+  -- Remember the name on the papers for next time.
+  if nullif(trim(p ->> 'alias'), '') is not null then
+    update public.customers c set aliases = c.aliases || upper(trim(p ->> 'alias'))
+     where c.id = (select x.customer_id from public.shipments x where x.id = v_id)
+       and not (upper(trim(p ->> 'alias')) = any (c.aliases)) and upper(c.name) <> upper(trim(p ->> 'alias'));
+  end if;
+
+  return jsonb_build_object('id', v_id, 'file_ref', v_ref, 'documents', n_docs, 'already_there', n_skipped,
+                            'containers', n_containers, 'payment', v_payment);
+end $$;
+
+-- ── Everything the screens and reports need, one row per file ────────────
+create view public.shipment_facts with (security_invoker = true) as
+with cont as (
+  select c.shipment_id, count(*) as containers, count(*) filter (where c.gated_out_at is null) as containers_in_port,
+         min(c.free_time_end) filter (where c.gated_out_at is null) as earliest_free_time_end,
+         sum(case when c.size_type like '20%' then 1 when c.size_type ~ '^4[05]' then 2 else 1 end) as teu,
+         array_agg(c.container_no order by c.container_no) as container_nos
+    from public.containers c where not c.archived group by c.shipment_id),
+pay as (
+  select p.shipment_id, count(*) as open_payments, count(*) filter (where p.status = 'Submitted') as payments_to_approve,
+         min(p.deadline) as earliest_payment_deadline
+    from public.payment_requests p where not p.archived and p.status in ('Draft', 'Submitted', 'Approved') group by p.shipment_id),
+docs as (
+  select d.shipment_id, count(*) as missing_documents
+    from public.documents d where not d.archived and d.status in ('Missing', 'Rejected') group by d.shipment_id)
+select
+  s.id, s.file_ref, s.register_no, s.service_type, s.mode, s.regime, s.status, public.status_stage(s.status) as stage,
+  s.customer_id, cu.name as customer_name, cu.risk_rating, coalesce(s.free_days, cu.free_days) as free_days,
+  s.shipper, s.cargo_description, s.bl_or_awb_no, s.declaration_no, s.shipping_line_or_airline, s.vessel_or_flight, s.voyage,
+  s.port_of_loading, s.port_of_discharge, s.etd, s.eta, s.ata, s.container_spec,
+  greatest(coalesce(cont.teu, 0), coalesce(s.teu, 0)) as teu,
+  coalesce(cont.containers, 0) as containers, coalesce(cont.containers_in_port, 0) as containers_in_port,
+  cont.earliest_free_time_end, cont.container_nos,
+  s.assigned_officer_id, o.full_name as assigned_officer_name, s.desk_lead_id,
+  s.next_step, s.next_action, s.next_action_due, s.next_action_owner_id, na.full_name as next_action_owner_name,
+  s.waiting_on, s.blocked_reason, s.blocked_at, s.delay_reason,
+  s.pre_alert_on, s.opened_on, s.permit_agencies, s.permits_applied_on, s.permits_approved_on, s.permit_status,
+  s.exemption_applied_on, s.exemption_approved_on, s.exemption_status,
+  s.boe_submitted_on, s.boe_assessed_on, s.boe_status, s.duty_paid_on, s.line_requested_on, s.line_paid_on,
+  s.trucks_requested_on, s.trucks_received_on, s.truck_delay_days, s.cleared_on, s.delivered_at, s.invoiced_at,
+  s.invoice_sent_on, s.closed_at,
+  s.currency, coalesce(s.invoiced_amount, s.quoted_amount) as revenue, coalesce(s.actual_cost, s.estimated_cost) as cost, s.margin,
+  coalesce(pay.open_payments, 0) as open_payments, coalesce(pay.payments_to_approve, 0) as payments_to_approve, pay.earliest_payment_deadline,
+  coalesce(docs.missing_documents, 0) as missing_documents,
+  s.created_at, s.last_activity_at
+from public.shipments s
+join public.customers cu on cu.id = s.customer_id
+left join public.profiles o  on o.id = s.assigned_officer_id
+left join public.profiles na on na.id = s.next_action_owner_id
+left join cont on cont.shipment_id = s.id
+left join pay  on pay.shipment_id = s.id
+left join docs on docs.shipment_id = s.id
+where not s.archived;
+comment on view public.shipment_facts is 'One row per file, open and closed, with its dates, containers, money and next step.';
+
+-- ── Security for the new tables ───────────────────────────────────────────
+alter table public.work_steps enable row level security;
+alter table public.shipment_steps enable row level security;
+alter table public.comments enable row level security;
+alter table public.import_runs enable row level security;
+create policy "Active staff read" on public.work_steps for select to authenticated using ((select public.is_active_user()));
+create policy "Managers edit" on public.work_steps for update to authenticated
+  using ((select public.is_manager())) with check ((select public.is_manager()));
+create policy "Active staff read" on public.shipment_steps for select to authenticated using ((select public.is_active_user()));
+create policy "Active staff add" on public.shipment_steps for insert to authenticated with check ((select public.can_write()));
+create policy "Active staff edit" on public.shipment_steps for update to authenticated
+  using ((select public.can_write())) with check ((select public.can_write()));
+create policy "Active staff read" on public.comments for select to authenticated using ((select public.is_active_user()));
+create policy "Active staff add" on public.comments for insert to authenticated with check ((select public.can_write()));
+create policy "Managers read" on public.import_runs for select to authenticated using ((select public.is_manager()));
+create policy "Managers add" on public.import_runs for insert to authenticated with check ((select public.is_manager()));
+
+revoke all on public.work_steps, public.shipment_steps, public.comments, public.import_runs, public.shipment_facts
+  from public, anon, authenticated, service_role;
+grant select on public.work_steps, public.shipment_steps, public.comments, public.import_runs, public.shipment_facts
+  to authenticated, service_role;
+grant update on public.work_steps to authenticated, service_role;
+grant insert, update on public.shipment_steps to authenticated, service_role;
+grant insert on public.comments, public.import_runs to authenticated, service_role;
+revoke execute on function public.intake_save(jsonb), public.reprice_customer(uuid) from public, anon;
+grant execute on function public.intake_save(jsonb), public.reprice_customer(uuid) to authenticated, service_role;
+
+-- ── Files that were already in the system ────────────────────────────────
+-- A next action that someone typed stays as it is.
+update public.shipments set opened_on = created_at::date, last_activity_at = updated_at,
+       next_action_auto = (next_action is null), price_manual = (quoted_amount is not null)
+ where opened_on is null;
+
+-- ── Every night: mark unpaid invoices and unretired cash as overdue ──────
+do $$
+begin
+  if exists (select 1 from pg_available_extensions where name = 'pg_cron') then
+    create extension if not exists pg_cron;
+    perform cron.schedule('connex-refresh-overdue', '5 0 * * *', 'select public.refresh_overdue()');
+  end if;
+exception when others then
+  raise notice 'Nightly job not set up: %. The screens still work out overdue items themselves.', sqlerrm;
+end $$;
