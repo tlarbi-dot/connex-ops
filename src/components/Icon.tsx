@@ -47,12 +47,14 @@ export function Icon({ name, size = 20, stroke = 1.75, color = 'currentColor' }:
   );
 }
 
-/** A container door end: the app's own mark. */
-export function Logo({ size = 32 }: { size?: number }) {
+/** The CONNEX logo: the orange gear with the orange and navy X. The same drawing as app/icon.svg. */
+export function Logo({ size = 40 }: { size?: number }) {
   return (
-    <svg className="ic" width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
-      <rect width="32" height="32" rx="5" fill="#C8400F" />
-      <path d="M7 8.5h18v15H7zM16 8.5v15M10.5 12v8M13 12v8M19 12v8M21.5 12v8" stroke="#fff" strokeWidth="1.6" fill="none" strokeLinejoin="round" />
+    <svg className="ic" width={size} height={size} viewBox="-113 -113 226 226" aria-hidden="true">
+      <path d="M-19.5 -94L-12.8 -109.8L12.8 -109.8L19.5 -94A96 96 0 0 1 39.5 -87.5L54.2 -96.4L74.9 -81.3L71 -64.6A96 96 0 0 1 83.4 -47.6L100.5 -46.1L108.4 -21.8L95.4 -10.5A96 96 0 0 1 95.4 10.5L108.4 21.8L100.5 46.1L83.4 47.6A96 96 0 0 1 71 64.6L74.9 81.3L54.2 96.4L39.5 87.5A96 96 0 0 1 19.5 94L12.8 109.8L-12.8 109.8L-19.5 94A96 96 0 0 1 -39.5 87.5L-54.2 96.4L-74.9 81.3L-71 64.6A96 96 0 0 1 -83.4 47.6L-100.5 46.1L-108.4 21.8L-95.4 10.5A96 96 0 0 1 -95.4 -10.5L-108.4 -21.8L-100.5 -46.1L-83.4 -47.6A96 96 0 0 1 -71 -64.6L-74.9 -81.3L-54.2 -96.4L-39.5 -87.5Z" fill="#F36E2B" stroke="#F36E2B" strokeWidth="2" strokeLinejoin="round" />
+      <circle r="75" fill="#fff" />
+      <path d="M-37.4 -44L-19.2 -44L3.5 -9.2L-20 26.8L-39.2 26.8L-16.8 -8.8Z" fill="#F36E2B" />
+      <path d="M19.6 -26.3L39 -26.3L16.7 8.2L39.2 44.6L20.2 44.6L-3.6 8.9Z" fill="#233569" />
     </svg>
   );
 }

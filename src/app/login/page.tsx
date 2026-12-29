@@ -16,7 +16,7 @@ export default async function LoginPage(props: { searchParams: Promise<{ err?: s
   return (
     <main className="login">
       <section className="login-hero">
-        <div className="brand"><Logo size={44} /><span><b>CONNEX AFRICA</b><span>Customs clearing &amp; freight forwarding</span></span></div>
+        <div className="brand"><Logo size={60} /><span><b>CONNEX AFRICA</b><span>Customs clearing &amp; freight forwarding</span></span></div>
         <div className="hero-text"><h2>Operations platform</h2><p className="small muted foot">For CONNEX staff only. Every change is recorded with a name and a time.</p></div>
         <PortScene />
       </section>

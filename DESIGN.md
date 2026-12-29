@@ -77,6 +77,7 @@ Sentence case everywhere. No spaced-out capitals.
 - One set, Lucide: 20 px, 1.75 line. Trade-specific ones (container, vessel, truck, customs seal, bill of lading) are drawn on the same grid.
 - Icons always go with a word, except in the tablet rail, where the name appears on focus and hover and is read by screen readers.
 - 3D pictures: one family, modelled and rendered for this app (`src/art`, used through `<Art>`). One in every page band, one per figure on the Command Center, one in the main empty messages, and the port on the sign-in page. They never replace a word, and are left out on paper.
+- Logo: the CONNEX gear with the orange and navy X (`<Logo>`, and `src/app/icon.svg` for the browser tab). Never redrawn or recoloured. The main button keeps its own deeper `action` orange, so white text stays readable.
 - No emoji. No stock pictures.
 - The voyage line (nine stages on one line, with the vessel at the current one) is the app's own graphic. It appears on the shipment file, and small in lists.
 
