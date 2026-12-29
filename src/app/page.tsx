@@ -1,2 +1,5 @@
 import { redirect } from 'next/navigation';
-export default function Home() { redirect('/dashboard'); }
+import { getMe } from '@/lib/auth';
+import { homeOf } from '@/lib/roles';
+
+export default async function Home() { redirect(homeOf((await getMe())?.profile?.role)); }

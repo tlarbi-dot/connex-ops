@@ -442,4 +442,21 @@ allowed('invoicing confirms a handover to them', await upd(inv, 'handovers', han
   denied('documentation cannot change the rate of a file', await upd(doc, 'shipments', ship.id, { fx_rate: 99 }));
   denied('a viewer cannot change a rate', await upd(view, 'cost_lines', c.data.id, { fx_rate: 99 }));
 }
+// ── The phone screen of a Field Clerk ─────────────────────────────────────
+{
+  const id = (await open(off, crew)).data.id;
+  const truck = async (x) => (await mgr.from('transport_jobs').insert({ shipment_id: id, transporter: 'List test', rate: 4321, ...x }).select().single()).data.id;
+  const [on, back, nopod, gone] = await Promise.all([truck({ status: 'Dispatched' }), truck({ status: 'Planned' }), truck({ status: 'Delivered', delivered_at: '2026-12-20T10:00:00Z' }), truck({ status: 'Cancelled' })]);
+  const list = (await clerk.rpc('field_trucks')).data ?? [], has = (x) => list.some((j) => j.id === x);
+  check('the clerk sees every truck that needs something', has(on) && has(back) && has(nopod));
+  check('and not a cancelled one', !has(gone));
+  check('without the rates', list.length > 0 && list.every((j) => j.rate === null) && !/4321/.test(JSON.stringify(list.map((j) => j.rate))));
+  for (const [n, c] of [['viewer', view], ['officer', off], ['nobody signed in', stranger]]) check(`${n} gets nothing from the clerk list`, !((await c.rpc('field_trucks')).data?.length));
+  const late = (await addPaper(clerk, { doc_type: 'POD', shipment_id: id, uploaded_by: nid('field.clerk'), file_path: `intake/${crypto.randomUUID()}-pod.jpg`, file_name: 'pod.jpg' })).data.id;
+  check('a photo added later is accepted', !(await clerk.rpc('field_truck_step', { p_id: nopod, p_status: 'Delivered', p_pod_doc_id: late })).error);
+  const { data: j } = await mgr.from('transport_jobs').select('delivered_at, pod_doc_id, rate').eq('id', nopod).single();
+  check('and keeps the time of the delivery and the rate', j.delivered_at.startsWith('2026-12-20T10:00') && j.pod_doc_id === late && j.rate === 4321, JSON.stringify(j));
+  check('a delivered truck does not go back on the road', !!(await clerk.rpc('field_truck_step', { p_id: nopod, p_status: 'Dispatched' })).error);
+  check('the finished truck leaves the list', !((await clerk.rpc('field_trucks')).data ?? []).some((x) => x.id === nopod));
+}
 console.log(bad ? `${bad} FAILED` : 'all passed'); process.exit(bad ? 1 : 0);

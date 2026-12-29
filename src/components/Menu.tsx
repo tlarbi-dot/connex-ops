@@ -5,7 +5,7 @@ import { Icon } from './Icon';
 import { NavLink } from './NavLink';
 
 /** The main menu: fixed on a computer, a rail of icons on a tablet, and on a phone a panel opened from the bar at the bottom. */
-export function Menu({ children, write, prices, red, toApprove }: { children: React.ReactNode; write: boolean; prices: boolean; red: number; toApprove: number }) {
+export function Menu({ children, write, prices, red, next, toApprove }: { children: React.ReactNode; write: boolean; prices: boolean; red: number; next: number; toApprove: number }) {
   const [open, setOpen] = useState(false);
   const side = useRef<HTMLElement>(null), key = useRef<HTMLButtonElement>(null);
   const path = usePathname(), sp = useSearchParams();
@@ -28,7 +28,9 @@ export function Menu({ children, write, prices, red, toApprove }: { children: Re
         {children}
       </nav>
       <nav className={`bottombar ${write ? '' : 'four'}`} aria-label="Quick menu" inert={open}>
-        <NavLink href="/dashboard" className=""><Icon name="dash" size={22} /><span aria-hidden="true">Command</span><span className="sr">Command Center</span>{red > 0 && <span className="badge">{red}<span className="sr"> late</span></span>}</NavLink>
+        {/* A Field Clerk starts with their own work. The Command Center is in the menu. */}
+        {!prices ? <NavLink href="/field" className=""><Icon name="truck" size={22} />My work{next > 0 && <span className="badge">{next}<span className="sr"> to do</span></span>}</NavLink>
+        : <NavLink href="/dashboard" className=""><Icon name="dash" size={22} /><span aria-hidden="true">Command</span><span className="sr">Command Center</span>{red > 0 && <span className="badge">{red}<span className="sr"> late</span></span>}</NavLink>}
         <NavLink href="/shipments" className=""><Icon name="ship" size={22} />Shipments</NavLink>
         {write && <NavLink href="/intake" className="drop-key"><Icon name="upload" size={22} /><span aria-hidden="true">Drop</span><span className="sr">Drop a folder</span></NavLink>}
         {!prices && <NavLink href="/cash" className=""><Icon name="cash" size={22} />My cash</NavLink>}

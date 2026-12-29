@@ -8,7 +8,7 @@ import { Avatar } from './ui';
 import { NavLink } from './NavLink';
 import { Menu } from './Menu';
 
-export interface NavCounts { open: number; red: number; mine: number; toApprove: number; exceptions: number }
+export interface NavCounts { open: number; red: number; mine: number; next: number; toApprove: number; exceptions: number }
 
 export function Sidebar({ me, counts }: { me: Profile; counts: NavCounts }) {
   const item = (href: string, icon: string, label: string, badge?: number, hot = false) => (
@@ -20,7 +20,7 @@ export function Sidebar({ me, counts }: { me: Profile; counts: NavCounts }) {
   const brand = <Link href="/dashboard" className="brand" aria-label="CONNEX Operations Platform, Command Center"><Logo /><span><b>CONNEX</b><span>Operations Platform</span></span></Link>;
   return (
     <Suspense>
-      <Menu write={canWork(me.role, 'open_file')} prices={canSeePrices(me.role)} red={counts.red} toApprove={counts.toApprove}>
+      <Menu write={canWork(me.role, 'open_file')} prices={canSeePrices(me.role)} next={counts.next} red={counts.red} toApprove={counts.toApprove}>
         {brand}
         {canWork(me.role, 'open_file') && <NavLink href="/shipments/new" className="side-cta"><Icon name="plus" size={18} /><span className="lb">Open new file</span></NavLink>}
         <div className="nav-group">
@@ -33,6 +33,7 @@ export function Sidebar({ me, counts }: { me: Profile; counts: NavCounts }) {
         <div className="nav-group">
           <span className="nav-label">Operations</span>
           {canWork(me.role, 'open_file') && item('/intake', 'upload', 'Drop a folder')}
+          {canWork(me.role, 'field') && item('/field', 'truck', me.role === 'Field Clerk' ? 'My work' : 'Field work', me.role === 'Field Clerk' ? counts.next : undefined)}
           {item('/shipments', 'ship', 'Shipments', counts.open)}
           {item('/shipments?view=mine', 'tasks', 'My files', counts.mine)}
           {canSeePrices(me.role) && item('/payments', 'pay', 'Payments', counts.toApprove, true)}

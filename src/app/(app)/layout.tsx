@@ -24,6 +24,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     open: rows.length,
     red: rows.filter((r) => evaluate(r, cfg).some((f) => f.severity === 'bad')).length,
     mine: rows.filter((r) => r.assigned_officer_id === me.profile.id || r.next_action_owner_id === me.profile.id).length,
+    next: rows.filter((r) => r.next_action_owner_id === me.profile.id).length,
     toApprove: pr.count ?? 0,
     exceptions: ex.count ?? 0,
   };

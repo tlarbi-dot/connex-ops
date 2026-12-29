@@ -7,7 +7,8 @@ export function SubmitButton({ busy = 'Saving…', children, disabled, ...rest }
   const { pending, data } = useFormStatus();
   const ref = useRef<HTMLButtonElement>(null), was = useRef(false);
   useEffect(() => {
-    if (was.current && !pending) ref.current?.closest('dialog')?.close();
+    // A save that never arrived keeps its dialog open (see SendForm).
+    if (was.current && !pending && !ref.current?.form?.dataset.lost) ref.current?.closest('dialog')?.close();
     was.current = pending;
   }, [pending]);
   const mine = pending && (!rest.name || data?.get(rest.name) === rest.value);

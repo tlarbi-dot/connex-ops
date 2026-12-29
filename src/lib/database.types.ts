@@ -1111,7 +1111,7 @@ isOneToOne: false
 { Args: { "p_at"?: string,"p_id": string,"p_pod_doc_id"?: string,"p_status": Database["public"]['Enums']["transport_status"] }; Returns: undefined
                            },
 "field_trucks":
-{ Args: { "p_shipment_id": string }; Returns: {
+{ Args: { "p_shipment_id"?: string }; Returns: {
               "archived": boolean,
 "container_id": string | null,
 "created_at": string,

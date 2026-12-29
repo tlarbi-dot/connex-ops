@@ -6,8 +6,8 @@ import { randomBytes } from 'crypto';
 import { db } from '@/lib/supabase/server';
 import { adminDb } from '@/lib/supabase/admin';
 import { requireMe } from '@/lib/auth';
-import { approves, canPay, canSeePrices, canSetLimits, isManager } from '@/lib/roles';
-import { act, backPath, bool, date, dateTime, file, files, friendly, go, num, oneOf, str, type SB } from '@/lib/action';
+import { approves, canPay, canSeePrices, homeOf, canSetLimits, isManager } from '@/lib/roles';
+import { act, backPath, bool, date, dateTime, file, files, friendly, go, num, oneOf, str, type Err, type SB } from '@/lib/action';
 import type { Uploaded } from '@/lib/upload';
 import { isId, loadSettings } from '@/lib/data';
 import { BOE_STATUSES, ENUMS, PERMIT_STATUSES, CURRENCIES, STAGES, WAITING_ON, type Stage } from '@/lib/constants';
@@ -24,6 +24,34 @@ async function saveDocument(sb: SB, shipmentId: string | null, u: Uploaded, docT
     shipment_id: shipmentId, doc_type: docType, ...stored(u), uploaded_by: me, received_at: new Date().toISOString(), status: 'Received',
   }).select('id').single();
   return error ? { error } : { id: data.id };
+}
+
+/** A moment that already happened: what was typed, or null for now. */
+function past(fd: FormData, k: string): string | null {
+  const at = dateTime(fd, k);
+  if (at && Date.parse(at) > Date.now() + 5 * 60_000) go(backPath(fd), 'err', 'That time is still to come. Check the date.');
+  return at;
+}
+
+/** Saves photos on a file under a name that says what they show, and returns their ids. A paper the file still waits for is filled in. */
+async function savePhotos(sb: SB, shipmentId: string, photos: Uploaded[], type: TablesInsert<'documents'>['doc_type'], title: string, me: string): Promise<{ error: Err; ids: string[] }> {
+  const ids: string[] = [];
+  for (const [i, f] of photos.entries()) {
+    const ext = /\.\w{1,5}$/.exec(f.name)?.[0] ?? '';
+    const named = { ...f, name: `${title}${photos.length > 1 ? ` ${i + 1}` : ''}${ext}` };
+    if (type !== 'Other') {
+      const { data: wanted } = await sb.from('documents').select('id').eq('shipment_id', shipmentId).eq('doc_type', type).eq('status', 'Missing').is('file_path', null).eq('archived', false).limit(1).maybeSingle();
+      if (wanted) {
+        const { error } = await sb.from('documents').update({ ...stored(named), uploaded_by: me, received_at: new Date().toISOString(), status: 'Received' }).eq('id', wanted.id);
+        if (error) return { error, ids };
+        ids.push(wanted.id); continue;
+      }
+    }
+    const r = await saveDocument(sb, shipmentId, named, type, me);
+    if (r.error) return { error: r.error, ids };
+    ids.push(r.id!);
+  }
+  return { error: null, ids };
 }
 
 /** Keeps the file's cost and invoiced totals in step. Every line counts at its own exchange rate; totals are in the file's currency, at the file's rate. */
@@ -53,12 +81,12 @@ export async function login(fd: FormData) {
   const sb = db();
   const { data: auth, error } = await sb.auth.signInWithPassword({ email, password });
   if (error) go('/login', 'err', 'Wrong email or password.');
-  const { data: p } = await sb.from('profiles').select('active, archived').eq('user_id', auth.user.id).maybeSingle();
+  const { data: p } = await sb.from('profiles').select('active, archived, role').eq('user_id', auth.user.id).maybeSingle();
   if (!p || !p.active || p.archived) {
     await sb.auth.signOut();
     go('/login', 'err', 'Your account is not active yet. Ask the Operations Manager to activate it.');
   }
-  redirect('/dashboard');
+  redirect(homeOf(p.role));
 }
 
 export async function logout() {
@@ -251,6 +279,19 @@ export async function updateContainer(fd: FormData) {
   }).eq('id', id)).error);
 }
 
+/** One press on the phone: the container left the port, or the empty box is back. Only the first press counts. */
+export async function containerStep(fd: FormData) {
+  const me = await requireMe();
+  const id = str(fd, 'id')!, sid = str(fd, 'shipment_id')!, empty = fd.get('step') === 'empty';
+  const column = empty ? 'empty_returned_at' : 'gated_out_at', at = past(fd, 'at') ?? new Date().toISOString();
+  await act(fd, `/field/${sid}`, empty ? 'Empty container returned.' : 'Container left the port.', async (sb) => {
+    const { data: c, error } = await sb.from('containers').update({ [column]: at } as TablesUpdate<'containers'>).eq('id', id).is(column, null).select('container_no, shipment_id').maybeSingle();
+    if (error) return error;
+    if (!c) return { message: 'Somebody already recorded this.' };
+    return (await savePhotos(sb, c.shipment_id, files(fd, 'photos'), 'Other', `${c.container_no} ${empty ? 'empty returned' : 'left the port'}`, me.profile.id)).error;
+  });
+}
+
 // ── Documents ─────────────────────────────────────────────────────────────
 export async function addDocument(fd: FormData) {
   const me = await requireMe();
@@ -265,6 +306,15 @@ export async function addDocument(fd: FormData) {
       received_at: status === 'Missing' ? null : new Date().toISOString(), uploaded_by: f ? me.profile.id : null,
     })).error;
   });
+}
+
+/** Photos taken in the field: one press for several pages. */
+export async function addPhotos(fd: FormData) {
+  const me = await requireMe();
+  const sid = str(fd, 'shipment_id')!, type = oneOf(fd, 'doc_type', ENUMS.docType) ?? 'Other', photos = files(fd, 'photos');
+  if (!photos.length) go(backPath(fd), 'err', 'Take or choose a photo first.');
+  await act(fd, `/field/${sid}`, photos.length > 1 ? `${photos.length} photos saved.` : 'Photo saved.', async (sb) =>
+    (await savePhotos(sb, sid, photos, type, str(fd, 'about')?.slice(0, 80) ?? (type === 'Other' ? 'Photo' : type), me.profile.id)).error);
 }
 
 export async function attachFile(fd: FormData) {
@@ -466,21 +516,24 @@ export async function transportStep(fd: FormData) {
   const id = str(fd, 'id')!;
   const status = oneOf(fd, 'status', ENUMS.transport)!;
   const clerk = !canSeePrices(me.profile.role);
+  const at = past(fd, 'at');
   await act(fd, '/dashboard', `Transport job: ${status}.`, async (sb) => {
     const patch: TablesUpdate<'transport_jobs'> = { status };
-    if (status === 'Dispatched' || status === 'In transit') patch.pickup_at = dateTime(fd, 'at') ?? new Date().toISOString();
+    // A Field Clerk cannot read the truck (it has a price), so the form says which file it is on; the database checks it.
+    const { data: j } = clerk ? { data: null } : await sb.from('transport_jobs').select('shipment_id, status, delivered_at').eq('id', id).single();
+    if (j?.status === 'Delivered' && status !== 'Delivered') return { message: 'This truck has already delivered.' };
+    if (status === 'Dispatched' || status === 'In transit') patch.pickup_at = at ?? new Date().toISOString();
     if (status === 'Delivered') {
-      patch.delivered_at = dateTime(fd, 'at') ?? new Date().toISOString();
-      const f = file(fd, 'pod');
-      if (f) {
-        // A Field Clerk cannot read the truck (it has a price), so the form says which file it is on; the database checks it.
-        const sid = clerk ? str(fd, 'shipment_id') : (await sb.from('transport_jobs').select('shipment_id').eq('id', id).single()).data?.shipment_id;
-        const r = await saveDocument(sb, sid ?? null, f, 'POD', me.profile.id);
+      // A photo that is added later keeps the time of the delivery.
+      patch.delivered_at = at ?? j?.delivered_at ?? new Date().toISOString();
+      const photos = files(fd, 'pod'), sid = clerk ? str(fd, 'shipment_id') : j?.shipment_id;
+      if (photos.length && sid) {
+        const r = await savePhotos(sb, sid, photos, 'POD', `Delivery ${str(fd, 'truck') ?? ''}`.trim(), me.profile.id);
         if (r.error) return r.error;
-        patch.pod_doc_id = r.id;
+        patch.pod_doc_id = r.ids[0];
       }
     }
-    if (clerk) return (await sb.rpc('field_truck_step', { p_id: id, p_status: status, p_at: patch.delivered_at ?? patch.pickup_at ?? undefined, p_pod_doc_id: patch.pod_doc_id ?? undefined })).error;
+    if (clerk) return (await sb.rpc('field_truck_step', { p_id: id, p_status: status, p_at: at ?? undefined, p_pod_doc_id: patch.pod_doc_id ?? undefined })).error;
     return (await sb.from('transport_jobs').update(patch).eq('id', id)).error;
   });
 }
@@ -511,10 +564,14 @@ export async function raiseException(fd: FormData) {
   const type = oneOf(fd, 'type', ENUMS.exception);
   const description = str(fd, 'description');
   if (!type || !description) go(backPath(fd, '/exceptions'), 'err', 'Type and description are needed.');
-  await act(fd, '/exceptions', 'Exception raised.', async (sb) => (await sb.from('exceptions').insert({
+  await act(fd, '/exceptions', str(fd, 'said') ?? 'Exception raised.', async (sb) => {
+    const { error } = await sb.from('exceptions').insert({
     shipment_id: str(fd, 'shipment_id'), type, description, raised_by: me.profile.id, owner_id: str(fd, 'owner_id'),
     escalation_level: Math.min(4, Math.max(1, num(fd, 'escalation_level') ?? 1)), due: dateTime(fd, 'due'), cost_impact: num(fd, 'cost_impact'),
-  })).error);
+    });
+    const photos = files(fd, 'photos'), sid = str(fd, 'shipment_id');
+    return error ?? (photos.length && sid ? (await savePhotos(sb, sid, photos, 'Other', `Problem ${type.toLowerCase()}`, me.profile.id)).error : null);
+  });
 }
 
 export async function updateException(fd: FormData) {

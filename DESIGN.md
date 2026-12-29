@@ -63,6 +63,7 @@ Sentence case everywhere. No spaced-out capitals.
 - Desktop (from 1100): menu 232 wide and fixed, content up to 1520.
 - Tablet (700 to 1099): menu shrinks to a 72 icon rail with names on focus and hover.
 - Phone (below 700): top bar, plus a bottom bar with Command Center, Shipments, Drop a folder, Payments and Menu. Menu opens every other page.
+- Field pages (`/field`): one column of at most 720. One card per truck, container or task, buttons 52 high over the full width, one orange button per card. A sheet asks once before anything is saved.
 - Main page action stays in the page band. On a phone, a form's Save button stays at the bottom of the screen.
 - Panels are used to group, not to decorate. Figures are raised tiles that stand half on the page band and half on the page.
 

@@ -122,6 +122,14 @@ The database enforces these rules, not only the screens:
 
 **The limits and exchange rates are placeholders. Set the real ones in Limits & thresholds before live use. The limits need a Managing Director: choose that role for the right person in Staff & logins.**
 
+## On the phone: My work
+
+- A Field Clerk starts on **My work** (`/field`): their own tasks, their cash, the trucks that are moving, delivery photos that are missing, containers in port and empties to return. Late and nearly out of free time comes in red. Everybody else who works on containers and trucks finds the same page in the menu as Field work.
+- A file opens with big buttons: take a photo, write a note, report a problem, ask for cash, goods in or out, left the port, truck left, delivered, empty returned. "Full file" opens the normal page.
+- Every file box in the app has a camera button on a phone or tablet. A phone photo is made smaller before it is sent (about 0.5 MB).
+- When the internet drops, photos and typed text stay on the screen and can be sent again. Pages do not open without internet.
+- A truck delivered without a photo stays on the list until the photo is in. The time of the delivery does not change.
+
 ## Dates and Excel
 
 - Dates read DD/MM/YYYY everywhere, whatever the language of the computer or phone. Type them (05/01/2027 or 5/1/27, day first) or use the calendar button. Times are Ghana time (GMT).

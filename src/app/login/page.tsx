@@ -3,6 +3,7 @@ import { login } from '@/app/actions';
 import { PortScene } from '@/components/Art';
 import { Logo, Icon } from '@/components/Icon';
 import { SubmitButton } from '@/components/SubmitButton';
+import { homeOf } from '@/lib/roles';
 import { getMe } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
@@ -11,7 +12,7 @@ export const metadata = { title: 'Sign in' };
 export default async function LoginPage(props: { searchParams: Promise<{ err?: string }> }) {
   const searchParams = await props.searchParams;
   const me = await getMe();
-  if (me?.profile?.active && !me.profile.archived) redirect('/dashboard');
+  if (me?.profile?.active && !me.profile.archived) redirect(homeOf(me.profile.role));
   const err = searchParams.err === 'inactive' ? 'Your account is not active yet. Ask the Operations Manager to activate it.' : searchParams.err;
   return (
     <main className="login">

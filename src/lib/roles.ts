@@ -29,6 +29,8 @@ export const canWork = (r: Role | null | undefined, area: Area) =>
   canWrite(r) && !(r === 'Support Team Leader' && area === 'invoices') && (AREAS[r!]?.includes(area) ?? true);
 /** Prices, margin, payments and invoices are hidden from Field Clerks. */
 export const canSeePrices = (r?: Role | null) => !!r && r !== 'Field Clerk';
+/** The page that opens after signing in. */
+export const homeOf = (r?: Role | null) => (r === 'Field Clerk' ? '/field' : '/dashboard');
 /** Money received from customers is for finance and managers, not for the person who writes the invoice. */
 export const canReceive = (r?: Role | null) => canWork(r, 'invoices') && r !== 'Invoicing Officer';
 /** Roles that never approve, so they have no limit to set. */
