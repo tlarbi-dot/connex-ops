@@ -1,6 +1,6 @@
 # CONNEX Operations: design system
 
-**Status: applied to every screen (v0.4, with depth and 3D pictures). Follow it for every new screen.**
+**Status: applied to every screen (v0.5, navy and white, with depth and 3D pictures). Follow it for every new screen.**
 
 ## 1. Idea
 
@@ -14,32 +14,34 @@ Three rules decide every doubt:
 
 ## 2. Colour
 
+Navy #17365D and white carry the app. Amber #E8A317 only warns and red only says late. Amber is too light to read as text on white, so it is the edge, the bar or the dot, with dark words beside it.
+
 Use the names, never the values, in code. Text pairs below meet at least 4.5:1.
 
 | Name | Light | Dark | Use |
 | --- | --- | --- | --- |
-| `ground` | #EAF0F0 | #0A1718 | Page background |
-| `surface` | #FFFFFF | #112324 | Tables, panels, forms |
-| `sunken` | #EEF3F2 | #0C1C1D | Table headings, board lanes |
-| `line` | #D5DFDD | #27403F | Dividers, outlines |
-| `control` | #7C8E8B | #5F7B79 | Borders of inputs (3:1) |
-| `ink` | #0C1F20 | #EAF1F0 | Text |
-| `ink-soft` | #4A5E5D | #A3B7B5 | Secondary text |
-| `harbour` | #0A3638 | #0D2B2C | Menu, page band, selected item |
-| `harbour-ink` | #DCEAE8 | #DCEAE8 | Text on harbour |
+| `ground` | #F1F5FA | #0A1524 | Page background |
+| `surface` | #FFFFFF | #122136 | Tables, panels, forms |
+| `sunken` | #F0F4F9 | #0D1A2C | Table headings, board lanes |
+| `line` | #D5DEEA | #2A3F5C | Dividers, outlines |
+| `control` | #74879F | #64809F | Borders of inputs (3:1) |
+| `ink` | #0F1F35 | #EAF0F8 | Text |
+| `ink-soft` | #4A5C74 | #A5B6CC | Secondary text |
+| `harbour` | #17365D | #142C4B | Menu, page band, selected item |
+| `harbour-ink` | #DBE6F3 | #DBE6F3 | Text on harbour |
 | `action` | #C8400F | #C8400F | Main button only, with white text |
-| `link` | #0A5F60 | #7FD0CB | Links, selected tab |
-| `focus` | #0A5F60 | #7FD0CB | Keyboard focus ring |
+| `link` | #1B4F8F | #93BDF2 | Links, selected tab |
+| `focus` | #1B4F8F | #93BDF2 | Keyboard focus ring |
 
 Status, always with a word or icon, never colour alone:
 
 | Status | Light: text on tint | Dark: text on tint |
 | --- | --- | --- |
 | Late | #9B1C1C on #FBE4E2 | #FFB4AC on #4A1916 |
-| At risk | #7A4300 on #FCEBC8 | #FFD48A on #443006 |
+| At risk | #6B3D00 on #FDEFCF, edge #E8A317 | #FFD48A on #443006, edge #E8A317 |
 | Done | #14532D on #DAF1E0 | #9BE3B4 on #123A22 |
-| In progress | #1E4583 on #DFE9FA | #AECBFF on #1A3157 |
-| Neutral | #3F5150 on #E3E9E8 | #BFD0CE on #21393A |
+| In progress | #1E4583 on #DFE9FA | #AECBFF on #1F3A66 |
+| Neutral | #41526A on #E4EAF2 | #C0CEDE on #24374F |
 
 ## 3. Type
 
@@ -104,7 +106,7 @@ Sentence case everywhere. No spaced-out capitals.
 - Always from the database. If there is no data, the empty message, never a drawing.
 - Bars start at zero. Values are written on the bar; a target is a labelled line.
 - Columns are drawn as blocks with a side and a top. The front face is the value; the top is only depth.
-- Series: #0E5253 / #7FD0CB, then #7FA8A5 / #4F7674. Status colours only for status.
+- Series: #17365D / #93BDF2, then #86A3C6 / #54749C. Status colours only for status.
 - Each chart has a title that says what it measures, and a text version for screen readers.
 
 ## 9. Motion

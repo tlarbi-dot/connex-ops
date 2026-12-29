@@ -70,7 +70,7 @@ export function initials(name: string): string {
   return name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join('');
 }
 
-const AVATAR = ['#B45309', '#4338CA', '#9D174D', '#0F766E', '#0369A1', '#475569', '#166534', '#7C2D12'];
+const AVATAR = ['#B45309', '#4338CA', '#9D174D', '#1D4ED8', '#0369A1', '#475569', '#166534', '#7C2D12'];
 export function avatarColor(name: string): string {
   let h = 0;
   for (const c of name) h = (h * 31 + c.charCodeAt(0)) >>> 0;
