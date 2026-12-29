@@ -64,7 +64,7 @@ export default async function ShipmentFilePage(props: { params: Promise<{ id: st
 
   return (
     <>
-      <PageHead mono crumb={<><Link href="/shipments">Shipments</Link> / {s.service_type}</>} title={s.file_ref}
+      <PageHead mono art={/export/i.test(s.service_type) ? 'vessel' : 'ship'} crumb={<><Link href="/shipments">Shipments</Link> / {s.service_type}</>} title={s.file_ref}
         sub={<div className="row">
             {cust && <Link href={`/customers/${cust.id}`} className="strong">{cust.name}</Link>}
             <Pill cls={s.status === 'Closed' ? 'ok' : 'info'}>{n} · {s.status}</Pill>

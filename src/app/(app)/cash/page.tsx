@@ -22,8 +22,8 @@ export default async function CashPage() {
   const out = rows.filter((c) => c.status === 'Issued' || c.status === 'Overdue');
   return (
     <>
-      <PageHead title="Cash advances" sub={<>{money(out.reduce((a, c) => a + c.amount, 0))} with officers now. Advances must be retired within {String(settings['cash_advance_retire_hours'] ?? 48)} hours. Request one from the shipment file.</>} />
-      <section className="card">{rows.length === 0 ? <Empty>No cash advances yet.</Empty> : (
+      <PageHead art="coins" title="Cash advances" sub={<>{money(out.reduce((a, c) => a + c.amount, 0))} with officers now. Advances must be retired within {String(settings['cash_advance_retire_hours'] ?? 48)} hours. Request one from the shipment file.</>} />
+      <section className="card">{rows.length === 0 ? <Empty icon="cash">No cash advances yet.</Empty> : (
         <Table>
           <thead><tr><th>Status</th><th>Officer</th><th>File</th><th>Purpose</th><th className="r">Amount</th><th>Issued</th><th>Retire by</th><th className="r">Spent / returned</th><th /></tr></thead>
           <tbody>{rows.map((c) => (

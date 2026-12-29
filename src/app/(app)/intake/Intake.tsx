@@ -9,6 +9,7 @@ import { closeReader, readPaper, unpack, type Dropped } from '@/lib/intake/read'
 import { validContainer, type DocType } from '@/lib/intake/extract';
 import { MAX_MB, sha256, uploadFile, type Uploaded } from '@/lib/upload';
 import { Table } from '@/components/Table';
+import { Art } from '@/components/Art';
 import { Icon } from '@/components/Icon';
 
 type Opt = { value: string; label: string };
@@ -155,7 +156,7 @@ export function Intake({ customers, staff, me, fixed }: { customers: CustomerNam
     <>
       <section className={`drop ${over ? 'over' : ''}`} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
         onDrop={(e) => { e.preventDefault(); setOver(false); if (work) return; fromDrop(e.dataTransfer).then(take).catch(() => setNote('That folder could not be opened. Try “Choose a folder”.')); }}>
-        <Icon name="upload" size={40} stroke={1.5} />
+        <Art name="folder" size={120} />
         {work ? <div className="stack drop-work" role="status"><b>{work.text}{work.all ? ` ${work.done} of ${work.all}` : ''}…</b><span className="bar"><span style={{ width: `${work.all ? (work.done / work.all) * 100 : 8}%` }} /></span><span className="xs muted">Scans take a few seconds a page. Keep this page open.</span></div> : <>
           <h2>Drop a folder here</h2>
           <span className="small muted">PDF, scans, photos, Word, Excel, emails (.eml) and zip files, up to {MAX_MB} MB each. One folder per shipment works best, but mixed papers are sorted too.</span>

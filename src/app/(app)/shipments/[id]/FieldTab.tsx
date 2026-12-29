@@ -14,7 +14,7 @@ export function FieldTab({ file, names, here }: Ctx) {
     <>
       <section className="stack">
         <h2>Transport jobs</h2>
-        {file.jobs.length === 0 ? <Empty>No trucks booked on this file.</Empty> : (
+        {file.jobs.length === 0 ? <Empty icon="truck">No trucks booked on this file.</Empty> : (
           <Table>
             <thead><tr><th>Transporter</th><th>Truck and driver</th><th>Container</th><th className="r">Rate</th><th>Pickup</th><th>Delivered</th><th>Status</th><th /></tr></thead>
             <tbody>{file.jobs.map((j) => (

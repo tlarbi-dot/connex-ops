@@ -59,16 +59,16 @@ export default async function Dashboard() {
   const label = new Map(steps.map((s) => [s.key, s.label]));
 
   const kpis = [
-    { v: rows.length, n: `Open files, ${Math.round(sum(rows, (r) => r.teu))} TEU`, href: '/shipments' },
-    { v: late.length, n: 'Files late', href: '/shipments?view=late&sla=bad', bad: true },
-    { v: arriving.length, n: `Arriving in ${cfg.arrivalWindowDays} days`, href: '/shipments?view=arriving' },
-    { v: sum(rows, (r) => r.containers_in_port), n: 'Containers in port', href: '/shipments?view=port' },
-    { v: demurrage.length, n: 'On demurrage', href: '/shipments?view=late&sla=bad', bad: true },
-    { v: toApprove, n: 'Payments to approve', href: '/payments', bad: true },
-    { v: overdueCash.length, n: 'Cash not retired', href: '/cash', bad: true },
-    { v: rows.filter(toInvoice).length, n: 'To invoice', href: '/shipments?view=invoice' },
-    { v: rows.filter((r) => r.waiting_on).length, n: 'Waiting on someone', href: '/shipments?view=blocked' },
-    { v: clearedNow.length, n: `Cleared this month${onTime.pct === null ? '' : ` · ${onTime.pct.toFixed(0)}% on time`}`, href: '/performance' },
+    { art: 'files' as const, v: rows.length, n: `Open files, ${Math.round(sum(rows, (r) => r.teu))} TEU`, href: '/shipments' },
+    { art: 'clock' as const, v: late.length, n: 'Files late', href: '/shipments?view=late&sla=bad', bad: true },
+    { art: 'vessel' as const, v: arriving.length, n: `Arriving in ${cfg.arrivalWindowDays} days`, href: '/shipments?view=arriving' },
+    { art: 'ship' as const, v: sum(rows, (r) => r.containers_in_port), n: 'Containers in port', href: '/shipments?view=port' },
+    { art: 'alert' as const, v: demurrage.length, n: 'On demurrage', href: '/shipments?view=late&sla=bad', bad: true },
+    { art: 'pay' as const, v: toApprove, n: 'Payments to approve', href: '/payments', bad: true },
+    { art: 'coins' as const, v: overdueCash.length, n: 'Cash not retired', href: '/cash', bad: true },
+    { art: 'invoice' as const, v: rows.filter(toInvoice).length, n: 'To invoice', href: '/shipments?view=invoice' },
+    { art: 'hourglass' as const, v: rows.filter((r) => r.waiting_on).length, n: 'Waiting on someone', href: '/shipments?view=blocked' },
+    { art: 'shield' as const, v: clearedNow.length, n: `Cleared this month${onTime.pct === null ? '' : ` · ${onTime.pct.toFixed(0)}% on time`}`, href: '/performance' },
   ];
 
   const feed = [
@@ -81,7 +81,7 @@ export default async function Dashboard() {
   return (
     <>
       <AutoRefresh />
-      <PageHead title="Command Center" crumb={<>{hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'}, {me.profile.full_name.split(' ')[0]}</>}
+      <PageHead art="dash" title="Command Center" crumb={<>{hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'}, {me.profile.full_name.split(' ')[0]}</>}
         sub={(late.length > 0 || overdueInv.length > 0 || overdueCash.length > 0 || escalated > 0) && (
           <div className="alerts"><Icon name="alert" size={18} />
             <Link href="/shipments?view=late&sla=bad"><b>{late.length} file{late.length === 1 ? ' needs' : 's need'} action today</b></Link>
@@ -93,7 +93,7 @@ export default async function Dashboard() {
           <Link href="/shipments/new" className="btn"><Icon name="plus" size={18} /> Open new file</Link>
           <Link href="/intake" className="btn acc"><Icon name="upload" size={18} /> Drop a folder</Link>
         </>}>
-        <div className="figs">{kpis.map((k) => <Fig key={k.n} v={k.v.toLocaleString('en-GB')} n={k.n} href={k.href} bad={k.bad && k.v > 0} />)}</div>
+        <div className="figs">{kpis.map((k) => <Fig key={k.n} v={k.v.toLocaleString('en-GB')} n={k.n} art={k.art} href={k.href} bad={k.bad && k.v > 0} />)}</div>
       </PageHead>
 
       <section className="card">
@@ -162,7 +162,7 @@ export default async function Dashboard() {
         <div className="stack lg">
           <section className="card">
             <div className="sec-head"><h2>Open exceptions</h2><Link href="/exceptions" className="small">All exceptions</Link></div>
-            {(exc.data ?? []).length === 0 ? <Empty>No open exceptions.</Empty> : (
+            {(exc.data ?? []).length === 0 ? <Empty icon="alert">No open exceptions.</Empty> : (
               <ul className="tl">{(exc.data ?? []).map((e) => (
                 <li key={e.id}><span className="rail"><i className={e.escalation_level >= 3 ? 'bad' : 'warn'} /><b /></span>
                   <div className="body"><span><Pill v={e.escalation_level >= 3 ? 'Red' : 'Amber'}>Level {e.escalation_level}</Pill> <b>{e.type}</b>{e.shipment_id && <> · <Link href={`/shipments/${e.shipment_id}`} className="mono">{ref.get(e.shipment_id)?.file_ref ?? 'file'}</Link></>}</span>

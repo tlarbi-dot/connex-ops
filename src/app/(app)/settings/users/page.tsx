@@ -23,7 +23,7 @@ export default async function StaffPage(props: { searchParams: Promise<SP> }) {
   try { pw = searchParams.ok ? JSON.parse((await cookies()).get('new_pw')?.value ?? 'null') : null; } catch { /* ignore */ }
   return (
     <>
-      <PageHead title="Staff and logins" sub={<>Role decides what a person may approve. Turn off “Can sign in” when someone leaves.</>} />
+      <PageHead art="users" title="Staff and logins" sub={<>Role decides what a person may approve. Turn off “Can sign in” when someone leaves.</>} />
       {pw && <div className="callout green"><span>One-time password for <b>{pw.email}</b>: <code className="mono">{pw.pw}</code><br />Give it to them in person or by phone. It disappears from this page in 5 minutes, and they are asked to choose their own.</span></div>}
       <section className="card"><Table>
         <thead><tr><th>Name</th><th>Email</th><th>Role and desk</th><th>Line manager</th><th>Access</th><th /></tr></thead>

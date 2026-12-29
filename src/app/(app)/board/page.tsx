@@ -31,7 +31,7 @@ export default async function BoardPage(props: { searchParams: Promise<SP> }) {
   return (
     <>
       <AutoRefresh />
-      <PageHead title="Status board" sub="Open files by stage, most urgent on top." />
+      <PageHead art="board" title="Status board" sub="Open files by stage, most urgent on top." />
       <form className="filters own" action="/board">
           <select name="customer" defaultValue={customer} className="input" aria-label="Customer"><option value="">All customers</option>{customers.map(([id, n]) => <option key={id} value={id}>{n}</option>)}</select>
           <label className="row"><input type="checkbox" name="late" value="1" defaultChecked={late} />Only late</label>

@@ -53,7 +53,7 @@ export default async function ShipmentsPage(props: { searchParams: Promise<SP> }
   return (
     <>
       <AutoRefresh />
-      <PageHead title="Shipments" sub={<>{rows.length.toLocaleString('en-GB')} file{rows.length === 1 ? '' : 's'} in “{VIEWS.find((v) => v.k === view)?.label ?? 'All open'}”</>}
+      <PageHead art="ship" title="Shipments" sub={<>{rows.length.toLocaleString('en-GB')} file{rows.length === 1 ? '' : 's'} in “{VIEWS.find((v) => v.k === view)?.label ?? 'All open'}”</>}
         actions={<>
           <a href={`/shipments/export?${query()}`} className="btn"><Icon name="download" size={18} /> Excel</a>
           <a href={`/shipments/export?${query({ format: 'csv' })}`} className="btn">CSV</a>

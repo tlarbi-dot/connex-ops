@@ -20,7 +20,7 @@ export default async function IntakePage(props: { searchParams: Promise<SP> }) {
   ]));
   return (
     <>
-      <PageHead title={fixed ? `Drop papers for ${fixed.file_ref}` : 'Drop a folder'} crumb={fixed && <Link href={`/shipments/${fixed.id}?tab=documents`}>{fixed.file_ref}</Link>}
+      <PageHead art="folder" title={fixed ? `Drop papers for ${fixed.file_ref}` : 'Drop a folder'} crumb={fixed && <Link href={`/shipments/${fixed.id}?tab=documents`}>{fixed.file_ref}</Link>}
         sub={fixed ? 'The system reads them and fills in what the file is missing.' : 'The system sorts the papers by shipment, reads them and fills in the files. You check and save.'} />
       <Intake customers={customers} staff={staff.filter((s) => s.active).map((s) => ({ value: s.id, label: s.full_name }))} me={me.profile.id} fixed={fixed ?? undefined} />
     </>

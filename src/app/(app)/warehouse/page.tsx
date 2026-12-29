@@ -23,7 +23,7 @@ export default async function WarehousePage() {
   const cname = new Map(customers.map((c) => [c.id, c.name]));
   return (
     <>
-      <PageHead title="Warehouse" sub="Stock is worked out from receipts, dispatches and adjustments."
+      <PageHead art="warehouse" title="Warehouse" sub="Stock is worked out from receipts, dispatches and adjustments."
         actions={<Popover label="Record a movement" cls="btn acc"><form action={addMovement} className="stack"><Back to="/warehouse" />
           <Select label="Movement" name="movement_type" options={ENUMS.movement} defaultValue="Receipt" /><Select label="Customer" name="customer_id" options={customers.map((c) => ({ value: c.id, label: c.name }))} blank="Choose…" required />
           <Select label="File" name="shipment_id" options={files.map((f) => ({ value: f.id, label: f.file_ref }))} blank="None" /><Field label="Item" name="item" required />

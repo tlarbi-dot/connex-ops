@@ -16,7 +16,7 @@ export function DocumentsTab({ me, file, names, people, here }: Ctx) {
   return (
     <>
       <div className="row between write"><p className="small muted">Got several papers? Drop them all at once: the system sorts and reads them.</p><Link className="btn acc" href={`/intake?file=${file.s.id}`}>Drop papers for this file</Link></div>
-      {file.docs.length === 0 ? <Empty>No documents yet. Add the ones you expect, even before they arrive, so missing papers show up.</Empty> : (
+      {file.docs.length === 0 ? <Empty icon="file">No documents yet. Add the ones you expect, even before they arrive, so missing papers show up.</Empty> : (
         <Table>
           <thead><tr><th>Document</th><th>Status</th><th>Received</th><th>File</th><th>Who has the original</th><th /></tr></thead>
           <tbody>{file.docs.map((d) => {

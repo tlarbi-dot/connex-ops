@@ -44,7 +44,7 @@ export default async function WeeklyReport(props: { searchParams: Promise<SP> })
   ];
   return (
     <>
-      <PageHead title="Weekly management report" sub={<>{fmtDate(iso(start))} to {fmtDate(iso(end), true)} · prepared {fmtDate(iso(today), true)}</>} actions={<PrintButton />}>
+      <PageHead art="report" title="Weekly management report" sub={<>{fmtDate(iso(start))} to {fmtDate(iso(end), true)} · prepared {fmtDate(iso(today), true)}</>} actions={<PrintButton />}>
         <div className="figs">{kpis.map(([l, v, n]) => <Fig key={l} v={v} n={<><b>{l}</b><br />{n}</>} />)}</div>
       </PageHead>
       <form className="filters no-print own" action="/reports/weekly"><Link className="btn" href={`/reports/weekly?week=${iso(end - 7 * DAY)}`}><Icon name="left" size={18} /> Week before</Link><label className="row">Week ending<input type="date" name="week" className="input auto" defaultValue={iso(end)} /></label><button className="btn">Show</button></form>

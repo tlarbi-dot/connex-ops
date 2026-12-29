@@ -11,7 +11,7 @@ export default async function AccountPage() {
   const p = me.profile;
   return (
     <>
-      <PageHead title="Your account" sub={<>{me.email} · {p.role}{p.desk ? ` · ${p.desk}` : ''}</>} />
+      <PageHead art="profile" title="Your account" sub={<>{me.email} · {p.role}{p.desk ? ` · ${p.desk}` : ''}</>} />
       <div className="grid-2">
         <form action={updateMyProfile} className="card pad stack own">
           <h2>Your details</h2>

@@ -28,7 +28,7 @@ export default async function PaymentsPage() {
   const limit = limitFor(settings, 'authority.payment_request', me.profile.role);
   return (
     <>
-      <PageHead title="Payments" sub={<>Your approval limit: {limit === null ? 'no limit' : limit > 0 ? money(limit) : 'you cannot approve payments'}</>} />
+      <PageHead art="pay" title="Payments" sub={<>Your approval limit: {limit === null ? 'no limit' : limit > 0 ? money(limit) : 'you cannot approve payments'}</>} />
       {GROUPS.map((g) => {
         const list = pays.filter((p) => p.status === g.s);
         return (
@@ -52,7 +52,7 @@ export default async function PaymentsPage() {
       })}
       <section className="card" id="invoices">
         <div className="sec-head"><h2>Customers owe us</h2><span className="pill mute">{invs.length ?? 0}</span></div>
-        {!invs.length ? <Empty>No unpaid invoices.</Empty> : (
+        {!invs.length ? <Empty icon="report">No unpaid invoices.</Empty> : (
           <Table>
             <thead><tr><th>Invoice</th><th>Customer</th><th>File</th><th>Due</th><th className="r">Amount</th><th className="r">Still owed</th><th>Status</th><th /></tr></thead>
             <tbody>{invs.map((i) => ({ ...i, status: invoiceStatus(i), late: invoiceLate(i, settings) })).map((i) => (

@@ -28,7 +28,7 @@ export default async function CustomerPage(props: { params: Promise<{ id: string
   if (!c) notFound();
   return (
     <>
-      <PageHead title={c.name} crumb={<Link href="/customers">Customers</Link>} sub={<span className="row"><Pill v={c.risk_rating}>{c.risk_rating} risk</Pill>{c.prepayment_required && <Pill cls="warn">Prepayment required</Pill>}</span>} />
+      <PageHead art="customers" title={c.name} crumb={<Link href="/customers">Customers</Link>} sub={<span className="row"><Pill v={c.risk_rating}>{c.risk_rating} risk</Pill>{c.prepayment_required && <Pill cls="warn">Prepayment required</Pill>}</span>} />
       <section className="card"><div className="sec-head"><h2>Files</h2><span className="pill mute">{files.length}</span></div>
         {!files.length ? <Empty>No files yet.</Empty> : (
           <Table><thead><tr><th>File</th><th>Cargo</th><th>Stage</th><th>ETA</th><th className="r">Margin</th></tr></thead>

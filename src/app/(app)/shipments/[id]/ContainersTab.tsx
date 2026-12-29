@@ -11,7 +11,7 @@ export function ContainersTab({ file, here, settings }: Ctx) {
   const rag = (d: number | null) => (d == null ? null : d <= (ft.red_days ?? 1) ? 'Red' : d <= (ft.amber_days ?? 3) ? 'Amber' : 'Green');
   return (
     <>
-      {file.containers.length === 0 ? <Empty>No containers on this file.</Empty> : (
+      {file.containers.length === 0 ? <Empty icon="ship">No containers on this file.</Empty> : (
         <Table>
           <thead><tr><th>Container</th><th>Size</th><th>Seal</th><th>Discharged</th><th>Free time ends</th><th>Released</th><th>Gated out</th><th>Demurrage</th><th>Empty return</th><th>Detention</th><th /></tr></thead>
           <tbody>{file.containers.map((c) => (

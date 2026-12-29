@@ -43,7 +43,7 @@ export default async function SettingsPage() {
   const steps = await loadSteps();
   return (
     <>
-      <PageHead title="Limits and thresholds" sub={<>Changes apply at once and are kept in the audit log.</>} />
+      <PageHead art="settings" title="Limits and thresholds" sub={<>Changes apply at once and are kept in the audit log.</>} />
       <section className="card">
         <div className="sec-head"><h2>Who can approve what</h2><span className="small muted">0 = cannot approve</span></div>
         <div className="pad stack">{limits.map((s) => {

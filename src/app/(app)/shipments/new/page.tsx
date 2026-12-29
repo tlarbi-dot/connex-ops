@@ -21,7 +21,7 @@ export default async function NewShipmentPage() {
   const leads = staff.filter((s) => s.active && ['Desk Lead', 'Operations Manager'].includes(s.role)).map((s) => ({ value: s.id, label: s.full_name }));
   return (
     <>
-      <PageHead title="Open new file" crumb={<Link href="/shipments">Shipments</Link>} sub="The file number (CNX-IMP-2026-0001 and so on) is given by the system when you save."
+      <PageHead art="files" title="Open new file" crumb={<Link href="/shipments">Shipments</Link>} sub="The file number (CNX-IMP-2026-0001 and so on) is given by the system when you save."
         actions={<><Link href="/intake" className="btn">Have the papers? Drop them instead</Link><Link href="/shipments" className="btn">Cancel</Link></>} />
       {customers.length === 0 && <div className="callout orange">No customers yet. <Link href="/customers">Add a customer</Link> first.</div>}
       <form action={createShipment} className="stack lg">

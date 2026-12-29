@@ -18,7 +18,7 @@ export function MoneyTab({ me, file, names, people, here, settings }: Ctx) {
     <>
       <section className="stack">
         <h2>Payment requests</h2>
-        {file.pays.length === 0 ? <Empty>No payments requested on this file.</Empty> : (
+        {file.pays.length === 0 ? <Empty icon="pay">No payments requested on this file.</Empty> : (
           <Table>
             <thead><tr><th>Payee</th><th className="r">Amount</th><th>Status</th><th>Deadline</th><th>Requested</th><th>Approved / paid</th><th /></tr></thead>
             <tbody>{file.pays.map((p) => (

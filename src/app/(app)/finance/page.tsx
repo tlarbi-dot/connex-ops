@@ -15,7 +15,7 @@ export const metadata = { title: 'Finance' };
 export default async function FinancePage(props: { searchParams: Promise<SP> }) {
   const searchParams = await props.searchParams;
   const me = await requireMe();
-  if (!canSeeFinance(me.profile.role)) return <><PageHead title="Finance" /><section className="card"><Empty icon="lock">Finance is for managers and the finance desk.</Empty></section></>;
+  if (!canSeeFinance(me.profile.role)) return <><PageHead art="invoice" title="Finance" /><section className="card"><Empty icon="lock">Finance is for managers and the finance desk.</Empty></section></>;
   const [rows, settings, inv] = ok(await Promise.all([loadFacts(), loadSettings(),
     every((a, b) => db().from('invoices').select('id, invoice_no, amount, amount_paid, currency, due_date, status, shipment_id').eq('archived', false).in('status', ['Issued', 'Part-paid', 'Overdue']).order('due_date', { nullsFirst: false }).order('id').range(a, b))]));
   const good = { amber_pct: 80, red_pct: 65, ...(settings['thresholds.margin'] as { amber_pct?: number; red_pct?: number } | undefined) };
@@ -39,7 +39,7 @@ export default async function FinancePage(props: { searchParams: Promise<SP> }) 
   ];
   return (
     <>
-      <PageHead title="Finance" sub="From invoices and cost lines; where a file has none yet, from the customer’s price list or the register"
+      <PageHead art="invoice" title="Finance" sub="From invoices and cost lines; where a file has none yet, from the customer’s price list or the register"
         actions={<><nav className="seg" aria-label="Currency">{['USD', 'GHS'].map((c) => <Link key={c} href={`/finance?cur=${c}`} className={cur === c ? 'on' : ''} aria-current={cur === c ? 'true' : undefined}>{c}</Link>)}</nav><Link href="/customers" className="btn">Price lists</Link><a href="/shipments/export?view=all" className="btn">Excel</a></>}>
         <div className="figs six">{kpis.map(([l, v, n]) => <Fig key={l} v={v} n={<><b>{l}</b><br />{n}</>} />)}</div>
       </PageHead>

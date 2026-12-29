@@ -16,7 +16,7 @@ export default async function ImportPage() {
   const [{ data: runs }, names] = ok(await Promise.all([db().from('import_runs').select('*').order('created_at', { ascending: false }).limit(20), staffMap()]));
   return (
     <>
-      <PageHead title="Import the Excel register" sub={<>Reads the sheet MASTER SHIPMENT. You see what it will do before anything is saved, and you can run it again later: files already here keep what the team typed.</>} />
+      <PageHead art="importer" title="Import the Excel register" sub={<>Reads the sheet MASTER SHIPMENT. You see what it will do before anything is saved, and you can run it again later: files already here keep what the team typed.</>} />
       <ImportRegister />
       <section className="card"><div className="sec-head"><h2>Earlier imports</h2></div>
         {!runs?.length ? <Empty>No imports yet.</Empty> : <Table><thead><tr><th>When</th><th>File</th><th>By</th><th className="r">New files</th><th className="r">Filled in</th><th className="r">No change</th><th>Notes</th></tr></thead>

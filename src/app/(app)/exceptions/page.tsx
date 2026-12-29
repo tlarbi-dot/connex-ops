@@ -31,11 +31,11 @@ export default async function ExceptionsPage(props: { searchParams: Promise<SP> 
   const today = new Date().toISOString().slice(0, 10);
   return (
     <>
-      <PageHead title="Exceptions and actions" sub="Every problem has an owner, a due date and a level."
+      <PageHead art="alert" title="Exceptions and actions" sub="Every problem has an owner, a due date and a level."
         actions={<RaiseException people={people} files={files.map((f) => ({ value: f.id, label: f.file_ref }))} back="/exceptions" />} />
       <section className="card">
         <div className="sec-head"><h2>Exceptions</h2><nav className="seg"><Link href="/exceptions" className={resolved ? '' : 'on'}>Open</Link><Link href="/exceptions?view=resolved" className={resolved ? 'on' : ''}>Resolved</Link></nav></div>
-        {!excs?.length ? <Empty>{resolved ? 'Nothing resolved yet.' : 'No open exceptions.'}</Empty> : <ExceptionList rows={excs} names={names} people={people} back="/exceptions" refs={refs} />}
+        {!excs?.length ? <Empty icon="alert">{resolved ? 'Nothing resolved yet.' : 'No open exceptions.'}</Empty> : <ExceptionList rows={excs} names={names} people={people} back="/exceptions" refs={refs} />}
       </section>
       <section className="card">
         <div className="sec-head"><h2>Open actions</h2>

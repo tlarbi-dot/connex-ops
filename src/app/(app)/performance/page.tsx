@@ -72,7 +72,7 @@ export default async function PerformancePage(props: { searchParams: Promise<SP>
 
   return (
     <>
-      <PageHead title="Performance" sub={<>Averages in calendar days, worked out from the dates on each file · {count(rows.length, 'file')}</>}
+      <PageHead art="chart" title="Performance" sub={<>Averages in calendar days, worked out from the dates on each file · {count(rows.length, 'file')}</>}
         actions={<><nav className="seg" aria-label="Period">{PERIODS.map(([k, l]) => <Link key={k} href={`/performance?p=${k}`} className={p === k ? 'on' : ''} aria-current={p === k ? 'true' : undefined}>{l}</Link>)}</nav>{isManager(me.profile.role) && <Link href="/settings" className="btn">Edit targets</Link>}</>} />
       {arr.avg !== null && arr.avg > cfg.arrivalToClearDays && (
         <div className="callout orange"><Icon name="alert" />
