@@ -36,6 +36,7 @@ export interface Ctx {
   file: FileData;
   names: Map<string, string>;
   people: { value: string; label: string }[];
+  leads: { value: string; label: string }[];
   here: string;
   settings: Record<string, unknown>;
 }

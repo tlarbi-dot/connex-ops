@@ -1,7 +1,8 @@
 import { stepAction, setWaiting } from '@/app/actions';
-import { WAITING_ON } from '@/lib/constants';
+import { WAITING_ON, stageNo, type Stage } from '@/lib/constants';
 import { fmtDate, fmtDateTime, relTime } from '@/lib/format';
 import { Back, Field, Popover, Select } from '@/components/form';
+import { Evidence } from '@/components/Evidence';
 import { Icon } from '@/components/Icon';
 import { Pill } from '@/components/ui';
 import type { Ctx } from './data';
@@ -19,6 +20,8 @@ export function StepsTab({ file, names, here }: Ctx) {
   const nowAt = steps.findIndex((w) => w.key === s.next_step);
   const today = new Date().toISOString().slice(0, 10);
   const lateNow = !!s.next_action_due && Date.parse(s.next_action_due) < Date.now();
+  /** Finishing this step moves the file to a later stage. */
+  const moves = (to: Stage | null) => !!to && stageNo(to) > stageNo(s.status);
   const act = (step: string, todo: string) => <><input type="hidden" name="id" value={s.id} /><input type="hidden" name="step" value={step} /><input type="hidden" name="do" value={todo} /><Back to={here} /></>;
   return (
     <>
@@ -43,13 +46,13 @@ export function StepsTab({ file, names, here }: Ctx) {
               <td className="small">{w.done_by}</td>
               <td className="small">{r?.started_at ? <>{fmtDateTime(r.started_at)}<div className="xs muted">{names.get(r.started_by ?? '')}</div></> : '—'}</td>
               <td>{d ? <b>{fmtDate(d)}</b> : r?.skipped ? <Pill cls="mute">Not needed</Pill> : '—'}</td>
-              <td className="small">{d && r?.completed_at ? <>{fmtDateTime(r.completed_at)}<div className="xs muted">{names.get(r.completed_by ?? '') ?? 'System'}</div></> : '—'}</td>
+              <td className="small">{d && r?.completed_at ? <>{fmtDateTime(r.completed_at)}<div className="xs muted">{names.get(r.completed_by ?? '') ?? 'System'}</div>{r.note && <div className="xs clip" title={r.note}>{r.note}</div>}</> : '—'}</td>
               <td className="small">{d && r?.started_at && r.completed_at ? took(r.started_at, r.completed_at) : !d && r?.started_at ? <span className="pill info">Running {took(r.started_at, new Date().toISOString())}</span> : '—'}</td>
               <td><div className="actions-cell">
                 {!d && !r?.skipped && !r?.started_at && <form action={stepAction}>{act(w.key, 'start')}<SubmitButton className="btn sm">Start</SubmitButton></form>}
-                {!d && <Popover label="Done" cls={i === nowAt ? 'btn sm acc' : 'btn sm'}><form action={stepAction} className="stack">{act(w.key, 'done')}<Field label={`${w.label} on`} name="date" type="date" defaultValue={today} required /><SubmitButton className="btn acc">Save step</SubmitButton></form></Popover>}
+                {!d && <Popover label="Done" cls={i === nowAt ? 'btn sm acc' : 'btn sm'}><form action={stepAction} className="stack">{act(w.key, 'done')}<Field label={`${w.label} on`} name="date" type="date" defaultValue={today} required /><Evidence folder={s.id} needed={moves(w.moves_to)} placeholder={`e.g. ${w.label}, reference number`} /><SubmitButton className="btn acc">Save step</SubmitButton></form></Popover>}
                 {!d && w.optional && !r?.skipped && <form action={stepAction}>{act(w.key, 'skip')}<SubmitButton className="btn sm">Not needed</SubmitButton></form>}
-                {(d || r?.skipped) && <Popover label="Undo"><form action={stepAction} className="stack">{act(w.key, 'undo')}<p className="small">Opens “{w.label}” again{w.moves_to && d ? ' and moves the file back to the stage its other dates show' : ''}.</p><SubmitButton className="btn danger">Open again</SubmitButton></form></Popover>}
+                {(d || r?.skipped) && <Popover label="Undo"><form action={stepAction} className="stack">{act(w.key, 'undo')}<p className="small">Opens “{w.label}” again{w.moves_to && d ? ' and moves the file back to the stage its other dates show' : ''}.</p>{d && <Evidence folder={s.id} needed={w.moves_to === s.status} placeholder="Why is this step opened again?" />}<SubmitButton className="btn danger">Open again</SubmitButton></form></Popover>}
               </div></td>
             </tr>);
         })}</tbody>

@@ -8,6 +8,8 @@ const MONEY: Role[] = ['Finance', ...MANAGERS];
 export const isManager = (r?: Role | null) => !!r && MANAGERS.includes(r);
 /** Approval limits belong to the Managing Director alone. */
 export const canSetLimits = (r?: Role | null) => r === 'Managing Director';
+/** Who may supervise a file as its desk lead. */
+export const canLead = (r?: Role | null) => !!r && ['Desk Lead', 'Operations Manager', 'Managing Director'].includes(r);
 export const canPay = (r?: Role | null) => !!r && MONEY.includes(r);
 /** Finance and Performance figures: managers, finance and read-only viewers. */
 export const canSeeFinance = (r?: Role | null) => canPay(r) || r === 'Viewer';

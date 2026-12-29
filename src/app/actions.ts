@@ -86,6 +86,18 @@ const DATES = ['eta', 'ata', 'etd', 'pre_alert_on', 'opened_on', 'permits_applie
   'duty_paid_on', 'line_requested_on', 'line_paid_on', 'trucks_requested_on', 'trucks_received_on', 'cleared_on', 'delivered_at', 'invoiced_at', 'invoice_sent_on', 'closed_at'] as const;
 const STAMPS = new Set(['delivered_at', 'invoiced_at', 'closed_at']);
 
+/** The note and the file that explain a status change. The database keeps them in the status history. */
+async function proof(sb: SB, fd: FormData, id: string, me: string) {
+  const f = file(fd, 'evidence');
+  let doc: string | null = null;
+  if (f) {
+    const r = await saveDocument(sb, id, f, oneOf(fd, 'evidence_type', ENUMS.docType) ?? 'Other', me);
+    if (r.error) return { error: r.error };
+    doc = r.id!;
+  }
+  return { patch: { status_note: str(fd, 'note')?.slice(0, 1000) ?? null, status_evidence_id: doc } };
+}
+
 /** Only the boxes that are on the form are changed, so each desk can save its own part. */
 function shipmentFields(fd: FormData): TablesUpdate<'shipments'> {
   const out: Record<string, unknown> = {};
@@ -116,6 +128,7 @@ export async function createShipment(fd: FormData) {
   const customer = str(fd, 'customer_id');
   const service = oneOf(fd, 'service_type', ENUMS.service);
   if (!customer || !service) go('/shipments/new', 'err', 'Choose the customer and the service.');
+  if (!str(fd, 'assigned_officer_id')) go('/shipments/new', 'err', 'Choose the officer who handles this file.');
   const { data, error } = await db().from('shipments')
     .insert({ ...shipmentFields(fd), customer_id: customer, service_type: service, file_ref: '' as string, next_action: str(fd, 'next_action'), next_action_due: dateTime(fd, 'next_action_due'), next_action_owner_id: str(fd, 'next_action') ? str(fd, 'assigned_officer_id') : null } as TablesInsert<'shipments'>)
     .select('id, file_ref').single();
@@ -124,9 +137,12 @@ export async function createShipment(fd: FormData) {
 }
 
 export async function updateShipment(fd: FormData) {
+  const me = await requireMe();
   const id = str(fd, 'id')!;
   await act(fd, `/shipments/${id}`, 'File updated.', async (sb) => {
-    const e = (await sb.from('shipments').update(shipmentFields(fd)).eq('id', id)).error;
+    const why = await proof(sb, fd, id, me.profile.id);
+    if ('error' in why) return why.error;
+    const e = (await sb.from('shipments').update({ ...shipmentFields(fd), ...why.patch }).eq('id', id)).error;
     if (!e && fd.has('currency') && str(fd, 'currency') !== str(fd, 'was_currency')) await syncTotals(sb, id);
     return e;
   });
@@ -135,6 +151,7 @@ export async function updateShipment(fd: FormData) {
 // ── Working steps ─────────────────────────────────────────────────────────
 /** Start, finish (with a date), undo or skip one step. Finishing fills the date on the file; the database moves the stage. */
 export async function stepAction(fd: FormData) {
+  const me = await requireMe();
   const id = str(fd, 'id')!, step = str(fd, 'step')!, todo = str(fd, 'do');
   const said = todo === 'start' ? 'Started. The clock is running.' : todo === 'skip' ? 'Marked as not needed.' : todo === 'undo' ? 'Step opened again.' : 'Step done.';
   await act(fd, `/shipments/${id}?tab=steps`, said, async (sb) => {
@@ -148,7 +165,12 @@ export async function stepAction(fd: FormData) {
     if (day && day > today.slice(0, 10)) return { message: 'A step cannot be finished in the future. Check the date.' };
     const value = todo === 'undo' ? null : STAMPS.has(w.date_column) && (!day || day === today.slice(0, 10)) ? today : day ?? today.slice(0, 10);
     if (todo === 'undo') { const e = (await sb.from('shipment_steps').update({ skipped: false }).eq('shipment_id', id).eq('step', step)).error; if (e) return e; }
-    return (await sb.from('shipments').update({ [w.date_column]: value } as TablesUpdate<'shipments'>).eq('id', id)).error;
+    const why = await proof(sb, fd, id, me.profile.id);
+    if ('error' in why) return why.error;
+    const e = (await sb.from('shipments').update({ [w.date_column]: value, ...why.patch } as TablesUpdate<'shipments'>).eq('id', id)).error;
+    // Not every step moves the file, so the note is kept with the step as well.
+    if (e || !why.patch.status_note) return e;
+    return (await sb.from('shipment_steps').update({ note: why.patch.status_note }).eq('shipment_id', id).eq('step', step)).error;
   });
 }
 
@@ -171,9 +193,11 @@ export async function bulkUpdate(fd: FormData) {
   if (!ids.length) go(backPath(fd, '/shipments'), 'err', 'Tick at least one file.');
   const patch: TablesUpdate<'shipments'> = {};
   const officer = str(fd, 'bulk_officer');
-  if (officer) patch.assigned_officer_id = officer === 'none' ? null : officer;
+  if (officer) patch.assigned_officer_id = officer;
+  const lead = str(fd, 'bulk_lead');
+  if (lead) patch.desk_lead_id = lead;
   for (const k of ['eta', 'ata', 'trucks_requested_on', 'trucks_received_on'] as const) if (str(fd, 'bulk_field') === k && date(fd, 'bulk_date')) patch[k] = date(fd, 'bulk_date');
-  if (!Object.keys(patch).length) go(backPath(fd, '/shipments'), 'err', 'Choose an officer or a date to set.');
+  if (!Object.keys(patch).length) go(backPath(fd, '/shipments'), 'err', 'Choose an officer, a desk lead or a date to set.');
   await act(fd, '/shipments', `${ids.length} file${ids.length > 1 ? 's' : ''} updated.`, async (sb) => (await sb.from('shipments').update(patch).in('id', ids)).error);
 }
 
@@ -191,14 +215,9 @@ export async function advanceShipment(fd: FormData) {
   const status = oneOf(fd, 'status', STAGES) as Stage | null;
   if (!status) go(backPath(fd, `/shipments/${id}`), 'err', 'Choose the stage.');
   await act(fd, `/shipments/${id}`, `Moved to ${status}.`, async (sb) => {
-    let evidence: string | null = str(fd, 'evidence_file_id');
-    const f = file(fd, 'evidence');
-    if (f) {
-      const r = await saveDocument(sb, id, f, oneOf(fd, 'evidence_type', ENUMS.docType) ?? 'Other', me.profile.id);
-      if (r.error) return r.error;
-      evidence = r.id!;
-    }
-    return (await sb.rpc('advance_shipment', { p_shipment_id: id, p_status: status, p_note: str(fd, 'note') ?? undefined, p_evidence_file_id: evidence ?? undefined })).error;
+    const why = await proof(sb, fd, id, me.profile.id);
+    if ('error' in why) return why.error;
+    return (await sb.rpc('advance_shipment', { p_shipment_id: id, p_status: status, p_note: why.patch.status_note ?? undefined, p_evidence_file_id: why.patch.status_evidence_id ?? str(fd, 'evidence_file_id') ?? undefined })).error;
   });
 }
 

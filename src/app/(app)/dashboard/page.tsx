@@ -140,7 +140,7 @@ export default async function Dashboard() {
               <tbody>{arriving.slice(0, 8).map((s) => <tr key={s.id} className="hover"><td>{fmtDate(s.eta)}<div className="xs muted">{relTime(s.eta)}</div></td><td><Link className="mono go" href={`/shipments/${s.id}`}>{s.file_ref}</Link><div className="xs muted">{s.customer_name}</div></td><td className="small">{s.vessel_or_flight ?? '—'}</td><td>{s.boe_submitted_on ? <Pill cls="ok">Submitted</Pill> : <Pill cls="warn">Not ready</Pill>}</td></tr>)}</tbody></Table>)}
         </section>
         <section className="card pad stack">
-          <div className="row between"><h2>Workload by officer</h2><Link href="/shipments?view=unassigned" className="small">Files with no officer</Link></div>
+          <div className="row between"><h2>Workload by officer</h2><Link href="/shipments?view=unassigned" className="small">Files with no officer or desk lead</Link></div>
           {[...load.entries()].sort((a, b) => b[1].n - a[1].n).slice(0, 12).map(([name, o]) => (
             <Link key={name} href={`/shipments?officer=${o.id}`} className="hbar">
               <span>{name === 'No officer' ? <span className="late">No officer</span> : name}{o.bad > 0 && <span className="xs late"> · {o.bad} late</span>}</span>

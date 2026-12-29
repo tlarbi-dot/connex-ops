@@ -4,7 +4,7 @@ import { loadFacts, loadSettings, loadStaff } from '@/lib/data';
 import { ENUMS, STAGES } from '@/lib/constants';
 import { VIEWS, applyFilters, inView, type ListParams } from '@/lib/filters';
 import { evaluate, freeDaysLeft, targets } from '@/lib/sla';
-import { canWrite } from '@/lib/roles';
+import { canLead, canWrite } from '@/lib/roles';
 import { fmtDate, money, relTime } from '@/lib/format';
 import { bulkUpdate } from '@/app/actions';
 import { AutoRefresh } from '@/components/AutoRefresh';
@@ -106,7 +106,8 @@ export default async function ShipmentsPage(props: { searchParams: Promise<SP> }
         {shown.length > 0 && <div className="row between pad end">
           {write ? <div className="row">
             <span className="strong">Ticked files:</span>
-            <select name="bulk_officer" className="input auto" aria-label="Give to officer"><option value="">Give to officer…</option><option value="none">Nobody</option>{staff.filter((s) => s.active).map((s) => <option key={s.id} value={s.id}>{s.full_name}</option>)}</select>
+            <select name="bulk_officer" className="input auto" aria-label="Give to officer"><option value="">Give to officer…</option>{staff.filter((s) => s.active).map((s) => <option key={s.id} value={s.id}>{s.full_name}</option>)}</select>
+            <select name="bulk_lead" className="input auto" aria-label="Set the desk lead"><option value="">Set the desk lead…</option>{staff.filter((s) => s.active && canLead(s.role)).map((s) => <option key={s.id} value={s.id}>{s.full_name}</option>)}</select>
             <select name="bulk_field" className="input auto" aria-label="Which date"><option value="">Set a date…</option><option value="ata">Arrived (ATA)</option><option value="eta">ETA</option><option value="trucks_requested_on">Trucks requested</option><option value="trucks_received_on">Trucks received</option></select>
             <input type="date" name="bulk_date" className="input auto" aria-label="Date" />
             <SubmitButton className="btn pri">Apply</SubmitButton>

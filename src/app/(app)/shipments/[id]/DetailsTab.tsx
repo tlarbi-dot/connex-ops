@@ -3,10 +3,14 @@ import { BOE_STATUSES, ENUMS, CURRENCIES, PERMIT_STATUSES } from '@/lib/constant
 import { formDefaults } from '@/lib/data';
 import { fmtDateTime, money, toInputDate } from '@/lib/format';
 import { Field, Select, Back } from '@/components/form';
+import { Evidence } from '@/components/Evidence';
 import type { Ctx } from './data';
 import { SubmitButton } from '@/components/SubmitButton';
 
-export function DetailsTab({ file, people, here, names, settings }: Ctx) {
+/** Dates that can move the file to another stage. */
+const MOVES = ['permits_applied_on', 'boe_submitted_on', 'boe_assessed_on', 'duty_paid_on', 'cleared_on', 'delivered_at', 'invoiced_at', 'closed_at'] as const;
+
+export function DetailsTab({ file, people, leads, here, names, settings }: Ctx) {
   const s = file.s, { regimes } = formDefaults(settings);
   return (
     <form action={updateShipment} className="stack lg">
@@ -14,8 +18,8 @@ export function DetailsTab({ file, people, here, names, settings }: Ctx) {
       <fieldset>
         <legend>People</legend>
         <div className="form-grid">
-          <Select label="Assigned officer" name="assigned_officer_id" options={people} defaultValue={s.assigned_officer_id} blank="Nobody" />
-          <Select label="Desk lead" name="desk_lead_id" options={people} defaultValue={s.desk_lead_id} blank="—" />
+          <Select label="Assigned officer" name="assigned_officer_id" options={people} defaultValue={s.assigned_officer_id} blank={s.assigned_officer_id ? undefined : 'Nobody'} />
+          <Select label="Desk lead" name="desk_lead_id" options={leads} defaultValue={s.desk_lead_id} blank={s.desk_lead_id ? undefined : '—'} />
           <Select label="Mode" name="mode" options={ENUMS.mode} defaultValue={s.mode} blank="—" />
         </div>
       </fieldset>
@@ -77,7 +81,8 @@ export function DetailsTab({ file, people, here, names, settings }: Ctx) {
           {(['delivered_at', 'invoiced_at', 'closed_at'] as const).map((k) => <span key={k} className="contents"><input type="hidden" name={`was_${k}`} value={toInputDate(s[k])} /><Field label={k === 'delivered_at' ? 'Delivered' : k === 'invoiced_at' ? 'Invoiced' : 'File closed'} name={k} type="date" defaultValue={toInputDate(s[k])} /></span>)}
           <Field label="Invoice sent" name="invoice_sent_on" type="date" defaultValue={s.invoice_sent_on} />
         </div>
-        <p className="small muted gap-top">Filling a date completes its step and moves the file to the right stage by itself.</p>
+        <p className="small muted gap-top">Filling a date completes its step and moves the file to the right stage by itself. When you change one of those dates, say why below.</p>
+        <div className="form-grid gap-top"><Evidence folder={s.id} watch={MOVES} /></div>
       </fieldset>
       <fieldset>
         <legend>Money</legend>

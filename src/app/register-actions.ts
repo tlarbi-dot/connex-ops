@@ -76,6 +76,7 @@ export async function importRows(rows: (RegisterRow & { card: Json | null })[]):
         const patch = Object.fromEntries(Object.entries(f).filter(([k]) => !FIXED.has(k) && (was[k] === null || was[k] === ''))) as TablesUpdate<'shipments'>;
         if (!was.assigned_officer_id && r.officer) { const id = await personId(r.officer); if (id) patch.assigned_officer_id = id; }
         if (!Object.keys(patch).length) { out.same++; continue; }
+        patch.status_note = `From the Excel register, file ${was.register_no}`;
         const { error } = await sb.from('shipments').update(patch).eq('id', was.id);
         if (error) throw error;
         out.updated++;

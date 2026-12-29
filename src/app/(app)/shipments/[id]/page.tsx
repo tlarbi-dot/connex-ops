@@ -2,13 +2,13 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { requireMe } from '@/lib/auth';
 import { isId, ok, loadStaff, loadSettings } from '@/lib/data';
-import { isManager } from '@/lib/roles';
-import { STAGES, nextStage, stageNo, ENUMS } from '@/lib/constants';
+import { canLead, isManager } from '@/lib/roles';
+import { STAGES, nextStage, stageNo } from '@/lib/constants';
 import { fmtDate, fmtDateTime, money, relTime, toInputDateTime } from '@/lib/format';
 import { advanceShipment, archiveShipment, updateNextAction } from '@/app/actions';
 import { Field, Select, Popover, Back } from '@/components/form';
 import { Icon } from '@/components/Icon';
-import { FileField } from '@/components/FileField';
+import { Evidence } from '@/components/Evidence';
 import { Tabs } from '@/components/Tabs';
 import { PageHead, Pill, Voyage, one, type SP } from '@/components/ui';
 import { loadFile, type FileData } from './data';
@@ -60,7 +60,8 @@ export default async function ShipmentFilePage(props: { params: Promise<{ id: st
   const openPays = file.pays.filter((p) => ['Draft', 'Submitted', 'Approved'].includes(p.status));
   const missingDocs = file.docs.filter((d) => d.status === 'Missing' || d.status === 'Rejected');
   const openExc = file.excs.filter((e) => !e.resolved_at);
-  const ctx = { me, file, names, people, here, settings };
+  const leads = staff.filter((p) => p.id === s.desk_lead_id || (p.active && canLead(p.role))).map((p) => ({ value: p.id, label: `${p.full_name}${p.desk ? ` · ${p.desk}` : ''}` }));
+  const ctx = { me, file, names, people, leads, here, settings };
 
   return (
     <>
@@ -81,9 +82,7 @@ export default async function ShipmentFilePage(props: { params: Promise<{ id: st
               <form action={advanceShipment} className="stack">
                 <input type="hidden" name="id" value={s.id} /><Back to={here} />
                 <Select label="Move to stage" name="status" options={STAGES.filter((x) => x !== s.status)} defaultValue={next} />
-                <Field label="Note" name="note" type="textarea" placeholder="What happened, e.g. Duty paid, receipt 12345" />
-                <FileField label="Evidence (optional)" name="evidence" folder={s.id} />
-                <Select label="Evidence is a" name="evidence_type" options={ENUMS.docType} defaultValue="Other" />
+                <Evidence folder={s.id} needed />
                 <SubmitButton className="btn acc">Save stage</SubmitButton>
               </form>
             </Popover>
@@ -102,6 +101,7 @@ export default async function ShipmentFilePage(props: { params: Promise<{ id: st
       <section className="card pad stack lg">
         <Voyage status={s.status} reached={(st) => { const m = [...file.ms].reverse().find((x) => x.status_to === st); return m ? { date: fmtDate(m.changed_at), full: fmtDateTime(m.changed_at) } : null; }} />
         <dl className="facts">
+          <div><dt>Officer · desk lead</dt><dd><span className={s.assigned_officer_id ? '' : 'late'}>{names.get(s.assigned_officer_id ?? '') ?? 'No officer'}</span> · <span className={s.desk_lead_id ? '' : 'late'}>{names.get(s.desk_lead_id ?? '') ?? 'No desk lead'}</span></dd></div>
           <div><dt>Free time</dt><dd className={firstEnd === undefined ? '' : firstEnd <= (ft.red_days ?? 3) ? 'bad' : firstEnd <= (ft.amber_days ?? 5) ? 'warn' : ''}>{firstEnd === undefined ? (file.containers.length ? 'All out of port' : 'No containers') : firstEnd < 0 ? `${-firstEnd} days on demurrage` : `${firstEnd} ${firstEnd === 1 ? 'day' : 'days'} left · ${inPort.length} in port`}</dd></div>
           <div><dt>Open payments</dt><dd>{openPays.length ? `${openPays.length} · ${openPays.map((p) => money(p.amount, p.currency)).join(' + ')}` : 'None'}</dd></div>
           <div><dt>Documents missing</dt><dd className={missingDocs.length ? 'bad' : ''}>{missingDocs.length ? missingDocs.map((d) => d.doc_type).join(', ') : 'None'}</dd></div>
@@ -118,8 +118,8 @@ export default async function ShipmentFilePage(props: { params: Promise<{ id: st
           <input type="hidden" name="id" value={s.id} /><Back to={here} />
           <div className="form-grid">
             <Field label="What happens next" name="next_action" defaultValue={s.next_action} wide hint={s.next_action_auto ? 'Set by the system from the next step. Type over it to take over' : 'Typed by hand. Clear it and save to let the system set it again'} />
-            <Select label="Who" name="next_action_owner_id" options={people} defaultValue={s.next_action_owner_id} blank="—" />
-            <Field label="By when" name="next_action_due" type="datetime-local" defaultValue={toInputDateTime(s.next_action_due)} />
+            <Select label="Who" name="next_action_owner_id" options={people} defaultValue={s.next_action_owner_id} blank="Choose…" required />
+            <Field label="By when" name="next_action_due" type="datetime-local" defaultValue={toInputDateTime(s.next_action_due)} required />
             <Field label="Delay reason (if late)" name="delay_reason" defaultValue={s.delay_reason} />
           </div>
           <div><SubmitButton className="btn pri">Save next action</SubmitButton></div>

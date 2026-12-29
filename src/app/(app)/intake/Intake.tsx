@@ -13,10 +13,11 @@ import { Art } from '@/components/Art';
 import { Icon } from '@/components/Icon';
 
 type Opt = { value: string; label: string };
+type Lead = Opt & { desk: string | null };
 type Item = Paper & { file: File; sha: string; removed?: boolean };
 interface Group {
   id: string; papers: string[]; answer: Answer | null; split: boolean;   // split = the employee said "no, this is a new file"
-  customer: string; newCustomer: string; officer: string; service?: string; mode?: string;
+  customer: string; newCustomer: string; officer: string; lead?: string; service?: string; mode?: string;
   edits: Record<string, string>; boxes?: string; pay: boolean; state: 'open' | 'saving' | 'saved'; msg: string; saved?: Saved;
 }
 
@@ -48,7 +49,15 @@ async function pool<T>(items: T[], n: number, run: (x: T, i: number) => Promise<
   await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => { while (next < items.length) { const i = next++; await run(items[i]!, i); } }));
 }
 
-export function Intake({ customers, staff, me, fixed }: { customers: CustomerName[]; staff: Opt[]; me: string; fixed?: { id: string; file_ref: string } }) {
+/** The desk lead chosen for a new file; until then the only lead of that desk, or the only possible one. */
+function leadOf(g: Group, service: string, leads: Lead[]): string {
+  if (g.lead !== undefined) return g.lead;
+  const sv = g.service ?? service, desk = sv === 'Export' || sv === 'Transport' ? 'Export & Transport' : sv;
+  const own = leads.filter((l) => l.desk === desk);
+  return own.length === 1 ? own[0]!.value : leads.length === 1 ? leads[0]!.value : '';
+}
+
+export function Intake({ customers, staff, leads, me, fixed }: { customers: CustomerName[]; staff: Opt[]; leads: Lead[]; me: string; fixed?: { id: string; file_ref: string } }) {
   const [items, setItems] = useState<Record<string, Item>>({});
   const [groups, setGroups] = useState<Group[]>([]);
   const [work, setWork] = useState<{ text: string; done: number; all: number } | null>(null);
@@ -121,7 +130,7 @@ export function Intake({ customers, staff, me, fixed }: { customers: CustomerNam
 
   async function save(g: Group): Promise<void> {
     const v = view(g, items);
-    const bad = problem(g, v);
+    const bad = problem(g, v, leads);
     if (bad) { patch(g.id, { msg: bad }); return; }
     patch(g.id, { state: 'saving', msg: 'Uploading the papers…' });
     try {
@@ -139,6 +148,7 @@ export function Intake({ customers, staff, me, fixed }: { customers: CustomerNam
       for (const [k] of FIELDS) { const now = v.value(k); if (now && !(match && match.values[k] !== undefined && same(k, match.values[k]!, now))) file[k] = now; }
       if (!match || !match.values.mode) file.mode = g.mode ?? v.data.mode;
       if (g.officer && g.officer !== match?.officer) file.assigned_officer_id = g.officer;
+      if (!match) file.desk_lead_id = leadOf(g, v.data.service, leads);
       const name = owner(v.data);
       const r = await saveIntake({
         shipment_id: match?.id, customer_id: match ? undefined : g.customer || undefined, new_customer: match || g.customer ? undefined : g.newCustomer.trim(), alias: name, service_type: g.service ?? v.data.service, file,
@@ -167,7 +177,7 @@ export function Intake({ customers, staff, me, fixed }: { customers: CustomerNam
       <p className="small muted">The papers are read on your own computer and kept only in your company’s private store.</p>
       {note && <div className="callout orange" role="status">{note}</div>}
       {open.length > 1 && <div className="row between"><b>{plural(open.length, 'shipment')} to check</b><button type="button" className="btn acc" onClick={saveAll} disabled={open.some((g) => g.state === 'saving')}>Save all {open.length}</button></div>}
-      {groups.map((g, i) => <Card key={g.id} n={i + 1} g={g} items={items} others={groups.filter((x) => x.id !== g.id && x.state === 'open')} customers={customers} staff={staff} fixed={!!fixed} patch={patch} move={move} setType={setType} save={save} groups={groups} />)}
+      {groups.map((g, i) => <Card key={g.id} n={i + 1} g={g} items={items} others={groups.filter((x) => x.id !== g.id && x.state === 'open')} customers={customers} staff={staff} leads={leads} fixed={!!fixed} patch={patch} move={move} setType={setType} save={save} groups={groups} />)}
     </>
   );
 }
@@ -184,15 +194,17 @@ function view(g: Group, items: Record<string, Item>) {
   const boxes = [...new Set(text.toUpperCase().split(/[\s,;]+/).filter(Boolean))];
   return { papers, data, match, value, text, boxes };
 }
-function problem(g: Group, v: ReturnType<typeof view>): string {
+function problem(g: Group, v: ReturnType<typeof view>, leads: Lead[]): string {
   if (!v.match && !g.customer && !g.newCustomer.trim()) return 'Choose the customer first.';
+  if (!v.match && !g.officer) return 'Choose the officer who handles this file.';
+  if (!v.match && !leadOf(g, v.data.service, leads)) return 'Choose the desk lead who supervises this file.';
   const bad = v.boxes.find((b) => !/^[A-Z]{4}\d{7}$/.test(b));
   if (bad) return `“${bad}” is not a container number: 4 letters and 7 digits.`;
   return '';
 }
 
-function Card({ n, g, items, others, groups, customers, staff, fixed, patch, move, setType, save }: {
-  n: number; g: Group; items: Record<string, Item>; others: Group[]; groups: Group[]; customers: CustomerName[]; staff: Opt[]; fixed: boolean;
+function Card({ n, g, items, others, groups, customers, staff, leads, fixed, patch, move, setType, save }: {
+  n: number; g: Group; items: Record<string, Item>; others: Group[]; groups: Group[]; customers: CustomerName[]; staff: Opt[]; leads: Lead[]; fixed: boolean;
   patch: (id: string, p: Partial<Group>) => void; move: (paper: string, from: string, to: string) => void; setType: (id: string, t: DocType) => void; save: (g: Group) => void;
 }) {
   const v = useMemo(() => view(g, items), [g, items]);
@@ -224,7 +236,8 @@ function Card({ n, g, items, others, groups, customers, staff, fixed, patch, mov
           {!match && !g.customer && <label className="fld">New customer’s name<input value={g.newCustomer} onChange={(e) => patch(g.id, { newCustomer: e.target.value, msg: '' })} /></label>}
           {!match && <label className="fld">Service<select value={g.service ?? data.service} onChange={(e) => patch(g.id, { service: e.target.value })}>{ENUMS.service.map((s) => <option key={s}>{s}</option>)}</select></label>}
           {!match && <label className="fld">Mode<select value={g.mode ?? data.mode} onChange={(e) => patch(g.id, { mode: e.target.value })}>{ENUMS.mode.map((s) => <option key={s}>{s}</option>)}</select></label>}
-          <label className="fld">Officer<select value={g.officer} onChange={(e) => patch(g.id, { officer: e.target.value })}><option value="">Nobody yet</option>{staff.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</select></label>
+          <label className="fld">Officer<select value={g.officer} onChange={(e) => patch(g.id, { officer: e.target.value })}><option value="">{match ? 'Nobody yet' : 'Choose…'}</option>{staff.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</select></label>
+          {!match && <label className="fld">Desk lead<select value={leadOf(g, data.service, leads)} onChange={(e) => patch(g.id, { lead: e.target.value, msg: '' })}><option value="">Choose…</option>{leads.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</select></label>}
         </div>
         <div className="form-grid">
           {shown.map(([k, label, kind]) => {

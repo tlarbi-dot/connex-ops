@@ -81,6 +81,9 @@ The database enforces these rules, not only the screens:
 - An officer with an overdue cash advance cannot get a new one.
 - Retiring a cash advance needs at least one receipt, unless nothing was spent.
 - Only the Managing Director changes approval limits, or appoints another Managing Director. While there is none who can sign in, a manager may appoint the first one.
+- Every new file has one officer and one desk lead. They can be changed, not removed. The desk lead is a Desk Lead, the Operations Manager or the Managing Director. Files from the Excel register may come in without them and are listed under "No officer or desk lead".
+- Every open file has a next action, a person and a due date. What is left empty is filled in from the next step.
+- Every status change keeps a note or a file as evidence. When the system moves a file by itself (duty paid, last container out, last truck delivered, invoice issued, papers read) it writes down why. The status history cannot be changed.
 - Containers are red from 3 days before the end of free time, amber from 5. Change this in Limits & thresholds.
 - Approvals must be within the role's limit. Other currencies are converted with the `fx_to_ghs` setting.
 - Payee and amount are frozen once a request is submitted.

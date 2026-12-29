@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation';
 import { requireMe } from '@/lib/auth';
 import { db } from '@/lib/supabase/server';
 import { every, isId, loadStaff, ok } from '@/lib/data';
-import { canWrite } from '@/lib/roles';
+import { canLead, canWrite } from '@/lib/roles';
 import { PageHead, one, type SP } from '@/components/ui';
 import { Intake } from './Intake';
 
@@ -22,7 +22,7 @@ export default async function IntakePage(props: { searchParams: Promise<SP> }) {
     <>
       <PageHead art="folder" title={fixed ? `Drop papers for ${fixed.file_ref}` : 'Drop a folder'} crumb={fixed && <Link href={`/shipments/${fixed.id}?tab=documents`}>{fixed.file_ref}</Link>}
         sub={fixed ? 'The system reads them and fills in what the file is missing.' : 'The system sorts the papers by shipment, reads them and fills in the files. You check and save.'} />
-      <Intake customers={customers} staff={staff.filter((s) => s.active).map((s) => ({ value: s.id, label: s.full_name }))} me={me.profile.id} fixed={fixed ?? undefined} />
+      <Intake customers={customers} staff={staff.filter((s) => s.active).map((s) => ({ value: s.id, label: s.full_name }))} leads={staff.filter((s) => s.active && canLead(s.role)).map((s) => ({ value: s.id, label: s.full_name, desk: s.role === 'Desk Lead' ? s.desk : null }))} me={me.profile.id} fixed={fixed ?? undefined} />
     </>
   );
 }

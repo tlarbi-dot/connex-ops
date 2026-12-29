@@ -11,7 +11,7 @@ export const VIEWS = [
   { k: 'overdue', label: 'Overdue actions' },
   { k: 'port', label: 'Containers in port' },
   { k: 'blocked', label: 'Waiting on someone' },
-  { k: 'unassigned', label: 'No officer' },
+  { k: 'unassigned', label: 'No officer or desk lead' },
   { k: 'invoice', label: 'To invoice' },
   { k: 'invoiced', label: 'Invoiced, to close' },
   { k: 'closed', label: 'Closed' },
@@ -30,7 +30,7 @@ export function inView(s: Facts, view: string, cfg: Targets, me: string, now = D
     case 'overdue': return isWorking(s) && !!s.next_action_due && Date.parse(s.next_action_due) < now;
     case 'port': return isWorking(s) && s.containers_in_port > 0;
     case 'blocked': return isWorking(s) && !!s.waiting_on;
-    case 'unassigned': return isWorking(s) && !s.assigned_officer_id;
+    case 'unassigned': return isWorking(s) && (!s.assigned_officer_id || !s.desk_lead_id);
     case 'invoice': return toInvoice(s);
     case 'invoiced': return s.status === 'Invoiced';
     case 'closed': return s.status === 'Closed';

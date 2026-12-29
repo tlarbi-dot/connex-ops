@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { requireMe } from '@/lib/auth';
-import { canWrite } from '@/lib/roles';
+import { canLead, canWrite } from '@/lib/roles';
 import { formDefaults, loadSettings, ok, loadCustomers, loadStaff } from '@/lib/data';
 import { createShipment } from '@/app/actions';
 import { ENUMS, CURRENCIES } from '@/lib/constants';
@@ -18,7 +18,7 @@ export default async function NewShipmentPage() {
   const [customers, staff, settings] = ok(await Promise.all([loadCustomers(), loadStaff(), loadSettings()]));
   const start = formDefaults(settings);
   const people = staff.filter((s) => s.active).map((s) => ({ value: s.id, label: `${s.full_name}${s.desk ? ` · ${s.desk}` : ''}` }));
-  const leads = staff.filter((s) => s.active && ['Desk Lead', 'Operations Manager'].includes(s.role)).map((s) => ({ value: s.id, label: s.full_name }));
+  const leads = staff.filter((s) => s.active && canLead(s.role)).map((s) => ({ value: s.id, label: `${s.full_name} · ${s.desk ?? s.role}` }));
   return (
     <>
       <PageHead art="files" title="Open new file" crumb={<Link href="/shipments">Shipments</Link>} sub="The file number (CNX-IMP-2026-0001 and so on) is given by the system when you save."
@@ -32,8 +32,8 @@ export default async function NewShipmentPage() {
             <Select label="Service" name="service_type" options={ENUMS.service} blank="Choose…" required />
             <Select label="Mode" name="mode" options={ENUMS.mode} defaultValue="Sea" blank="—" />
             <Select label="Customs regime" name="regime" options={start.regimes} blank="Normal" />
-            <Select label="Assigned officer" name="assigned_officer_id" options={people} defaultValue={me.profile.id} blank="Nobody yet" />
-            <Select label="Desk lead" name="desk_lead_id" options={leads} blank="—" />
+            <Select label="Assigned officer" name="assigned_officer_id" options={people} defaultValue={me.profile.id} blank="Choose…" required />
+            <Select label="Desk lead" name="desk_lead_id" options={leads} defaultValue={leads.length === 1 ? leads[0]!.value : undefined} blank="Choose…" required />
           </div>
         </fieldset>
         <fieldset className="card pad">
