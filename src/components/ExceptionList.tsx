@@ -6,22 +6,23 @@ import { Field, Select, Popover, Back } from './form';
 import { Pill } from './ui';
 import type { Tables } from '@/lib/database.types';
 import { Table } from '@/components/Table';
+import { x } from '@/lib/cells';
 import { SubmitButton } from '@/components/SubmitButton';
 
 type Opt = { value: string; label: string };
 
 export function ExceptionList({ rows, names, people, back, refs }: { rows: Tables<'exceptions'>[]; names: Map<string, string>; people: Opt[]; back: string; refs?: Map<string, string> }) {
   return (
-    <Table>
+    <Table excel="Exceptions">
       <thead><tr><th>Level</th><th>What</th>{refs && <th>File</th>}<th>Owner</th><th>Due</th><th className="r">Cost</th><th /></tr></thead>
       <tbody>{rows.map((e) => (
         <tr key={e.id}>
           <td><Pill cls={e.resolved_at ? 'ok' : e.escalation_level >= 3 ? 'bad' : 'warn'}>{e.resolved_at ? 'Resolved' : `${e.escalation_level} · ${ESCALATION[e.escalation_level]}`}</Pill></td>
-          <td className="wrap"><b>{e.type}</b>{e.root_cause && <span className="xs muted"> · cause: {e.root_cause}</span>}<div className="small">{e.description}</div>{e.resolution && <div className="xs muted">Resolved {fmtDateTime(e.resolved_at)}: {e.resolution}</div>}</td>
+          <td className="wrap" {...x(e.type, { Cause: e.root_cause, 'What happened': e.description, Resolved: e.resolved_at, 'How it was resolved': e.resolution })}><b>{e.type}</b>{e.root_cause && <span className="xs muted"> · cause: {e.root_cause}</span>}<div className="small">{e.description}</div>{e.resolution && <div className="xs muted">Resolved {fmtDateTime(e.resolved_at)}: {e.resolution}</div>}</td>
           {refs && <td>{e.shipment_id ? <Link className="mono" href={`/shipments/${e.shipment_id}?tab=issues`}>{refs.get(e.shipment_id) ?? 'Open file'}</Link> : <span className="muted">General</span>}</td>}
           <td>{names.get(e.owner_id ?? '') ?? <span className="late">Nobody</span>}</td>
           <td className={`small ${!e.resolved_at && e.due && e.due < new Date().toISOString() ? 'late' : ''}`}>{fmtDateTime(e.due)}</td>
-          <td className="r">{money(e.cost_impact)}</td>
+          <td className="r" {...x(e.cost_impact)}>{money(e.cost_impact)}</td>
           <td>{!e.resolved_at && <div className="actions-cell">
             <Popover label="Assign"><form action={updateException} className="stack"><input type="hidden" name="id" value={e.id} /><input type="hidden" name="step" value="assign" /><Back to={back} />
               <Select label="Owner" name="owner_id" options={people} defaultValue={e.owner_id} blank="Nobody" /><Field label="Due" name="due" type="datetime-local" defaultValue={e.due?.slice(0, 16)} /><SubmitButton className="btn pri">Save</SubmitButton></form></Popover>

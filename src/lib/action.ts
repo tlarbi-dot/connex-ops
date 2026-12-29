@@ -4,6 +4,7 @@ import { db } from '@/lib/supabase/server';
 import { requireMe } from '@/lib/auth';
 import { canWrite } from '@/lib/roles';
 import type { Uploaded } from '@/lib/upload';
+import { toIsoDate, toIsoDateTime } from '@/lib/format';
 
 export type SB = ReturnType<typeof db>;
 export type Err = { message: string; code?: string } | null;
@@ -20,8 +21,10 @@ export const num = (fd: FormData, k: string): number | null => {
   return Number.isFinite(x) ? x : null;
 };
 export const bool = (fd: FormData, k: string) => fd.get(k) === 'on' || fd.get(k) === 'true';
-export const date = (fd: FormData, k: string) => { const v = str(fd, k); return v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null; };
-export const dateTime = (fd: FormData, k: string) => { const v = str(fd, k); if (!v) return null; const d = new Date(v.length === 16 ? v + ':00Z' : v); return isNaN(d.getTime()) ? null : d.toISOString(); };
+/** A date that cannot be read stops the save: it must never empty a date that was there. */
+const unread = (fd: FormData, v: string, how: string): never => go(backPath(fd), 'err', `“${v.slice(0, 30)}” is not a date. Write it as ${how}. Nothing was changed.`);
+export const date = (fd: FormData, k: string): string | null => { const v = str(fd, k); return v ? toIsoDate(v) ?? unread(fd, v, 'DD/MM/YYYY') : null; };
+export const dateTime = (fd: FormData, k: string): string | null => { const v = str(fd, k), t = toIsoDateTime(v); return v ? (t ? `${t}:00.000Z` : unread(fd, v, 'DD/MM/YYYY HH:MM')) : null; };
 export const oneOf = <T extends string>(fd: FormData, k: string, list: readonly T[]): T | null => { const v = str(fd, k); return v && (list as readonly string[]).includes(v) ? (v as T) : null; };
 /** Files are already in storage when a form arrives (see FileField); the form carries their reference. */
 export const files = (fd: FormData, k: string): Uploaded[] => fd.getAll(k).flatMap((v) => {

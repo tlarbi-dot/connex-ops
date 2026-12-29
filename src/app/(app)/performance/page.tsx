@@ -110,7 +110,7 @@ export default async function PerformancePage(props: { searchParams: Promise<SP>
       </section>
       <section className="card">
         <div className="sec-head"><h2>Officers</h2><span className="small muted">Files in the chosen period</span></div>
-        {officers.size ? <Table>
+        {officers.size ? <Table excel="Officers">
           <thead><tr><th>Officer</th><th className="r">Files</th><th className="r">TEU</th><th>Cleared within {cfg.clearanceHours} h</th><th className="r">Arrival → cleared</th><th className="r">Truck delays</th><th className="r">Open now</th></tr></thead>
           <tbody>{[...officers].sort((a, b) => b[1].files - a[1].files).map(([name, o]) => { const pct = o.n ? (o.ok / o.n) * 100 : null; return (
             <tr key={name}><td><span className="row nowrap strong"><Avatar name={name} />{name}</span></td><td className="r">{o.files}</td><td className="r">{Math.round(o.teu)}</td>

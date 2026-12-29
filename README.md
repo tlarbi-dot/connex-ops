@@ -115,11 +115,18 @@ The database enforces these rules, not only the screens:
   Export files normally pass by Payment Pending and Release Pending. Transport and warehouse files pass by the customs statuses.
 - Every status change keeps a note or a file as evidence. When the system moves a file by itself (duty paid, last container out, last truck delivered, invoice issued, papers read) it writes down why. The status history cannot be changed.
 - Containers are red from 3 days before the end of free time, amber from 5. Change this in Limits & thresholds.
-- Approvals must be within the role's limit. Other currencies are converted with the `fx_to_ghs` setting.
-- Payee and amount are frozen once a request is submitted.
+- Files, payment requests, cost lines and invoices keep their own exchange rate (GHS for 1 unit). It starts from Limits & thresholds and can be typed over on the record. A later change in the settings does not alter older records. Cash advances, truck rates, demurrage and detention are in GHS.
+- Approvals must be within the role's limit. For other currencies the higher of two rates counts: the one on the request and the one in the settings. So a low typed rate does not get a payment past the limit.
+- Payee, amount and exchange rate are frozen once a request is submitted.
 - Nothing is deleted. Rows are archived, and every change is logged.
 
 **The limits and exchange rates are placeholders. Set the real ones in Limits & thresholds before live use. The limits need a Managing Director: choose that role for the right person in Staff & logins.**
+
+## Dates and Excel
+
+- Dates read DD/MM/YYYY everywhere, whatever the language of the computer or phone. Type them (05/01/2027 or 5/1/27, day first) or use the calendar button. Times are Ghana time (GMT).
+- Every list has an Excel button. The file holds what is on the screen, with the same filters and only what that person may see. Dates are real Excel dates, and amounts are exact numbers with their currency, exchange rate and value in GHS.
+- The Excel button on Shipments and on the Status board gives every column of each file.
 
 ## For developers
 
@@ -131,7 +138,7 @@ The look of every screen follows `DESIGN.md`. `REVIEW.md` lists every feature an
 | `npm run db:reset` | Rebuild it from `supabase/migrations` and `seed.sql` |
 | `npm run db:types` | Regenerate `src/lib/database.types.ts` |
 | `npm run typecheck` | Type check |
-| `npm test` | Tests of the document and Excel readers |
+| `npm test` | Tests of the document and Excel readers, dates and exchange rates |
 | `npm run test:security` | Tries to break the permission rules through the API. Local stack only |
 
 A nightly job in the database marks unpaid invoices and unretired cash as overdue, if the `pg_cron` extension is available. The screens work this out themselves, so nothing breaks without it.

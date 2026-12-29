@@ -153,18 +153,6 @@ isOneToOne: false
       foreignKeyName: "cash_advances_shipment_id_fkey"
       columns: ["shipment_id"]
 isOneToOne: false
-      referencedRelation: "open_shipments_overview"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "cash_advances_shipment_id_fkey"
-      columns: ["shipment_id"]
-isOneToOne: false
-      referencedRelation: "shipment_facts"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "cash_advances_shipment_id_fkey"
-      columns: ["shipment_id"]
-isOneToOne: false
       referencedRelation: "shipments"
       referencedColumns: ["id"]
     },{
@@ -192,18 +180,6 @@ isOneToOne: false
       columns: ["created_by"]
 isOneToOne: false
       referencedRelation: "profiles"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "comments_shipment_id_fkey"
-      columns: ["shipment_id"]
-isOneToOne: false
-      referencedRelation: "open_shipments_overview"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "comments_shipment_id_fkey"
-      columns: ["shipment_id"]
-isOneToOne: false
-      referencedRelation: "shipment_facts"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "comments_shipment_id_fkey"
@@ -241,18 +217,6 @@ isOneToOne: false
       foreignKeyName: "containers_shipment_id_fkey"
       columns: ["shipment_id"]
 isOneToOne: false
-      referencedRelation: "open_shipments_overview"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "containers_shipment_id_fkey"
-      columns: ["shipment_id"]
-isOneToOne: false
-      referencedRelation: "shipment_facts"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "containers_shipment_id_fkey"
-      columns: ["shipment_id"]
-isOneToOne: false
       referencedRelation: "shipments"
       referencedColumns: ["id"]
     },{
@@ -265,14 +229,14 @@ isOneToOne: false
                   ]
                 },"cost_lines": {
                   Row: {
-                    "actual_amount": number | null,"archived": boolean,"billable_to_customer": boolean,"category": Database["public"]['Enums']["cost_category"],"created_at": string,"created_by": string | null,"estimated_amount": number | null,"id": string,"payment_request_id": string | null,"shipment_id": string,"updated_at": string,"updated_by": string | null,"variance": number | null,"variance_note": string | null
+                    "actual_amount": number | null,"archived": boolean,"billable_to_customer": boolean,"category": Database["public"]['Enums']["cost_category"],"created_at": string,"created_by": string | null,"currency": string,"estimated_amount": number | null,"fx_rate": number,"id": string,"payment_request_id": string | null,"shipment_id": string,"updated_at": string,"updated_by": string | null,"variance": number | null,"variance_note": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "actual_amount"?: number | null,"archived"?: boolean,"billable_to_customer"?: boolean,"category": Database["public"]['Enums']["cost_category"],"created_at"?: string,"created_by"?: string | null,"estimated_amount"?: number | null,"id"?: string,"payment_request_id"?: string | null,"shipment_id": string,"updated_at"?: string,"updated_by"?: string | null,"variance"?: never,"variance_note"?: string | null
+                    "actual_amount"?: number | null,"archived"?: boolean,"billable_to_customer"?: boolean,"category": Database["public"]['Enums']["cost_category"],"created_at"?: string,"created_by"?: string | null,"currency"?: string,"estimated_amount"?: number | null,"fx_rate"?: number,"id"?: string,"payment_request_id"?: string | null,"shipment_id": string,"updated_at"?: string,"updated_by"?: string | null,"variance"?: never,"variance_note"?: string | null
                   }
                   Update: {
-                    "actual_amount"?: number | null,"archived"?: boolean,"billable_to_customer"?: boolean,"category"?: Database["public"]['Enums']["cost_category"],"created_at"?: string,"created_by"?: string | null,"estimated_amount"?: number | null,"id"?: string,"payment_request_id"?: string | null,"shipment_id"?: string,"updated_at"?: string,"updated_by"?: string | null,"variance"?: never,"variance_note"?: string | null
+                    "actual_amount"?: number | null,"archived"?: boolean,"billable_to_customer"?: boolean,"category"?: Database["public"]['Enums']["cost_category"],"created_at"?: string,"created_by"?: string | null,"currency"?: string,"estimated_amount"?: number | null,"fx_rate"?: number,"id"?: string,"payment_request_id"?: string | null,"shipment_id"?: string,"updated_at"?: string,"updated_by"?: string | null,"variance"?: never,"variance_note"?: string | null
                   }
                   Relationships: [
                     {
@@ -286,18 +250,6 @@ isOneToOne: false
       columns: ["payment_request_id"]
 isOneToOne: false
       referencedRelation: "payment_requests"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "cost_lines_shipment_id_fkey"
-      columns: ["shipment_id"]
-isOneToOne: false
-      referencedRelation: "open_shipments_overview"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "cost_lines_shipment_id_fkey"
-      columns: ["shipment_id"]
-isOneToOne: false
-      referencedRelation: "shipment_facts"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "cost_lines_shipment_id_fkey"
@@ -399,18 +351,6 @@ isOneToOne: false
       foreignKeyName: "documents_shipment_id_fkey"
       columns: ["shipment_id"]
 isOneToOne: false
-      referencedRelation: "open_shipments_overview"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "documents_shipment_id_fkey"
-      columns: ["shipment_id"]
-isOneToOne: false
-      referencedRelation: "shipment_facts"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "documents_shipment_id_fkey"
-      columns: ["shipment_id"]
-isOneToOne: false
       referencedRelation: "shipments"
       referencedColumns: ["id"]
     },{
@@ -461,18 +401,6 @@ isOneToOne: false
       foreignKeyName: "exceptions_shipment_id_fkey"
       columns: ["shipment_id"]
 isOneToOne: false
-      referencedRelation: "open_shipments_overview"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "exceptions_shipment_id_fkey"
-      columns: ["shipment_id"]
-isOneToOne: false
-      referencedRelation: "shipment_facts"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "exceptions_shipment_id_fkey"
-      columns: ["shipment_id"]
-isOneToOne: false
       referencedRelation: "shipments"
       referencedColumns: ["id"]
     },{
@@ -512,18 +440,6 @@ isOneToOne: false
       columns: ["from_user"]
 isOneToOne: false
       referencedRelation: "profiles"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "handovers_shipment_id_fkey"
-      columns: ["shipment_id"]
-isOneToOne: false
-      referencedRelation: "open_shipments_overview"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "handovers_shipment_id_fkey"
-      columns: ["shipment_id"]
-isOneToOne: false
-      referencedRelation: "shipment_facts"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "handovers_shipment_id_fkey"
@@ -573,14 +489,14 @@ isOneToOne: false
                   ]
                 },"invoices": {
                   Row: {
-                    "amount": number,"amount_paid": number,"archived": boolean,"created_at": string,"created_by": string | null,"currency": string,"due_date": string | null,"id": string,"invoice_date": string,"invoice_no": string,"paid_at": string | null,"shipment_id": string,"status": Database["public"]['Enums']["invoice_status"],"updated_at": string,"updated_by": string | null
+                    "amount": number,"amount_paid": number,"archived": boolean,"created_at": string,"created_by": string | null,"currency": string,"due_date": string | null,"fx_rate": number,"id": string,"invoice_date": string,"invoice_no": string,"paid_at": string | null,"shipment_id": string,"status": Database["public"]['Enums']["invoice_status"],"updated_at": string,"updated_by": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount": number,"amount_paid"?: number,"archived"?: boolean,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"due_date"?: string | null,"id"?: string,"invoice_date"?: string,"invoice_no": string,"paid_at"?: string | null,"shipment_id": string,"status"?: Database["public"]['Enums']["invoice_status"],"updated_at"?: string,"updated_by"?: string | null
+                    "amount": number,"amount_paid"?: number,"archived"?: boolean,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"due_date"?: string | null,"fx_rate"?: number,"id"?: string,"invoice_date"?: string,"invoice_no": string,"paid_at"?: string | null,"shipment_id": string,"status"?: Database["public"]['Enums']["invoice_status"],"updated_at"?: string,"updated_by"?: string | null
                   }
                   Update: {
-                    "amount"?: number,"amount_paid"?: number,"archived"?: boolean,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"due_date"?: string | null,"id"?: string,"invoice_date"?: string,"invoice_no"?: string,"paid_at"?: string | null,"shipment_id"?: string,"status"?: Database["public"]['Enums']["invoice_status"],"updated_at"?: string,"updated_by"?: string | null
+                    "amount"?: number,"amount_paid"?: number,"archived"?: boolean,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"due_date"?: string | null,"fx_rate"?: number,"id"?: string,"invoice_date"?: string,"invoice_no"?: string,"paid_at"?: string | null,"shipment_id"?: string,"status"?: Database["public"]['Enums']["invoice_status"],"updated_at"?: string,"updated_by"?: string | null
                   }
                   Relationships: [
                     {
@@ -588,18 +504,6 @@ isOneToOne: false
       columns: ["created_by"]
 isOneToOne: false
       referencedRelation: "profiles"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "invoices_shipment_id_fkey"
-      columns: ["shipment_id"]
-isOneToOne: false
-      referencedRelation: "open_shipments_overview"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "invoices_shipment_id_fkey"
-      columns: ["shipment_id"]
-isOneToOne: false
-      referencedRelation: "shipment_facts"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "invoices_shipment_id_fkey"
@@ -649,18 +553,6 @@ isOneToOne: false
       foreignKeyName: "milestones_shipment_id_fkey"
       columns: ["shipment_id"]
 isOneToOne: false
-      referencedRelation: "open_shipments_overview"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "milestones_shipment_id_fkey"
-      columns: ["shipment_id"]
-isOneToOne: false
-      referencedRelation: "shipment_facts"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "milestones_shipment_id_fkey"
-      columns: ["shipment_id"]
-isOneToOne: false
       referencedRelation: "shipments"
       referencedColumns: ["id"]
     },{
@@ -673,14 +565,14 @@ isOneToOne: false
                   ]
                 },"payment_requests": {
                   Row: {
-                    "amount": number,"approved_at": string | null,"approved_by": string | null,"archived": boolean,"consequence_if_late": string | null,"created_at": string,"created_by": string | null,"currency": string,"deadline": string | null,"id": string,"paid_at": string | null,"paid_by": string | null,"payee": string,"payee_type": Database["public"]['Enums']["payee_type"],"payment_method": string | null,"priority": Database["public"]['Enums']["priority"],"receipt_doc_id": string | null,"rejected_reason": string | null,"requested_at": string | null,"requested_by": string | null,"shipment_id": string,"status": Database["public"]['Enums']["payment_status"],"supporting_doc_id": string | null,"updated_at": string,"updated_by": string | null
+                    "amount": number,"approved_at": string | null,"approved_by": string | null,"archived": boolean,"consequence_if_late": string | null,"created_at": string,"created_by": string | null,"currency": string,"deadline": string | null,"fx_rate": number,"id": string,"paid_at": string | null,"paid_by": string | null,"payee": string,"payee_type": Database["public"]['Enums']["payee_type"],"payment_method": string | null,"priority": Database["public"]['Enums']["priority"],"receipt_doc_id": string | null,"rejected_reason": string | null,"requested_at": string | null,"requested_by": string | null,"shipment_id": string,"status": Database["public"]['Enums']["payment_status"],"supporting_doc_id": string | null,"updated_at": string,"updated_by": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount": number,"approved_at"?: string | null,"approved_by"?: string | null,"archived"?: boolean,"consequence_if_late"?: string | null,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"deadline"?: string | null,"id"?: string,"paid_at"?: string | null,"paid_by"?: string | null,"payee": string,"payee_type": Database["public"]['Enums']["payee_type"],"payment_method"?: string | null,"priority"?: Database["public"]['Enums']["priority"],"receipt_doc_id"?: string | null,"rejected_reason"?: string | null,"requested_at"?: string | null,"requested_by"?: string | null,"shipment_id": string,"status"?: Database["public"]['Enums']["payment_status"],"supporting_doc_id"?: string | null,"updated_at"?: string,"updated_by"?: string | null
+                    "amount": number,"approved_at"?: string | null,"approved_by"?: string | null,"archived"?: boolean,"consequence_if_late"?: string | null,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"deadline"?: string | null,"fx_rate"?: number,"id"?: string,"paid_at"?: string | null,"paid_by"?: string | null,"payee": string,"payee_type": Database["public"]['Enums']["payee_type"],"payment_method"?: string | null,"priority"?: Database["public"]['Enums']["priority"],"receipt_doc_id"?: string | null,"rejected_reason"?: string | null,"requested_at"?: string | null,"requested_by"?: string | null,"shipment_id": string,"status"?: Database["public"]['Enums']["payment_status"],"supporting_doc_id"?: string | null,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Update: {
-                    "amount"?: number,"approved_at"?: string | null,"approved_by"?: string | null,"archived"?: boolean,"consequence_if_late"?: string | null,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"deadline"?: string | null,"id"?: string,"paid_at"?: string | null,"paid_by"?: string | null,"payee"?: string,"payee_type"?: Database["public"]['Enums']["payee_type"],"payment_method"?: string | null,"priority"?: Database["public"]['Enums']["priority"],"receipt_doc_id"?: string | null,"rejected_reason"?: string | null,"requested_at"?: string | null,"requested_by"?: string | null,"shipment_id"?: string,"status"?: Database["public"]['Enums']["payment_status"],"supporting_doc_id"?: string | null,"updated_at"?: string,"updated_by"?: string | null
+                    "amount"?: number,"approved_at"?: string | null,"approved_by"?: string | null,"archived"?: boolean,"consequence_if_late"?: string | null,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"deadline"?: string | null,"fx_rate"?: number,"id"?: string,"paid_at"?: string | null,"paid_by"?: string | null,"payee"?: string,"payee_type"?: Database["public"]['Enums']["payee_type"],"payment_method"?: string | null,"priority"?: Database["public"]['Enums']["priority"],"receipt_doc_id"?: string | null,"rejected_reason"?: string | null,"requested_at"?: string | null,"requested_by"?: string | null,"shipment_id"?: string,"status"?: Database["public"]['Enums']["payment_status"],"supporting_doc_id"?: string | null,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Relationships: [
                     {
@@ -712,18 +604,6 @@ isOneToOne: false
       columns: ["requested_by"]
 isOneToOne: false
       referencedRelation: "profiles"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "payment_requests_shipment_id_fkey"
-      columns: ["shipment_id"]
-isOneToOne: false
-      referencedRelation: "open_shipments_overview"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "payment_requests_shipment_id_fkey"
-      columns: ["shipment_id"]
-isOneToOne: false
-      referencedRelation: "shipment_facts"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "payment_requests_shipment_id_fkey"
@@ -831,18 +711,6 @@ isOneToOne: false
       foreignKeyName: "shipment_steps_shipment_id_fkey"
       columns: ["shipment_id"]
 isOneToOne: false
-      referencedRelation: "open_shipments_overview"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "shipment_steps_shipment_id_fkey"
-      columns: ["shipment_id"]
-isOneToOne: false
-      referencedRelation: "shipment_facts"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "shipment_steps_shipment_id_fkey"
-      columns: ["shipment_id"]
-isOneToOne: false
       referencedRelation: "shipments"
       referencedColumns: ["id"]
     },{
@@ -867,14 +735,14 @@ isOneToOne: false
                   ]
                 },"shipments": {
                   Row: {
-                    "actual_cost": number | null,"archived": boolean,"assigned_officer_id": string | null,"ata": string | null,"bl_or_awb_no": string | null,"blocked_at": string | null,"blocked_reason": string | null,"boe_assessed_on": string | null,"boe_status": string | null,"boe_submitted_on": string | null,"cargo_description": string | null,"cleared_on": string | null,"closed_at": string | null,"container_spec": string | null,"created_at": string,"created_by": string | null,"currency": string,"customer_id": string,"declaration_no": string | null,"delay_reason": string | null,"delivered_at": string | null,"desk_lead_id": string | null,"duty_paid_on": string | null,"estimated_cost": number | null,"eta": string | null,"etd": string | null,"exemption_applied_on": string | null,"exemption_approved_on": string | null,"exemption_status": string | null,"file_ref": string,"free_days": number | null,"hs_codes": (string)[],"id": string,"invoice_sent_on": string | null,"invoiced_amount": number | null,"invoiced_at": string | null,"last_activity_at": string,"line_paid_on": string | null,"line_requested_on": string | null,"margin": number | null,"mode": Database["public"]['Enums']["transport_mode"] | null,"next_action": string | null,"next_action_auto": boolean,"next_action_due": string | null,"next_action_owner_id": string | null,"next_step": string | null,"opened_on": string | null,"packages": number | null,"permit_agencies": string | null,"permit_status": string | null,"permits_applied_on": string | null,"permits_approved_on": string | null,"port_of_discharge": string | null,"port_of_loading": string | null,"pre_alert_on": string | null,"price_manual": boolean,"quoted_amount": number | null,"regime": string | null,"register_no": string | null,"register_remarks": string | null,"register_status": string | null,"service_type": Database["public"]['Enums']["service_type"],"shipper": string | null,"shipping_line_or_airline": string | null,"status": Database["public"]['Enums']["shipment_status"],"status_note": string | null,"status_evidence_id": string | null,"teu": number | null,"truck_delay_days": number | null,"trucks_received_on": string | null,"trucks_requested_on": string | null,"updated_at": string,"updated_by": string | null,"vessel_or_flight": string | null,"voyage": string | null,"waiting_on": string | null,"weight_kg": number | null
+                    "actual_cost": number | null,"archived": boolean,"assigned_officer_id": string | null,"ata": string | null,"bl_or_awb_no": string | null,"blocked_at": string | null,"blocked_reason": string | null,"boe_assessed_on": string | null,"boe_status": string | null,"boe_submitted_on": string | null,"cargo_description": string | null,"cleared_on": string | null,"closed_at": string | null,"container_spec": string | null,"created_at": string,"created_by": string | null,"currency": string,"customer_id": string,"declaration_no": string | null,"delay_reason": string | null,"delivered_at": string | null,"desk_lead_id": string | null,"duty_paid_on": string | null,"estimated_cost": number | null,"eta": string | null,"etd": string | null,"exemption_applied_on": string | null,"exemption_approved_on": string | null,"exemption_status": string | null,"file_ref": string,"free_days": number | null,"fx_rate": number,"hs_codes": (string)[],"id": string,"invoice_sent_on": string | null,"invoiced_amount": number | null,"invoiced_at": string | null,"last_activity_at": string,"line_paid_on": string | null,"line_requested_on": string | null,"margin": number | null,"mode": Database["public"]['Enums']["transport_mode"] | null,"next_action": string | null,"next_action_auto": boolean,"next_action_due": string | null,"next_action_owner_id": string | null,"next_step": string | null,"opened_on": string | null,"packages": number | null,"permit_agencies": string | null,"permit_status": string | null,"permits_applied_on": string | null,"permits_approved_on": string | null,"port_of_discharge": string | null,"port_of_loading": string | null,"pre_alert_on": string | null,"price_manual": boolean,"quoted_amount": number | null,"regime": string | null,"register_no": string | null,"register_remarks": string | null,"register_status": string | null,"service_type": Database["public"]['Enums']["service_type"],"shipper": string | null,"shipping_line_or_airline": string | null,"status": Database["public"]['Enums']["shipment_status"],"status_evidence_id": string | null,"status_note": string | null,"teu": number | null,"truck_delay_days": number | null,"trucks_received_on": string | null,"trucks_requested_on": string | null,"updated_at": string,"updated_by": string | null,"vessel_or_flight": string | null,"voyage": string | null,"waiting_on": string | null,"weight_kg": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "actual_cost"?: number | null,"archived"?: boolean,"assigned_officer_id"?: string | null,"ata"?: string | null,"bl_or_awb_no"?: string | null,"blocked_at"?: string | null,"blocked_reason"?: string | null,"boe_assessed_on"?: string | null,"boe_status"?: string | null,"boe_submitted_on"?: string | null,"cargo_description"?: string | null,"cleared_on"?: string | null,"closed_at"?: string | null,"container_spec"?: string | null,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"customer_id": string,"declaration_no"?: string | null,"delay_reason"?: string | null,"delivered_at"?: string | null,"desk_lead_id"?: string | null,"duty_paid_on"?: string | null,"estimated_cost"?: number | null,"eta"?: string | null,"etd"?: string | null,"exemption_applied_on"?: string | null,"exemption_approved_on"?: string | null,"exemption_status"?: string | null,"file_ref": string,"free_days"?: number | null,"hs_codes"?: (string)[],"id"?: string,"invoice_sent_on"?: string | null,"invoiced_amount"?: number | null,"invoiced_at"?: string | null,"last_activity_at"?: string,"line_paid_on"?: string | null,"line_requested_on"?: string | null,"margin"?: never,"mode"?: Database["public"]['Enums']["transport_mode"] | null,"next_action"?: string | null,"next_action_auto"?: boolean,"next_action_due"?: string | null,"next_action_owner_id"?: string | null,"next_step"?: string | null,"opened_on"?: string | null,"packages"?: number | null,"permit_agencies"?: string | null,"permit_status"?: string | null,"permits_applied_on"?: string | null,"permits_approved_on"?: string | null,"port_of_discharge"?: string | null,"port_of_loading"?: string | null,"pre_alert_on"?: string | null,"price_manual"?: boolean,"quoted_amount"?: number | null,"regime"?: string | null,"register_no"?: string | null,"register_remarks"?: string | null,"register_status"?: string | null,"service_type": Database["public"]['Enums']["service_type"],"shipper"?: string | null,"shipping_line_or_airline"?: string | null,"status"?: Database["public"]['Enums']["shipment_status"],"status_note"?: string | null,"status_evidence_id"?: string | null,"teu"?: number | null,"truck_delay_days"?: number | null,"trucks_received_on"?: string | null,"trucks_requested_on"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"vessel_or_flight"?: string | null,"voyage"?: string | null,"waiting_on"?: string | null,"weight_kg"?: number | null
+                    "actual_cost"?: number | null,"archived"?: boolean,"assigned_officer_id"?: string | null,"ata"?: string | null,"bl_or_awb_no"?: string | null,"blocked_at"?: string | null,"blocked_reason"?: string | null,"boe_assessed_on"?: string | null,"boe_status"?: string | null,"boe_submitted_on"?: string | null,"cargo_description"?: string | null,"cleared_on"?: string | null,"closed_at"?: string | null,"container_spec"?: string | null,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"customer_id": string,"declaration_no"?: string | null,"delay_reason"?: string | null,"delivered_at"?: string | null,"desk_lead_id"?: string | null,"duty_paid_on"?: string | null,"estimated_cost"?: number | null,"eta"?: string | null,"etd"?: string | null,"exemption_applied_on"?: string | null,"exemption_approved_on"?: string | null,"exemption_status"?: string | null,"file_ref": string,"free_days"?: number | null,"fx_rate"?: number,"hs_codes"?: (string)[],"id"?: string,"invoice_sent_on"?: string | null,"invoiced_amount"?: number | null,"invoiced_at"?: string | null,"last_activity_at"?: string,"line_paid_on"?: string | null,"line_requested_on"?: string | null,"margin"?: never,"mode"?: Database["public"]['Enums']["transport_mode"] | null,"next_action"?: string | null,"next_action_auto"?: boolean,"next_action_due"?: string | null,"next_action_owner_id"?: string | null,"next_step"?: string | null,"opened_on"?: string | null,"packages"?: number | null,"permit_agencies"?: string | null,"permit_status"?: string | null,"permits_applied_on"?: string | null,"permits_approved_on"?: string | null,"port_of_discharge"?: string | null,"port_of_loading"?: string | null,"pre_alert_on"?: string | null,"price_manual"?: boolean,"quoted_amount"?: number | null,"regime"?: string | null,"register_no"?: string | null,"register_remarks"?: string | null,"register_status"?: string | null,"service_type": Database["public"]['Enums']["service_type"],"shipper"?: string | null,"shipping_line_or_airline"?: string | null,"status"?: Database["public"]['Enums']["shipment_status"],"status_evidence_id"?: string | null,"status_note"?: string | null,"teu"?: number | null,"truck_delay_days"?: number | null,"trucks_received_on"?: string | null,"trucks_requested_on"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"vessel_or_flight"?: string | null,"voyage"?: string | null,"waiting_on"?: string | null,"weight_kg"?: number | null
                   }
                   Update: {
-                    "actual_cost"?: number | null,"archived"?: boolean,"assigned_officer_id"?: string | null,"ata"?: string | null,"bl_or_awb_no"?: string | null,"blocked_at"?: string | null,"blocked_reason"?: string | null,"boe_assessed_on"?: string | null,"boe_status"?: string | null,"boe_submitted_on"?: string | null,"cargo_description"?: string | null,"cleared_on"?: string | null,"closed_at"?: string | null,"container_spec"?: string | null,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"customer_id"?: string,"declaration_no"?: string | null,"delay_reason"?: string | null,"delivered_at"?: string | null,"desk_lead_id"?: string | null,"duty_paid_on"?: string | null,"estimated_cost"?: number | null,"eta"?: string | null,"etd"?: string | null,"exemption_applied_on"?: string | null,"exemption_approved_on"?: string | null,"exemption_status"?: string | null,"file_ref"?: string,"free_days"?: number | null,"hs_codes"?: (string)[],"id"?: string,"invoice_sent_on"?: string | null,"invoiced_amount"?: number | null,"invoiced_at"?: string | null,"last_activity_at"?: string,"line_paid_on"?: string | null,"line_requested_on"?: string | null,"margin"?: never,"mode"?: Database["public"]['Enums']["transport_mode"] | null,"next_action"?: string | null,"next_action_auto"?: boolean,"next_action_due"?: string | null,"next_action_owner_id"?: string | null,"next_step"?: string | null,"opened_on"?: string | null,"packages"?: number | null,"permit_agencies"?: string | null,"permit_status"?: string | null,"permits_applied_on"?: string | null,"permits_approved_on"?: string | null,"port_of_discharge"?: string | null,"port_of_loading"?: string | null,"pre_alert_on"?: string | null,"price_manual"?: boolean,"quoted_amount"?: number | null,"regime"?: string | null,"register_no"?: string | null,"register_remarks"?: string | null,"register_status"?: string | null,"service_type"?: Database["public"]['Enums']["service_type"],"shipper"?: string | null,"shipping_line_or_airline"?: string | null,"status"?: Database["public"]['Enums']["shipment_status"],"status_note"?: string | null,"status_evidence_id"?: string | null,"teu"?: number | null,"truck_delay_days"?: number | null,"trucks_received_on"?: string | null,"trucks_requested_on"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"vessel_or_flight"?: string | null,"voyage"?: string | null,"waiting_on"?: string | null,"weight_kg"?: number | null
+                    "actual_cost"?: number | null,"archived"?: boolean,"assigned_officer_id"?: string | null,"ata"?: string | null,"bl_or_awb_no"?: string | null,"blocked_at"?: string | null,"blocked_reason"?: string | null,"boe_assessed_on"?: string | null,"boe_status"?: string | null,"boe_submitted_on"?: string | null,"cargo_description"?: string | null,"cleared_on"?: string | null,"closed_at"?: string | null,"container_spec"?: string | null,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"customer_id"?: string,"declaration_no"?: string | null,"delay_reason"?: string | null,"delivered_at"?: string | null,"desk_lead_id"?: string | null,"duty_paid_on"?: string | null,"estimated_cost"?: number | null,"eta"?: string | null,"etd"?: string | null,"exemption_applied_on"?: string | null,"exemption_approved_on"?: string | null,"exemption_status"?: string | null,"file_ref"?: string,"free_days"?: number | null,"fx_rate"?: number,"hs_codes"?: (string)[],"id"?: string,"invoice_sent_on"?: string | null,"invoiced_amount"?: number | null,"invoiced_at"?: string | null,"last_activity_at"?: string,"line_paid_on"?: string | null,"line_requested_on"?: string | null,"margin"?: never,"mode"?: Database["public"]['Enums']["transport_mode"] | null,"next_action"?: string | null,"next_action_auto"?: boolean,"next_action_due"?: string | null,"next_action_owner_id"?: string | null,"next_step"?: string | null,"opened_on"?: string | null,"packages"?: number | null,"permit_agencies"?: string | null,"permit_status"?: string | null,"permits_applied_on"?: string | null,"permits_approved_on"?: string | null,"port_of_discharge"?: string | null,"port_of_loading"?: string | null,"pre_alert_on"?: string | null,"price_manual"?: boolean,"quoted_amount"?: number | null,"regime"?: string | null,"register_no"?: string | null,"register_remarks"?: string | null,"register_status"?: string | null,"service_type"?: Database["public"]['Enums']["service_type"],"shipper"?: string | null,"shipping_line_or_airline"?: string | null,"status"?: Database["public"]['Enums']["shipment_status"],"status_evidence_id"?: string | null,"status_note"?: string | null,"teu"?: number | null,"truck_delay_days"?: number | null,"trucks_received_on"?: string | null,"trucks_requested_on"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"vessel_or_flight"?: string | null,"voyage"?: string | null,"waiting_on"?: string | null,"weight_kg"?: number | null
                   }
                   Relationships: [
                     {
@@ -955,18 +823,6 @@ isOneToOne: false
       foreignKeyName: "transport_jobs_shipment_id_fkey"
       columns: ["shipment_id"]
 isOneToOne: false
-      referencedRelation: "open_shipments_overview"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "transport_jobs_shipment_id_fkey"
-      columns: ["shipment_id"]
-isOneToOne: false
-      referencedRelation: "shipment_facts"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "transport_jobs_shipment_id_fkey"
-      columns: ["shipment_id"]
-isOneToOne: false
       referencedRelation: "shipments"
       referencedColumns: ["id"]
     },{
@@ -1017,18 +873,6 @@ isOneToOne: false
       foreignKeyName: "warehouse_movements_shipment_id_fkey"
       columns: ["shipment_id"]
 isOneToOne: false
-      referencedRelation: "open_shipments_overview"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "warehouse_movements_shipment_id_fkey"
-      columns: ["shipment_id"]
-isOneToOne: false
-      referencedRelation: "shipment_facts"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "warehouse_movements_shipment_id_fkey"
-      columns: ["shipment_id"]
-isOneToOne: false
       referencedRelation: "shipments"
       referencedColumns: ["id"]
     },{
@@ -1070,7 +914,7 @@ isOneToOne: false
           Views: {
             "container_status": {
                   Row: {
-                    "archived": boolean,"container_no": string,"created_at": string,"created_by": string | null,"demurrage_cost": number | null,"demurrage_days": number | null,"demurrage_days_to_date": number | null,"detention_cost": number | null,"detention_days": number | null,"detention_days_to_date": number | null,"discharge_date": string | null,"empty_return_due": string | null,"empty_returned_at": string | null,"file_ref": string,"free_days": number | null,"free_days_left": number | null,"free_time_end": string | null,"gated_out_at": string | null,"id": string,"released_at": string | null,"seal_no": string | null,"shipment_id": string,"size_type": string | null,"updated_at": string,"updated_by": string | null
+                    "archived": boolean,"container_no": string,"created_at": string,"created_by": string | null,"demurrage_cost": number | null,"demurrage_days": number | null,"demurrage_days_to_date": number | null,"detention_cost": number | null,"detention_days": number | null,"detention_days_to_date": number | null,"discharge_date": string | null,"empty_return_due": string | null,"empty_returned_at": string | null,"file_ref": string | null,"free_days": number | null,"free_days_left": number | null,"free_time_end": string | null,"gated_out_at": string | null,"id": string,"released_at": string | null,"seal_no": string | null,"shipment_id": string,"size_type": string | null,"updated_at": string,"updated_by": string | null
                   }
                   ComputedFields: never
                   Relationships: [
@@ -1079,18 +923,6 @@ isOneToOne: false
       columns: ["created_by"]
 isOneToOne: false
       referencedRelation: "profiles"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "containers_shipment_id_fkey"
-      columns: ["shipment_id"]
-isOneToOne: false
-      referencedRelation: "open_shipments_overview"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "containers_shipment_id_fkey"
-      columns: ["shipment_id"]
-isOneToOne: false
-      referencedRelation: "shipment_facts"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "containers_shipment_id_fkey"
@@ -1108,71 +940,23 @@ isOneToOne: false
                   ]
                 },"open_shipments_overview": {
                   Row: {
-                    "actual_cost": number | null,"assigned_officer_id": string | null,"assigned_officer_name": string | null,"ata": string | null,"bl_or_awb_no": string | null,"containers": number | null,"containers_in_port": number | null,"created_at": string,"critical_payment_requests": number | null,"currency": string,"customer_id": string,"customer_name": string,"declaration_no": string | null,"delay_reason": string | null,"desk_lead_id": string | null,"desk_lead_name": string | null,"earliest_free_time_end": string | null,"earliest_payment_deadline": string | null,"estimated_cost": number | null,"eta": string | null,"file_ref": string,"free_days_left": number | null,"free_time_rag": string | null,"id": string,"invoiced_amount": number | null,"margin": number | null,"mode": Database["public"]['Enums']["transport_mode"] | null,"next_action": string | null,"next_action_due": string | null,"next_action_overdue": boolean | null,"next_action_owner_id": string | null,"next_action_owner_name": string | null,"open_payment_amounts": Json | null,"open_payment_requests": number | null,"payment_rag": string | null,"payment_requests": Json | null,"quoted_amount": number | null,"risk_rating": Database["public"]['Enums']["risk_rating"],"service_type": Database["public"]['Enums']["service_type"],"stage": number | null,"status": Database["public"]['Enums']["shipment_status"],"updated_at": string,"vessel_or_flight": string | null
+                    "actual_cost": number | null,"assigned_officer_id": string | null,"assigned_officer_name": string | null,"ata": string | null,"bl_or_awb_no": string | null,"containers": number | null,"containers_in_port": number | null,"created_at": string | null,"critical_payment_requests": number | null,"currency": string | null,"customer_id": string | null,"customer_name": string | null,"declaration_no": string | null,"delay_reason": string | null,"desk_lead_id": string | null,"desk_lead_name": string | null,"earliest_free_time_end": string | null,"earliest_payment_deadline": string | null,"estimated_cost": number | null,"eta": string | null,"file_ref": string | null,"free_days_left": number | null,"free_time_rag": string | null,"id": string | null,"invoiced_amount": number | null,"margin": number | null,"mode": Database["public"]['Enums']["transport_mode"] | null,"next_action": string | null,"next_action_due": string | null,"next_action_overdue": boolean | null,"next_action_owner_id": string | null,"next_action_owner_name": string | null,"open_payment_amounts": Json | null,"open_payment_requests": number | null,"payment_rag": string | null,"payment_requests": Json | null,"quoted_amount": number | null,"risk_rating": Database["public"]['Enums']["risk_rating"] | null,"service_type": Database["public"]['Enums']["service_type"] | null,"stage": number | null,"status": Database["public"]['Enums']["shipment_status"] | null,"updated_at": string | null,"vessel_or_flight": string | null
                   }
                   ComputedFields: never
                   Relationships: [
-                    {
-      foreignKeyName: "shipments_assigned_officer_id_fkey"
-      columns: ["assigned_officer_id"]
-isOneToOne: false
-      referencedRelation: "profiles"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "shipments_customer_id_fkey"
-      columns: ["customer_id"]
-isOneToOne: false
-      referencedRelation: "customers"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "shipments_desk_lead_id_fkey"
-      columns: ["desk_lead_id"]
-isOneToOne: false
-      referencedRelation: "profiles"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "shipments_next_action_owner_id_fkey"
-      columns: ["next_action_owner_id"]
-isOneToOne: false
-      referencedRelation: "profiles"
-      referencedColumns: ["id"]
-    }
+                    
                   ]
                 },"shipment_facts": {
                   Row: {
-                    "assigned_officer_id": string | null,"assigned_officer_name": string | null,"ata": string | null,"bl_or_awb_no": string | null,"blocked_at": string | null,"blocked_reason": string | null,"boe_assessed_on": string | null,"boe_status": string | null,"boe_submitted_on": string | null,"cargo_description": string | null,"cleared_on": string | null,"closed_at": string | null,"container_nos": (string)[] | null,"container_spec": string | null,"containers": number | null,"containers_in_port": number | null,"cost": number | null,"created_at": string,"currency": string,"customer_id": string,"customer_name": string,"declaration_no": string | null,"delay_reason": string | null,"delivered_at": string | null,"desk_lead_id": string | null,"duty_paid_on": string | null,"earliest_free_time_end": string | null,"earliest_payment_deadline": string | null,"eta": string | null,"etd": string | null,"exemption_applied_on": string | null,"exemption_approved_on": string | null,"exemption_status": string | null,"file_ref": string,"free_days": number | null,"id": string,"invoice_sent_on": string | null,"invoiced_at": string | null,"last_activity_at": string,"line_paid_on": string | null,"line_requested_on": string | null,"margin": number | null,"missing_documents": number | null,"mode": Database["public"]['Enums']["transport_mode"] | null,"next_action": string | null,"next_action_due": string | null,"next_action_owner_id": string | null,"next_action_owner_name": string | null,"next_step": string | null,"open_payments": number | null,"opened_on": string | null,"payments_to_approve": number | null,"permit_agencies": string | null,"permit_status": string | null,"permits_applied_on": string | null,"permits_approved_on": string | null,"port_of_discharge": string | null,"port_of_loading": string | null,"pre_alert_on": string | null,"regime": string | null,"register_no": string | null,"revenue": number | null,"risk_rating": Database["public"]['Enums']["risk_rating"],"service_type": Database["public"]['Enums']["service_type"],"shipper": string | null,"shipping_line_or_airline": string | null,"stage": number | null,"status": Database["public"]['Enums']["shipment_status"],"teu": number | null,"truck_delay_days": number | null,"trucks_received_on": string | null,"trucks_requested_on": string | null,"vessel_or_flight": string | null,"voyage": string | null,"waiting_on": string | null
+                    "assigned_officer_id": string | null,"assigned_officer_name": string | null,"ata": string | null,"bl_or_awb_no": string | null,"blocked_at": string | null,"blocked_reason": string | null,"boe_assessed_on": string | null,"boe_status": string | null,"boe_submitted_on": string | null,"cargo_description": string | null,"cleared_on": string | null,"closed_at": string | null,"container_nos": (string)[] | null,"container_spec": string | null,"containers": number | null,"containers_in_port": number | null,"cost": number | null,"created_at": string | null,"currency": string | null,"customer_id": string | null,"customer_name": string | null,"declaration_no": string | null,"delay_reason": string | null,"delivered_at": string | null,"desk_lead_id": string | null,"duty_paid_on": string | null,"earliest_free_time_end": string | null,"earliest_payment_deadline": string | null,"eta": string | null,"etd": string | null,"exemption_applied_on": string | null,"exemption_approved_on": string | null,"exemption_status": string | null,"file_ref": string | null,"free_days": number | null,"fx_rate": number | null,"id": string | null,"invoice_sent_on": string | null,"invoiced_at": string | null,"last_activity_at": string | null,"line_paid_on": string | null,"line_requested_on": string | null,"margin": number | null,"missing_documents": number | null,"mode": Database["public"]['Enums']["transport_mode"] | null,"next_action": string | null,"next_action_due": string | null,"next_action_owner_id": string | null,"next_action_owner_name": string | null,"next_step": string | null,"open_payments": number | null,"opened_on": string | null,"payments_to_approve": number | null,"permit_agencies": string | null,"permit_status": string | null,"permits_applied_on": string | null,"permits_approved_on": string | null,"port_of_discharge": string | null,"port_of_loading": string | null,"pre_alert_on": string | null,"regime": string | null,"register_no": string | null,"revenue": number | null,"risk_rating": Database["public"]['Enums']["risk_rating"] | null,"service_type": Database["public"]['Enums']["service_type"] | null,"shipper": string | null,"shipping_line_or_airline": string | null,"stage": number | null,"status": Database["public"]['Enums']["shipment_status"] | null,"teu": number | null,"truck_delay_days": number | null,"trucks_received_on": string | null,"trucks_requested_on": string | null,"vessel_or_flight": string | null,"voyage": string | null,"waiting_on": string | null
                   }
                   ComputedFields: never
                   Relationships: [
-                    {
-      foreignKeyName: "shipments_assigned_officer_id_fkey"
-      columns: ["assigned_officer_id"]
-isOneToOne: false
-      referencedRelation: "profiles"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "shipments_customer_id_fkey"
-      columns: ["customer_id"]
-isOneToOne: false
-      referencedRelation: "customers"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "shipments_desk_lead_id_fkey"
-      columns: ["desk_lead_id"]
-isOneToOne: false
-      referencedRelation: "profiles"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "shipments_next_action_owner_id_fkey"
-      columns: ["next_action_owner_id"]
-isOneToOne: false
-      referencedRelation: "profiles"
-      referencedColumns: ["id"]
-    }
+                    
                   ]
                 },"warehouse_stock": {
                   Row: {
-                    "customer_id": string,"customer_name": string,"item": string | null,"item_key": string | null,"last_moved_at": string | null,"locations": string | null,"quantity": number | null,"unit": string
+                    "customer_id": string,"customer_name": string | null,"item": string | null,"item_key": string | null,"last_moved_at": string | null,"locations": string | null,"quantity": number | null,"unit": string
                   }
                   ComputedFields: never
                   Relationships: [
@@ -1209,17 +993,150 @@ isOneToOne: false
 { Args: Record<PropertyKey, never>; Returns: Database["public"]['Enums']["user_role"]
                            },
 "field_customers":
-{ Args: { "p_id"?: string }; Returns: Database["public"]["Tables"]["customers"]["Row"][]
-                           },
+{ Args: { "p_id"?: string }; Returns: {
+              "address": string | null,
+"aliases": (string)[],
+"archived": boolean,
+"contact_person": string | null,
+"created_at": string,
+"created_by": string | null,
+"credit_terms_days": number,
+"email": string | null,
+"free_days": number | null,
+"id": string,
+"name": string,
+"notes": string | null,
+"phone": string | null,
+"prepayment_required": boolean,
+"rate_card": NonNullable<Json>,
+"risk_rating": Database["public"]['Enums']["risk_rating"],
+"tin": string | null,
+"updated_at": string,
+"updated_by": string | null
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "customers"
+        isOneToOne: true
+        isSetofReturn: true
+      } },
 "field_files":
-{ Args: { "p_id"?: string }; Returns: Database["public"]["Tables"]["shipments"]["Row"][]
-                           },
+{ Args: { "p_id"?: string }; Returns: {
+              "actual_cost": number | null,
+"archived": boolean,
+"assigned_officer_id": string | null,
+"ata": string | null,
+"bl_or_awb_no": string | null,
+"blocked_at": string | null,
+"blocked_reason": string | null,
+"boe_assessed_on": string | null,
+"boe_status": string | null,
+"boe_submitted_on": string | null,
+"cargo_description": string | null,
+"cleared_on": string | null,
+"closed_at": string | null,
+"container_spec": string | null,
+"created_at": string,
+"created_by": string | null,
+"currency": string,
+"customer_id": string,
+"declaration_no": string | null,
+"delay_reason": string | null,
+"delivered_at": string | null,
+"desk_lead_id": string | null,
+"duty_paid_on": string | null,
+"estimated_cost": number | null,
+"eta": string | null,
+"etd": string | null,
+"exemption_applied_on": string | null,
+"exemption_approved_on": string | null,
+"exemption_status": string | null,
+"file_ref": string,
+"free_days": number | null,
+"fx_rate": number,
+"hs_codes": (string)[],
+"id": string,
+"invoice_sent_on": string | null,
+"invoiced_amount": number | null,
+"invoiced_at": string | null,
+"last_activity_at": string,
+"line_paid_on": string | null,
+"line_requested_on": string | null,
+"margin": number | null,
+"mode": Database["public"]['Enums']["transport_mode"] | null,
+"next_action": string | null,
+"next_action_auto": boolean,
+"next_action_due": string | null,
+"next_action_owner_id": string | null,
+"next_step": string | null,
+"opened_on": string | null,
+"packages": number | null,
+"permit_agencies": string | null,
+"permit_status": string | null,
+"permits_applied_on": string | null,
+"permits_approved_on": string | null,
+"port_of_discharge": string | null,
+"port_of_loading": string | null,
+"pre_alert_on": string | null,
+"price_manual": boolean,
+"quoted_amount": number | null,
+"regime": string | null,
+"register_no": string | null,
+"register_remarks": string | null,
+"register_status": string | null,
+"service_type": Database["public"]['Enums']["service_type"],
+"shipper": string | null,
+"shipping_line_or_airline": string | null,
+"status": Database["public"]['Enums']["shipment_status"],
+"status_evidence_id": string | null,
+"status_note": string | null,
+"teu": number | null,
+"truck_delay_days": number | null,
+"trucks_received_on": string | null,
+"trucks_requested_on": string | null,
+"updated_at": string,
+"updated_by": string | null,
+"vessel_or_flight": string | null,
+"voyage": string | null,
+"waiting_on": string | null,
+"weight_kg": number | null
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "shipments"
+        isOneToOne: true
+        isSetofReturn: true
+      } },
 "field_truck_step":
 { Args: { "p_at"?: string,"p_id": string,"p_pod_doc_id"?: string,"p_status": Database["public"]['Enums']["transport_status"] }; Returns: undefined
                            },
 "field_trucks":
-{ Args: { "p_shipment_id": string }; Returns: Database["public"]["Tables"]["transport_jobs"]["Row"][]
-                           },
+{ Args: { "p_shipment_id": string }; Returns: {
+              "archived": boolean,
+"container_id": string | null,
+"created_at": string,
+"created_by": string | null,
+"delivered_at": string | null,
+"delivery_address": string | null,
+"driver_name": string | null,
+"driver_phone": string | null,
+"id": string,
+"pickup_at": string | null,
+"pod_doc_id": string | null,
+"rate": number | null,
+"shipment_id": string,
+"status": Database["public"]['Enums']["transport_status"],
+"transporter": string,
+"truck_no": string | null,
+"updated_at": string,
+"updated_by": string | null
+            }[]
+                          SetofOptions: {
+        from: "*"
+        to: "transport_jobs"
+        isOneToOne: false
+        isSetofReturn: true
+      } },
 "intake_save":
 { Args: { "p": Json }; Returns: Json
                            },

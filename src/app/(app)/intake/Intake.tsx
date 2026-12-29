@@ -1,4 +1,5 @@
 'use client';
+import { fmtDate } from '@/lib/format';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { matchShipments, saveIntake, usualOfficer, type Answer, type Saved } from '@/app/intake-actions';
@@ -8,6 +9,7 @@ import { combine, groupPapers, matchCustomer, nameScore, type CustomerName, type
 import { closeReader, readPaper, unpack, type Dropped } from '@/lib/intake/read';
 import { validContainer, type DocType } from '@/lib/intake/extract';
 import { MAX_MB, sha256, uploadFile, type Uploaded } from '@/lib/upload';
+import { DateBox } from '@/components/DateBox';
 import { Table } from '@/components/Table';
 import { Art } from '@/components/Art';
 import { Icon } from '@/components/Icon';
@@ -225,7 +227,7 @@ function Card({ n, g, items, others, groups, customers, staff, leads, fixed, pat
         {!fixed && g.answer?.match && <button type="button" className="btn sm" disabled={busy} onClick={() => patch(g.id, { split: !g.split, edits: {}, boxes: undefined })}>{g.split ? `Use ${g.answer.match.file_ref} after all` : 'No, open a new file'}</button>}</div>
       <fieldset disabled={busy} className="pad stack lg">
         {clash && <div className="callout orange">These papers show {data.found.bl_or_awb_no!.value}, but {match!.file_ref} has {match!.values.bl_or_awb_no}. Check that they belong to this file.</div>}
-        <Table><thead><tr><th>Paper</th><th>What it is</th><th>Belongs to</th></tr></thead><tbody>{v.papers.map((p) => { const there = g.answer?.onFile[p.sha]; return (
+        <Table excel={false}><thead><tr><th>Paper</th><th>What it is</th><th>Belongs to</th></tr></thead><tbody>{v.papers.map((p) => { const there = g.answer?.onFile[p.sha]; return (
           <tr key={p.id}><td className="wrap"><Preview file={p.file} name={p.name} />{p.path !== p.name && <div className="xs muted">{p.path}</div>}
             {there && <div className="xs late">{there.id === match?.id ? 'Already on this file, will not be added again' : `Also on ${there.file_ref}`}</div>}{p.note && <div className="xs caution">{p.note}</div>}{p.file.size > MAX_MB * 1048576 && <div className="xs late">Over {MAX_MB} MB: it is read but cannot be stored. Save it smaller and add it later.</div>}</td>
             <td><select className="input" aria-label={`Type of ${p.name}`} value={p.type} onChange={(e) => setType(p.id, e.target.value as DocType)}>{ENUMS.docType.map((t) => <option key={t}>{t}</option>)}</select>{!p.sure && <span className="xs caution">Not sure, please check</span>}</td>
@@ -243,8 +245,9 @@ function Card({ n, g, items, others, groups, customers, staff, leads, fixed, pat
           {shown.map(([k, label, kind]) => {
             const was = match?.values[k], read = data.found[k], differs = was !== undefined && read && !same(k, was, read.value) && v.value(k) !== read.value;
             return <label key={k} className={`fld ${kind === 'wide' ? 'two-wide' : ''}`}>{label}
-              <input data-field={k} type={kind === 'date' ? 'date' : 'text'} inputMode={kind === 'number' ? 'decimal' : undefined} value={v.value(k)} onChange={(e) => patch(g.id, { edits: { ...g.edits, [k]: e.target.value } })} className={read && was === undefined && g.edits[k] === undefined ? 'from-paper' : undefined} />
-              {differs ? <span className="xs late">{read.from} says {read.value} <button type="button" className="linkish" onClick={() => patch(g.id, { edits: { ...g.edits, [k]: read.value } })}>Use it</button></span> : was !== undefined ? <span className="stamp">On file</span> : read ? <span className="stamp">From {read.from}</span> : null}</label>;
+              {kind === 'date' ? <DateBox data-field={k} defaultValue={v.value(k)} onIso={(d) => { if (d !== v.value(k)) patch(g.id, { edits: { ...g.edits, [k]: d } }); }} className={read && was === undefined && g.edits[k] === undefined ? 'from-paper' : undefined} />
+                : <input data-field={k} type="text" inputMode={kind === 'number' ? 'decimal' : undefined} value={v.value(k)} onChange={(e) => patch(g.id, { edits: { ...g.edits, [k]: e.target.value } })} className={read && was === undefined && g.edits[k] === undefined ? 'from-paper' : undefined} />}
+              {differs ? <span className="xs late">{read.from} says {kind === 'date' ? fmtDate(read.value) : read.value} <button type="button" className="linkish" onClick={() => patch(g.id, { edits: { ...g.edits, [k]: read.value } })}>Use it</button></span> : was !== undefined ? <span className="stamp">On file</span> : read ? <span className="stamp">From {read.from}</span> : null}</label>;
           })}
           <label className="fld">Containers<textarea data-field="containers" className="mono" value={v.text} rows={Math.min(8, Math.max(2, v.boxes.length))} onChange={(e) => patch(g.id, { boxes: e.target.value })} />{badBoxes.length > 0 ? <span className="xs late">Check digit wrong: {badBoxes.join(', ')}</span> : v.boxes.length > 0 && <span className="stamp">{plural(v.boxes.length, 'container')}{data.containers.some((c) => c.size) && `, ${[...new Set(data.containers.map((c) => c.size).filter(Boolean))].join(', ')}`}</span>}</label>
         </div>

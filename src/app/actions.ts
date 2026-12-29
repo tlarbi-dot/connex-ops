@@ -9,12 +9,14 @@ import { requireMe } from '@/lib/auth';
 import { approves, canPay, canSeePrices, canSetLimits, isManager } from '@/lib/roles';
 import { act, backPath, bool, date, dateTime, file, files, friendly, go, num, oneOf, str, type SB } from '@/lib/action';
 import type { Uploaded } from '@/lib/upload';
-import { converter } from '@/lib/metrics';
 import { isId, loadSettings } from '@/lib/data';
 import { BOE_STATUSES, ENUMS, PERMIT_STATUSES, CURRENCIES, STAGES, WAITING_ON, type Stage } from '@/lib/constants';
 import type { Json, TablesInsert, TablesUpdate } from '@/lib/database.types';
 
 const stored = (u: Uploaded) => ({ file_path: u.path, file_name: u.name, file_size: u.size, sha256: u.sha256 || null });
+
+/** The currency of a record and its rate. Without a rate the database takes the one in Settings. */
+const inCurrency = (fd: FormData) => ({ currency: oneOf(fd, 'currency', CURRENCIES) ?? 'GHS', fx_rate: num(fd, 'fx_rate') ?? 0 });
 
 /** Records an uploaded file as a document and returns its id. */
 async function saveDocument(sb: SB, shipmentId: string | null, u: Uploaded, docType: TablesInsert<'documents'>['doc_type'], me: string) {
@@ -24,22 +26,22 @@ async function saveDocument(sb: SB, shipmentId: string | null, u: Uploaded, docT
   return error ? { error } : { id: data.id };
 }
 
-/** Keeps the file's cost and invoiced totals in step. Cost lines are in GHS; totals are in the file's own currency. */
+/** Keeps the file's cost and invoiced totals in step. Every line counts at its own exchange rate; totals are in the file's currency, at the file's rate. */
 async function syncTotals(sb: SB, shipmentId: string) {
-  const [{ data: s }, { data: costs }, { data: invs }, settings] = await Promise.all([
-    sb.from('shipments').select('currency').eq('id', shipmentId).single(),
-    sb.from('cost_lines').select('estimated_amount, actual_amount').eq('shipment_id', shipmentId).eq('archived', false),
-    sb.from('invoices').select('amount, currency').eq('shipment_id', shipmentId).eq('archived', false),
-    loadSettings(),
+  const [{ data: s }, { data: costs }, { data: invs }] = await Promise.all([
+    sb.from('shipments').select('currency, fx_rate').eq('id', shipmentId).single(),
+    sb.from('cost_lines').select('estimated_amount, actual_amount, currency, fx_rate').eq('shipment_id', shipmentId).eq('archived', false),
+    sb.from('invoices').select('amount, currency, fx_rate').eq('shipment_id', shipmentId).eq('archived', false),
   ]);
-  const conv = converter(settings, s?.currency ?? 'GHS');
+  if (!s) return;
+  const conv = (v: number | null, l: { currency: string; fx_rate: number }) => (l.currency === s.currency ? v ?? 0 : ((v ?? 0) * l.fx_rate) / s.fx_rate);
   const total = (xs: number[]) => Math.round(xs.reduce((a, x) => a + x, 0) * 100) / 100;
   const patch: TablesUpdate<'shipments'> = {};
   if (costs?.length) {
-    patch.estimated_cost = total(costs.map((c) => conv(c.estimated_amount, 'GHS')));
-    if (costs.some((c) => c.actual_amount != null)) patch.actual_cost = total(costs.map((c) => conv(c.actual_amount, 'GHS')));
+    patch.estimated_cost = total(costs.map((c) => conv(c.estimated_amount, c)));
+    if (costs.some((c) => c.actual_amount != null)) patch.actual_cost = total(costs.map((c) => conv(c.actual_amount, c)));
   }
-  if (invs?.length) patch.invoiced_amount = total(invs.map((i) => conv(i.amount, i.currency)));
+  if (invs?.length) patch.invoiced_amount = total(invs.map((i) => conv(i.amount, i)));
   if (Object.keys(patch).length) await sb.from('shipments').update(patch).eq('id', shipmentId);
 }
 
@@ -106,7 +108,7 @@ function shipmentFields(fd: FormData): TablesUpdate<'shipments'> {
   // A stage date that did not change keeps its exact time.
   for (const k of DATES) if (fd.has(k) && !(STAMPS.has(k) && date(fd, k) === str(fd, `was_${k}`))) out[k] = date(fd, k);
   if (fd.has('mode')) out.mode = oneOf(fd, 'mode', ENUMS.mode);
-  if (fd.has('currency')) out.currency = str(fd, 'currency') ?? 'GHS';
+  if (fd.has('currency')) Object.assign(out, inCurrency(fd));
   if (fd.has('hs_codes')) out.hs_codes = (str(fd, 'hs_codes') ?? '').split(/[\s,;]+/).filter(Boolean);
   if (fd.has('permit_status')) out.permit_status = oneOf(fd, 'permit_status', PERMIT_STATUSES);
   if (fd.has('exemption_status')) out.exemption_status = oneOf(fd, 'exemption_status', PERMIT_STATUSES);
@@ -143,7 +145,7 @@ export async function updateShipment(fd: FormData) {
     const why = await proof(sb, fd, id, me.profile.id);
     if ('error' in why) return why.error;
     const e = (await sb.from('shipments').update({ ...shipmentFields(fd), ...why.patch }).eq('id', id)).error;
-    if (!e && fd.has('currency') && str(fd, 'currency') !== str(fd, 'was_currency')) await syncTotals(sb, id);
+    if (!e && fd.has('currency') && (str(fd, 'currency') !== str(fd, 'was_currency') || num(fd, 'fx_rate') !== num(fd, 'was_rate'))) await syncTotals(sb, id);
     return e;
   });
 }
@@ -328,7 +330,7 @@ export async function createPaymentRequest(fd: FormData) {
     const f = file(fd, 'supporting_file');
     if (f) { const r = await saveDocument(sb, sid, f, 'Other', me.profile.id); if (r.error) return r.error; support = r.id!; }
     return (await sb.from('payment_requests').insert({
-      shipment_id: sid, payee, payee_type: payeeType, amount, currency: str(fd, 'currency') ?? 'GHS', supporting_doc_id: support,
+      shipment_id: sid, payee, payee_type: payeeType, amount, ...inCurrency(fd), supporting_doc_id: support,
       deadline: dateTime(fd, 'deadline'), consequence_if_late: str(fd, 'consequence_if_late'),
       priority: oneOf(fd, 'priority', ENUMS.priority) ?? 'Routine', status: submit ? 'Submitted' : 'Draft',
     })).error;
@@ -404,7 +406,7 @@ export async function addCostLine(fd: FormData) {
   const category = oneOf(fd, 'category', ENUMS.cost);
   if (!category) go(backPath(fd), 'err', 'Choose the cost category.');
   await act(fd, `/shipments/${sid}?tab=money`, 'Cost line added.', async (sb) => {
-    const e = (await sb.from('cost_lines').insert({ shipment_id: sid, category, estimated_amount: num(fd, 'estimated_amount'), actual_amount: num(fd, 'actual_amount'), billable_to_customer: bool(fd, 'billable_to_customer'), variance_note: str(fd, 'variance_note'), payment_request_id: str(fd, 'payment_request_id') })).error;
+    const e = (await sb.from('cost_lines').insert({ shipment_id: sid, category, ...inCurrency(fd), estimated_amount: num(fd, 'estimated_amount'), actual_amount: num(fd, 'actual_amount'), billable_to_customer: bool(fd, 'billable_to_customer'), variance_note: str(fd, 'variance_note'), payment_request_id: str(fd, 'payment_request_id') })).error;
     if (!e) await syncTotals(sb, sid);
     return e;
   });
@@ -414,7 +416,7 @@ export async function updateCostLine(fd: FormData) {
   const id = str(fd, 'id')!;
   const sid = str(fd, 'shipment_id')!;
   await act(fd, `/shipments/${sid}?tab=money`, 'Cost line updated.', async (sb) => {
-    const e = (await sb.from('cost_lines').update({ estimated_amount: num(fd, 'estimated_amount'), actual_amount: num(fd, 'actual_amount'), variance_note: str(fd, 'variance_note') }).eq('id', id)).error;
+    const e = (await sb.from('cost_lines').update({ ...inCurrency(fd), estimated_amount: num(fd, 'estimated_amount'), actual_amount: num(fd, 'actual_amount'), variance_note: str(fd, 'variance_note') }).eq('id', id)).error;
     if (!e) await syncTotals(sb, sid);
     return e;
   });
@@ -426,7 +428,7 @@ export async function addInvoice(fd: FormData) {
   const amount = num(fd, 'amount');
   if (!no || amount == null) go(backPath(fd), 'err', 'Invoice number and amount are needed.');
   await act(fd, `/shipments/${sid}?tab=money`, `Invoice ${no} saved.`, async (sb) => {
-    const e = (await sb.from('invoices').insert({ shipment_id: sid, invoice_no: no, amount, currency: str(fd, 'currency') ?? 'GHS', invoice_date: date(fd, 'invoice_date') ?? undefined, due_date: date(fd, 'due_date'), status: fd.get('issue') === 'yes' ? 'Issued' : 'Draft' })).error;
+    const e = (await sb.from('invoices').insert({ shipment_id: sid, invoice_no: no, amount, ...inCurrency(fd), invoice_date: date(fd, 'invoice_date') ?? undefined, due_date: date(fd, 'due_date'), status: fd.get('issue') === 'yes' ? 'Issued' : 'Draft' })).error;
     if (!e) await syncTotals(sb, sid);
     return e;
   });

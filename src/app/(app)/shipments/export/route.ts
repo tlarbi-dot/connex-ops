@@ -1,16 +1,18 @@
 import { requireMe } from '@/lib/auth';
 import { loadFacts, loadSettings } from '@/lib/data';
-import { applyFilters } from '@/lib/filters';
+import { applyFilters, boardFiles } from '@/lib/filters';
 import type { Facts } from '@/lib/facts';
 import { canSeeFinance } from '@/lib/roles';
 import { evaluate, targets, worst } from '@/lib/sla';
-import { writeXlsx } from '@/lib/xlsx';
+import { fmtDate } from '@/lib/format';
+import { fileName, writeXlsx } from '@/lib/xlsx';
 
 type Col = [string, (s: Facts) => string | number | null | undefined];
 const day = (v?: string | null) => v?.slice(0, 10);
 /** Text that starts like a formula is quoted, so Excel never runs it from a CSV. */
 const cell = (v: unknown) => {
   if (v == null) return '';
+  if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)) return fmtDate(v);
   const s = typeof v === 'number' ? String(v) : /^[=+\-@\t\r]/.test(String(v)) ? `'${v}` : String(v);
   return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
@@ -21,7 +23,7 @@ export async function GET(req: Request) {
   const p = Object.fromEntries(new URL(req.url).searchParams);
   const [all, settings] = await Promise.all([loadFacts(), loadSettings()]);
   const cfg = targets(settings);
-  const rows = applyFilters(all, p, cfg, me.profile.id);
+  const rows = p.view === 'board' ? boardFiles(all, { customer: p.customer, late: p.late === '1', mine: p.mine === '1' }, cfg, me.profile.id) : applyFilters(all, p, cfg, me.profile.id);
   const cols: Col[] = [
     ['File', (s) => s.file_ref], ['Register no.', (s) => s.register_no], ['Service', (s) => s.service_type], ['Mode', (s) => s.mode], ['Regime', (s) => s.regime], ['Stage', (s) => s.status],
     ['Late or not', (s) => worst(evaluate(s, cfg)).text.replace(/^\S+ /, '')], ['Problem', (s) => evaluate(s, cfg)[0]?.problem], ['Customer', (s) => s.customer_name], ['Shipper', (s) => s.shipper], ['Cargo', (s) => s.cargo_description],
@@ -32,11 +34,11 @@ export async function GET(req: Request) {
     ['Line requested', (s) => s.line_requested_on], ['Line paid', (s) => s.line_paid_on], ['Trucks requested', (s) => s.trucks_requested_on], ['Trucks received', (s) => s.trucks_received_on],
     ['Cleared', (s) => s.cleared_on], ['Delivered', (s) => day(s.delivered_at)], ['Invoiced', (s) => day(s.invoiced_at)], ['Closed', (s) => day(s.closed_at)],
     ['Officer', (s) => s.assigned_officer_name], ['Waiting on', (s) => s.waiting_on], ['Next action', (s) => s.next_action], ['Next action due', (s) => day(s.next_action_due)],
-    ...(canSeeFinance(me.profile.role) ? ([['Currency', (s) => s.currency], ['Revenue', (s) => s.revenue], ['Cost', (s) => s.cost], ['Margin', (s) => s.margin]] as Col[]) : []),
+    ...(canSeeFinance(me.profile.role) ? ([['Currency', (s) => s.currency], ['Exchange rate', (s) => s.fx_rate], ['Revenue', (s) => s.revenue], ['Cost', (s) => s.cost], ['Margin', (s) => s.margin]] as Col[]) : []),
   ];
   const head = cols.map((c) => c[0]), body = rows.map((s) => cols.map((c) => c[1](s)));
   const csv = p.format === 'csv';
-  const file = `connex-shipments-${new Date().toISOString().slice(0, 10)}.${csv ? 'csv' : 'xlsx'}`;
+  const file = fileName(p.view === 'board' ? 'status board' : 'shipments', csv ? 'csv' : 'xlsx');
   const data = csv ? '\ufeff' + [head, ...body].map((r) => r.map(cell).join(',')).join('\r\n') : (writeXlsx('Shipments', head, body) as BodyInit);
   return new Response(data, { headers: { 'Content-Type': csv ? 'text/csv; charset=utf-8' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition': `attachment; filename="${file}"`, 'Cache-Control': 'no-store' } });
 }

@@ -41,6 +41,13 @@ export function inView(s: Facts, view: string, cfg: Targets, me: string, now = D
   }
 }
 
+/** The files on the Status board: the open ones, then the invoiced ones that wait to be closed. */
+export function boardFiles(all: Facts[], b: { customer?: string; late?: boolean; mine?: boolean }, cfg: Targets, me: string): Facts[] {
+  const open = all.filter((s) => s.status !== 'Closed');
+  return [...applyFilters(open, { view: b.mine ? 'mine' : 'open', customer: b.customer, sla: b.late ? 'bad' : '' }, cfg, me),
+    ...(b.mine || b.late ? [] : applyFilters(open, { view: 'invoiced', customer: b.customer }, cfg, me))];
+}
+
 const compact = (v: string) => v.toUpperCase().replace(/[^A-Z0-9]/g, '');
 
 export function applyFilters(rows: Facts[], p: ListParams, cfg: Targets, me: string, now = Date.now()): Facts[] {

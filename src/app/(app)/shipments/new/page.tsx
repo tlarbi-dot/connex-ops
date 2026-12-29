@@ -1,10 +1,12 @@
+import { CurrencyRate } from '@/components/CurrencyRate';
+import { ratesOf } from '@/lib/metrics';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { requireMe } from '@/lib/auth';
 import { canLead, canWork } from '@/lib/roles';
 import { formDefaults, loadSettings, ok, loadCustomers, loadStaff } from '@/lib/data';
 import { createShipment } from '@/app/actions';
-import { ENUMS, CURRENCIES } from '@/lib/constants';
+import { ENUMS } from '@/lib/constants';
 import { Field, Select } from '@/components/form';
 import { BlCheck } from '@/components/BlCheck';
 import { SubmitButton } from '@/components/SubmitButton';
@@ -60,7 +62,7 @@ export default async function NewShipmentPage() {
         <fieldset className="card pad">
           <legend>Money and first action</legend>
           <div className="form-grid">
-            <Select label="Currency" name="currency" options={CURRENCIES} defaultValue={start.currency} />
+            <CurrencyRate currency={start.currency} rates={ratesOf(settings)} />
             <Field label="Quoted to customer" name="quoted_amount" type="number" min="0" hint="Leave empty to use the customer’s price list" />
             <Field label="Estimated cost" name="estimated_cost" type="number" min="0" />
             <Field label="Next action" name="next_action" placeholder="Leave empty: the system sets it" />

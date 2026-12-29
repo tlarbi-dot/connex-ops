@@ -30,6 +30,9 @@ export async function every<T>(page: (from: number, to: number) => PromiseLike<{
   }
 }
 
+/** The newest rows of a long list, or all of them when asked (`Show all`). */
+export const latest = async <T>(n: number, all: boolean, page: Parameters<typeof every<T>>[0]): Promise<T[]> => (all ? every(page) : ok(await page(0, n - 1)).data ?? []);
+
 const now = () => new Date().toISOString();
 /** Overdue is worked out when shown, so it is right even if the daily refresh_overdue() job is not set up. */
 export const cashStatus = (c: Pick<Tables<'cash_advances'>, 'status' | 'retire_due'>) =>

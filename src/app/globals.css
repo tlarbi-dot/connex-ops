@@ -178,6 +178,7 @@ a.fig:hover .art3d { transform: scale(1.1) rotate(-3deg); }
 
 /* ---------- Layout helpers ---------- */
 .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.row > .row { min-width: 0; }
 .row.end { align-items: flex-end; }
 .row.top { align-items: flex-start; }
 .row.tight { gap: 4px; }
@@ -190,7 +191,7 @@ a.fig:hover .art3d { transform: scale(1.1) rotate(-3deg); }
 .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap: 24px; align-items: start; }
 .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); gap: 24px; align-items: start; }
 .grid-2 > *, .grid-3 > * { min-width: 0; }
-.auto { width: auto !important; }
+.auto { width: auto !important; max-width: 100%; }
 
 /* ---------- Panels ---------- */
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; min-width: 0; }
@@ -283,9 +284,13 @@ fieldset.card > legend + * { clear: both; }
 .chip:hover { text-decoration: line-through; }
 .chip .ic { width: 14px; height: 14px; }
 @media (max-width: 699px) { .filters .search { flex: 1 1 100%; } .filters select { flex: 1 1 calc(50% - 4px); max-width: none; } }
+@media (max-width: 699px) { td .nowrap { white-space: normal; } }
 @media (pointer: coarse) { .chip { min-height: 36px; } }
 
 /* ---------- Tables ---------- */
+.table-tools { display: flex; justify-content: flex-end; padding: 6px 12px; }
+.table-box .table-wrap tr[hidden] { display: none; }
+.btn.excel { white-space: nowrap; }
 .table-wrap { overflow: auto; max-height: min(84vh, 1100px); border-radius: 0 0 10px 10px; }
 .table-wrap:focus-visible { outline-offset: -2px; }
 table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 14px; line-height: 20px; }
@@ -597,3 +602,14 @@ form.stack > button.btn { align-self: stretch; }
 .fld.narrow { max-width: 460px; }
 ul.list { max-height: 260px; overflow: auto; padding-left: 18px; margin: 8px 0 0; }
 .counts > div { display: flex; flex-direction: column; }
+
+/* Date boxes: DD/MM/YYYY as text, with the browser's calendar behind the button */
+.datebox { position: relative; display: block; min-width: 0; }
+.datebox.auto { display: inline-block; width: 170px !important; }
+.datebox > input, .fld .datebox > input { width: 100%; padding-right: 42px; font-variant-numeric: tabular-nums; }
+.datebtn { position: absolute; inset: 0 0 0 auto; width: 40px; display: grid; place-items: center; color: var(--ink-soft); }
+.datebtn:hover { color: var(--ink); }
+.datebtn input[type], .fld .datebtn input[type] { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; padding: 0; border: 0; opacity: 0; cursor: pointer; }
+.datebtn input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
+.datebtn input:disabled { pointer-events: none; }
+.datebox.from-paper > input { background: var(--info-bg); border-color: var(--info); }

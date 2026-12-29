@@ -3,7 +3,7 @@ import { requireMe } from '@/lib/auth';
 import { loadFacts, loadSettings, loadSteps } from '@/lib/data';
 import { canFill, canWork, canWrite } from '@/lib/roles';
 import { STAGES, nextStage, stepMoves } from '@/lib/constants';
-import { applyFilters } from '@/lib/filters';
+import { boardFiles } from '@/lib/filters';
 import { evaluate, targets } from '@/lib/sla';
 import { relTime } from '@/lib/format';
 import { advanceShipment, stepAction } from '@/app/actions';
@@ -25,14 +25,15 @@ export default async function BoardPage(props: { searchParams: Promise<SP> }) {
   const [all, settings, steps] = await Promise.all([loadFacts(), loadSettings(), loadSteps()]);
   const cfg = targets(settings), step = new Map(steps.map((s) => [s.key, s]));
   const open = all.filter((s) => s.status !== 'Closed');
-  const rows = [...applyFilters(open, { view: mine ? 'mine' : 'open', customer, sla: late ? 'bad' : '' }, cfg, me.profile.id), ...(mine || late ? [] : applyFilters(open, { view: 'invoiced', customer }, cfg, me.profile.id))];
+  const rows = boardFiles(all, { customer, late, mine }, cfg, me.profile.id);
   const customers = [...new Map(open.map((s) => [s.customer_id, s.customer_name]))].sort((a, b) => a[1].localeCompare(b[1]));
   const today = new Date().toISOString().slice(0, 10);
   const here = `/board?${new URLSearchParams({ ...(customer && { customer }), ...(late && { late: '1' }), ...(mine && { mine: '1' }) })}`;
   return (
     <>
       <AutoRefresh />
-      <PageHead art="board" title="Status board" sub="Open files by stage, most urgent on top." />
+      <PageHead art="board" title="Status board" sub="Open files by stage, most urgent on top."
+        actions={<a className="btn" href={`/shipments/export?${new URLSearchParams({ view: 'board', ...(customer && { customer }), ...(late && { late: '1' }), ...(mine && { mine: '1' }) })}`}><Icon name="download" size={18} /> Excel</a>} />
       <form className="filters own" action="/board">
           <select name="customer" defaultValue={customer} className="input" aria-label="Customer"><option value="">All customers</option>{customers.map(([id, n]) => <option key={id} value={id}>{n}</option>)}</select>
           <label className="row"><input type="checkbox" name="late" value="1" defaultChecked={late} />Only late</label>

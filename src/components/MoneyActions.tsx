@@ -2,10 +2,11 @@ import { paymentStep, cashStep, invoiceStep } from '@/app/actions';
 import { Field, Popover, Back } from './form';
 import { FileField } from './FileField';
 import { canPay, canReceive, canReject, canWork, limitFor, type Role } from '@/lib/roles';
+import { ratesOf } from '@/lib/metrics';
 import type { Tables } from '@/lib/database.types';
 import { SubmitButton } from '@/components/SubmitButton';
 
-type PR = Pick<Tables<'payment_requests'>, 'id' | 'status' | 'amount' | 'currency' | 'requested_by'>;
+type PR = Pick<Tables<'payment_requests'>, 'id' | 'status' | 'amount' | 'currency' | 'fx_rate' | 'requested_by'>;
 type CA = Pick<Tables<'cash_advances'>, 'id' | 'status' | 'amount' | 'officer_id' | 'approved_by'>;
 
 function Hidden({ id, step, back }: { id: string; step: string; back: string }) {
@@ -13,10 +14,10 @@ function Hidden({ id, step, back }: { id: string; step: string; back: string }) 
 }
 
 export function PaymentActions({ p, meId, role, settings, back }: { p: PR; meId: string; role: Role; settings: Record<string, unknown>; back: string }) {
-  const rates = (settings['fx_to_ghs'] as Record<string, number> | undefined) ?? { GHS: 1 };
   const limit = limitFor(settings, 'authority.payment_request', role);
   const mine = p.requested_by === meId;
-  const within = limit === null || p.amount * (rates[p.currency] ?? Infinity) <= limit;
+  // The database checks the limit at the rate in Settings and at the rate on the request: the higher one counts.
+  const within = limit === null || p.amount * Math.max(ratesOf(settings)[p.currency] ?? Infinity, p.fx_rate) <= limit;
   return (
     <div className="actions-cell">
       {p.status === 'Draft' && canWork(role, 'payments') && <form action={paymentStep}><Hidden id={p.id} step="submit" back={back} /><SubmitButton className="btn sm pri">Submit</SubmitButton></form>}

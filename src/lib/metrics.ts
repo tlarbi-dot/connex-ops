@@ -34,12 +34,15 @@ export function lastMonths(count: number, now = new Date()) {
   });
 }
 
-/** Converts between currencies with the rates in Settings (GHS per unit). */
-export type Convert = (v: number | null | undefined, from: string) => number;
+/** GHS for 1 unit of each currency, from Settings. */
+export const ratesOf = (settings: Record<string, unknown>) => ({ ...(settings['fx_to_ghs'] as Record<string, number> | undefined), GHS: 1 }) as Record<string, number>;
+
+/** Converts between currencies. `fx` is the rate kept on the record (GHS per unit); without it, and for the target currency, the rates in Settings are used. */
+export type Convert = (v: number | null | undefined, from: string, fx?: number | null) => number;
 export function converter(settings: Record<string, unknown>, to: string): Convert {
   const fx = (settings['fx_to_ghs'] as Record<string, number> | undefined) ?? {};
   const rate = (c: string) => (c === 'GHS' ? 1 : fx[c] || 1);
-  return (v, from) => ((v ?? 0) * rate(from)) / rate(to);
+  return (v, from, own) => (from === to ? v ?? 0 : ((v ?? 0) * (own || rate(from))) / rate(to));
 }
 
 export function byMonth(rows: Facts[], months: { key: string; label: string }[], conv: Convert) {
@@ -47,7 +50,7 @@ export function byMonth(rows: Facts[], months: { key: string; label: string }[],
   for (const r of rows) {
     const b = m.get(fileDate(r).slice(0, 7));
     if (!b) continue;
-    b.files++; b.teu += r.teu; b.revenue += conv(r.revenue, r.currency); b.cost += conv(r.cost, r.currency);
+    b.files++; b.teu += r.teu; b.revenue += conv(r.revenue, r.currency, r.fx_rate); b.cost += conv(r.cost, r.currency, r.fx_rate);
   }
   return months.map((x) => ({ ...x, ...m.get(x.key)! }));
 }

@@ -14,6 +14,7 @@ import { Back } from '@/components/form';
 import { Icon } from '@/components/Icon';
 import { Empty, PageHead, Person, Pill, StageMini, one, type SP } from '@/components/ui';
 import { Tabs } from '@/components/Tabs';
+import { DateBox } from '@/components/DateBox';
 import { Table } from '@/components/Table';
 import { SubmitButton } from '@/components/SubmitButton';
 
@@ -81,7 +82,7 @@ export default async function ShipmentsPage(props: { searchParams: Promise<SP> }
       <form action={bulkUpdate} className="card own">
         <Back to={here} />
         {shown.length === 0 ? all.length ? <Empty icon="search" action={<Link href={`/shipments?view=all`} className="btn">Show everything</Link>}>No files match. Remove a filter or choose another view.</Empty> : <Empty icon="ship" action={<Link href="/intake" className="btn acc">Drop a folder</Link>}>No files yet. Drop a folder of papers, import your Excel register, or open a file by hand.</Empty> : (
-          <Table>
+          <Table excel={false}>
             <thead><tr>{write && <th><CheckAll /></th>}<th className="pin">File</th><th>Customer</th><th>Stage</th><th>Late or at risk</th><th>BL / AWB · declaration</th><th>Vessel · ETA / ATA</th><th>Boxes</th><th>Free time</th>{prices && <th>Payments</th>}<th>Next action</th><th>Officer</th>{prices && <th className="r">Margin</th>}</tr></thead>
             <tbody>{shown.map((o) => {
               const left = freeDaysLeft(o, cfg), overdue = !!o.next_action_due && Date.parse(o.next_action_due) < Date.now();
@@ -111,7 +112,7 @@ export default async function ShipmentsPage(props: { searchParams: Promise<SP> }
             <select name="bulk_lead" className="input auto" aria-label="Set the desk lead"><option value="">Set the desk lead…</option>{staff.filter((s) => s.active && canLead(s.role)).map((s) => <option key={s.id} value={s.id}>{s.full_name}</option>)}</select>
             <select name="bulk_next" className="input auto" aria-label="Give the next action to"><option value="">Give the next action to…</option>{staff.filter((s) => s.active).map((s) => <option key={s.id} value={s.id}>{s.full_name}{s.desk === 'Support' ? ` · ${s.role}` : ''}</option>)}</select>
             <select name="bulk_field" className="input auto" aria-label="Which date"><option value="">Set a date…</option><option value="ata">Arrived (ATA)</option><option value="eta">ETA</option><option value="trucks_requested_on">Trucks requested</option><option value="trucks_received_on">Trucks received</option></select>
-            <input type="date" name="bulk_date" className="input auto" aria-label="Date" />
+            <DateBox name="bulk_date" className="auto" aria-label="Date" />
             <SubmitButton className="btn pri">Apply</SubmitButton>
           </div> : <span />}
           {pages > 1 && <nav className="row" aria-label="Pages">{page > 1 && <Link className="btn sm" href={`/shipments?${query({ page: String(page - 1) })}`}><Icon name="left" size={16} /> Back</Link>}Page {page} of {pages}{page < pages && <Link className="btn sm" href={`/shipments?${query({ page: String(page + 1) })}`}>Next <Icon name="right" size={16} /></Link>}</nav>}

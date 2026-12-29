@@ -1,3 +1,5 @@
+import { DateBox } from './DateBox';
+
 type Opt = string | { value: string; label: string };
 const ov = (o: Opt) => (typeof o === 'string' ? { value: o, label: o } : o);
 
@@ -10,6 +12,8 @@ export function Field({ label, name, type = 'text', defaultValue, required, plac
       <span>{label}{required && <span className="late" title="Must be filled in"> *</span>}</span>
       {type === 'textarea'
         ? <textarea name={name} defaultValue={defaultValue ?? ''} required={required} placeholder={placeholder} {...rest} />
+        : type === 'date' || type === 'datetime-local'
+        ? <DateBox name={name} time={type !== 'date'} defaultValue={defaultValue == null ? null : String(defaultValue)} required={required} {...rest} />
         : <input name={name} type={type} defaultValue={defaultValue ?? ''} required={required} placeholder={placeholder} step={step ?? (type === 'number' ? 'any' : undefined)} min={min} {...rest} />}
       {hint && <span className="stamp">{hint}</span>}
     </label>

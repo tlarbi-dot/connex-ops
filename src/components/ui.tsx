@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { avatarColor, initials } from '@/lib/format';
+import { avatarColor, initials, money } from '@/lib/format';
 import { pill as pillCls, STAGES, stageNo, type Stage } from '@/lib/constants';
 import { Art, type ArtName } from './Art';
 import { Icon } from './Icon';
@@ -19,6 +19,11 @@ export function Avatar({ name, size = 28 }: { name: string; size?: number }) {
 export function Person({ name }: { name?: string | null }) {
   if (!name) return <span className="muted">—</span>;
   return <span className="row nowrap"><Avatar name={name} size={24} />{name}</span>;
+}
+
+/** Under an amount in another currency: what it is in GHS, at the rate of that record. */
+export function InGhs({ v }: { v: { amount: number; currency: string; fx_rate: number } }) {
+  return v.currency === 'GHS' ? null : <div className="xs muted">{money(v.amount * v.fx_rate)} at {v.fx_rate}</div>;
 }
 
 /** The dark band on top of every page: where you are, what it is, what you can do here, and (sometimes) the figures. */

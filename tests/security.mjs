@@ -409,4 +409,37 @@ denied('invoicing cannot change a customer', await upd(inv, 'customers', ship.cu
 const hand = await add(off, 'handovers', { shipment_id: f7, from_user: pid('import.officer'), to_user: nid('invoicing'), checklist: [] });
 denied('someone else cannot confirm a handover to invoicing', await upd(view, 'handovers', hand, { received_confirmed_at: new Date().toISOString() }));
 allowed('invoicing confirms a handover to them', await upd(inv, 'handovers', hand, { received_confirmed_at: new Date().toISOString() }));
+// ── Each record keeps its own exchange rate ───────────────────────────────
+{
+  const usd = Number(fx.value.USD);
+  const rate = (table, id) => mgr.from(table).select('currency, fx_rate').eq('id', id).single().then((x) => x.data);
+  let q = await ask(off, 100, { currency: 'USD' });
+  check('a USD request starts with the rate in settings', q.data?.fx_rate === usd, JSON.stringify(q.error ?? q.data?.fx_rate));
+  const older = q.data.id;
+  q = await ask(off, 100, { currency: 'USD', fx_rate: 14.25 }); check('a rate typed on the request is kept', q.data?.fx_rate === 14.25);
+  q = await ask(off, 100, { currency: 'GHS', fx_rate: 9 }); check('GHS always has rate 1', q.data?.fx_rate === 1);
+  denied('a rate below zero is refused', await ask(off, 100, { currency: 'USD', fx_rate: -2 }));
+  await mgr.from('settings').update({ value: { ...fx.value, USD: usd + 5 } }).eq('key', 'fx_to_ghs');
+  check('a new rate in settings leaves old records alone', (await rate('payment_requests', older)).fx_rate === usd);
+  q = await ask(off, 100, { currency: 'USD' }); check('and counts for new ones', q.data?.fx_rate === usd + 5);
+  await mgr.from('settings').update({ value: fx.value }).eq('key', 'fx_to_ghs');
+  // Desk lead may approve up to GHS 5,000.
+  q = await ask(off, 400, { currency: 'USD', fx_rate: 1 }); denied('a low typed rate does not get past the limit', await upd(lead, 'payment_requests', q.data.id, { status: 'Approved' }));
+  denied('the rate is frozen once submitted', await upd(off, 'payment_requests', q.data.id, { fx_rate: 2 }));
+  denied('not even by a manager', await upd(mgr, 'payment_requests', q.data.id, { fx_rate: 2 }));
+  q = await ask(off, 300, { currency: 'USD', fx_rate: 20 }); denied('a higher rate on the request counts for the limit', await upd(lead, 'payment_requests', q.data.id, { status: 'Approved' }));
+  q = await ask(off, 300, { currency: 'USD' }); allowed('USD 300 at the settings rate is within the limit', await upd(lead, 'payment_requests', q.data.id, { status: 'Approved' }));
+
+  let c = await off.from('cost_lines').insert({ shipment_id: ship.id, category: 'Shipping line', estimated_amount: 100, currency: 'USD' }).select().single();
+  check('a cost line can be in USD', c.data?.fx_rate === usd, c.error?.message);
+  c = await off.from('cost_lines').update({ currency: 'GHS' }).eq('id', c.data.id).select().single(); check('back to GHS: rate 1', c.data?.fx_rate === 1);
+  c = await off.from('cost_lines').update({ currency: 'USD', fx_rate: 15.1 }).eq('id', c.data.id).select().single(); check('USD with a typed rate', c.data?.fx_rate === 15.1);
+  c = await off.from('cost_lines').update({ currency: 'EUR' }).eq('id', c.data.id).select().single(); check('another currency takes its own rate', c.data?.fx_rate === Number(fx.value.EUR));
+  denied('an unknown currency needs a typed rate', await off.from('cost_lines').update({ currency: 'XXX' }).eq('id', c.data.id).select());
+  const bill = await fin.from('invoices').insert({ shipment_id: ship.id, invoice_no: `FX-${Date.now()}`, amount: 10, currency: 'USD', fx_rate: 16 }).select().single();
+  check('an invoice keeps its rate', bill.data?.fx_rate === 16, bill.error?.message);
+  const { data: facts } = await mgr.from('shipment_facts').select('fx_rate').eq('id', ship.id).single(); check('the file has a rate', facts.fx_rate > 0);
+  denied('documentation cannot change the rate of a file', await upd(doc, 'shipments', ship.id, { fx_rate: 99 }));
+  denied('a viewer cannot change a rate', await upd(view, 'cost_lines', c.data.id, { fx_rate: 99 }));
+}
 console.log(bad ? `${bad} FAILED` : 'all passed'); process.exit(bad ? 1 : 0);

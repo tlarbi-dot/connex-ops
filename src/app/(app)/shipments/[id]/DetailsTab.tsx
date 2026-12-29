@@ -1,5 +1,7 @@
+import { CurrencyRate } from '@/components/CurrencyRate';
+import { ratesOf } from '@/lib/metrics';
 import { updateShipment } from '@/app/actions';
-import { BOE_STATUSES, ENUMS, CURRENCIES, PERMIT_STATUSES } from '@/lib/constants';
+import { BOE_STATUSES, ENUMS, PERMIT_STATUSES } from '@/lib/constants';
 import { formDefaults } from '@/lib/data';
 import { fmtDateTime, money, toInputDate } from '@/lib/format';
 import { Field, Select, Back } from '@/components/form';
@@ -91,7 +93,8 @@ export function DetailsTab({ me, file, people, leads, here, names, settings }: C
       <fieldset>
         <legend>Money</legend>
         <div className="form-grid">
-          <input type="hidden" name="was_currency" value={s.currency} /><Select label="Currency" name="currency" disabled={off('currency')} options={CURRENCIES} defaultValue={s.currency} />
+          <input type="hidden" name="was_currency" value={s.currency} /><input type="hidden" name="was_rate" value={s.fx_rate} />
+          <CurrencyRate currency={s.currency} rate={s.fx_rate} rates={ratesOf(settings)} disabled={off('currency')} />
           <Field label="Quoted to customer" name="quoted_amount" disabled={off('quoted_amount')} type="number" defaultValue={s.quoted_amount} hint={s.price_manual ? 'Typed by hand. Clear it to use the price list' : s.quoted_amount ? 'From the customer’s price list' : undefined} />
           <Field label="Estimated cost" name="estimated_cost" disabled={off('estimated_cost')} type="number" defaultValue={s.estimated_cost} hint="Replaced by the cost lines total once you add cost lines" />
         </div>

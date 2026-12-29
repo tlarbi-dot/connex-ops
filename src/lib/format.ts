@@ -1,4 +1,3 @@
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 // Ghana is on GMT all year, so UTC is local time.
 
 function parse(v?: string | null): Date | null {
@@ -7,17 +6,38 @@ function parse(v?: string | null): Date | null {
   return isNaN(d.getTime()) ? null : d;
 }
 
-export function fmtDate(v?: string | null, withYear = false): string {
+const two = (n: number) => String(n).padStart(2, '0');
+
+/** Every date in the app reads DD/MM/YYYY. */
+export function fmtDate(v?: string | null): string {
   const d = parse(v);
-  if (!d) return '—';
-  const s = `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
-  return withYear || d.getUTCFullYear() !== new Date().getUTCFullYear() ? `${s} ${d.getUTCFullYear()}` : s;
+  return d ? `${two(d.getUTCDate())}/${two(d.getUTCMonth() + 1)}/${d.getUTCFullYear()}` : '—';
 }
 
+/** DD/MM/YYYY, HH:MM */
 export function fmtDateTime(v?: string | null): string {
   const d = parse(v);
-  if (!d) return '—';
-  return `${fmtDate(v)}, ${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
+  return d ? `${fmtDate(v)}, ${two(d.getUTCHours())}:${two(d.getUTCMinutes())}` : '—';
+}
+
+/** What a date box shows: empty instead of a dash, no comma before the time. */
+export const showDate = (v?: string | null) => (parse(v) ? fmtDate(v) : '');
+export const showDateTime = (v?: string | null) => { const iso = toInputDateTime(v && v.length === 16 ? `${v}Z` : v); return iso ? `${fmtDate(iso.slice(0, 10))} ${iso.slice(11)}` : ''; };
+
+/** Reads a typed date: DD/MM/YYYY (also 5/1/27 or 05.01.2027) or YYYY-MM-DD. Null when there is no such day. Day first, always. */
+export function toIsoDate(v?: string | null): string | null {
+  const t = v?.trim() ?? '';
+  const a = /^(\d{4})-(\d{2})-(\d{2})$/.exec(t), b = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})$/.exec(t);
+  const [y, m, d] = a ? [a[1]!, a[2]!, a[3]!] : b ? [b[3]!.length === 2 ? `20${b[3]}` : b[3]!, b[2]!, b[1]!] : ['', '', ''];
+  if (!y || Number(y) < 1900 || Number(y) > 2199) return null;
+  const iso = `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`, day = new Date(`${iso}T00:00:00Z`);
+  return !isNaN(day.getTime()) && day.toISOString().slice(0, 10) === iso ? iso : null;
+}
+/** The same with a time, as YYYY-MM-DDTHH:MM in Ghana time. */
+export function toIsoDateTime(v?: string | null): string | null {
+  const m = /^(\S+?)(?:,?\s+|T)(\d{1,2}):(\d{2})$/.exec(v?.trim() ?? '');
+  const day = toIsoDate(m?.[1]);
+  return m && day && Number(m[2]) < 24 && Number(m[3]) < 60 ? `${day}T${m[2]!.padStart(2, '0')}:${m[3]}` : null;
 }
 
 /** "in 5 h", "2 d ago" */

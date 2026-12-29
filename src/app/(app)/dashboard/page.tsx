@@ -23,7 +23,7 @@ export default async function Dashboard() {
   const [settings, all, names, steps, cash, inv, exc, ms, done, notes, docs, audit] = ok(await Promise.all([
     loadSettings(), loadFacts(), staffMap(), loadSteps(),
     every((a, b) => sb.from('cash_advances').select('id, amount, retire_due, status').eq('archived', false).in('status', ['Issued', 'Overdue']).order('id').range(a, b)),
-    every((a, b) => sb.from('invoices').select('id, amount, amount_paid, currency, due_date, status').eq('archived', false).in('status', ['Issued', 'Part-paid', 'Overdue']).order('id').range(a, b)),
+    every((a, b) => sb.from('invoices').select('id, amount, amount_paid, currency, fx_rate, due_date, status').eq('archived', false).in('status', ['Issued', 'Part-paid', 'Overdue']).order('id').range(a, b)),
     sb.from('exceptions').select('id, type, escalation_level, description, shipment_id, due').eq('archived', false).is('resolved_at', null).order('escalation_level', { ascending: false }).limit(6),
     sb.from('milestones').select('id, shipment_id, status_to, note, changed_at, changed_by').order('changed_at', { ascending: false }).limit(12),
     sb.from('shipment_steps').select('id, shipment_id, step, completed_at, completed_by').not('completed_at', 'is', null).order('completed_at', { ascending: false }).limit(12),
@@ -40,7 +40,7 @@ export default async function Dashboard() {
   const demurrage = rows.filter((s) => (freeDaysLeft(s, cfg) ?? 99) < 0);
   const overdueCash = cash.filter((c) => cashStatus(c) === 'Overdue');
   const overdueInv = inv.filter((i) => invoiceStatus(i) === 'Overdue');
-  const owed = (list: { amount: number; amount_paid: number; currency: string }[]) => sum(list, (i) => ghs(i.amount - i.amount_paid, i.currency));
+  const owed = (list: { amount: number; amount_paid: number; currency: string; fx_rate: number }[]) => sum(list, (i) => ghs(i.amount - i.amount_paid, i.currency, i.fx_rate));
   const toApprove = sum(rows, (r) => r.payments_to_approve);
   const escalated = (exc.data ?? []).filter((e) => e.escalation_level >= 3).length;
   const stages = WORKING.map((s) => ({ s, n: rows.filter((r) => r.status === s).length }));
@@ -96,9 +96,9 @@ export default async function Dashboard() {
       </PageHead>
 
       <section className="card">
-        <div className="sec-head"><h2>Needs attention</h2><Link href="/shipments?view=late" className="small">All {problems.length} late or at risk</Link></div>
+        <div className="sec-head"><h2>Needs attention</h2><span className="row"><Link href="/shipments?view=late" className="small">All {problems.length} late or at risk</Link><a href="/shipments/export?view=late" className="btn sm excel" aria-label="Download as Excel: late or at risk"><Icon name="download" size={16} />Excel</a></span></div>
         {problems.length === 0 ? (rows.length ? <Empty icon="done">Nothing is late or at risk.</Empty> : <Empty icon="ship" action={<Link href="/intake" className="btn acc">Drop a folder</Link>}>No open files yet. Drop a folder of shipment papers and the system opens the files, or open one by hand.</Empty>) : (
-          <Table>
+          <Table excel={false}>
             <thead><tr><th>File</th><th>Customer</th><th>Stage</th><th>Why</th><th>Next action</th><th>Officer</th></tr></thead>
             <tbody>{problems.slice(0, 12).map(({ s: o, flags, top }) => (
               <tr key={o.id} className="hover">
@@ -133,9 +133,9 @@ export default async function Dashboard() {
 
       <div className="grid-2">
         <section className="card">
-          <div className="sec-head"><h2>Arriving soon</h2><Link href="/shipments?view=arriving" className="small">All {arriving.length}</Link></div>
+          <div className="sec-head"><h2>Arriving soon</h2><span className="row"><Link href="/shipments?view=arriving" className="small">All {arriving.length}</Link><a href="/shipments/export?view=arriving" className="btn sm excel" aria-label="Download as Excel: arriving soon"><Icon name="download" size={16} />Excel</a></span></div>
           {arriving.length === 0 ? <Empty icon="vessel">No arrivals expected in the next {cfg.arrivalWindowDays} days.</Empty> : (
-            <Table><thead><tr><th>ETA</th><th>File</th><th>Vessel</th><th>BOE</th></tr></thead>
+            <Table excel={false}><thead><tr><th>ETA</th><th>File</th><th>Vessel</th><th>BOE</th></tr></thead>
               <tbody>{arriving.slice(0, 8).map((s) => <tr key={s.id} className="hover"><td>{fmtDate(s.eta)}<div className="xs muted">{relTime(s.eta)}</div></td><td><Link className="mono go" href={`/shipments/${s.id}`}>{s.file_ref}</Link><div className="xs muted">{s.customer_name}</div></td><td className="small">{s.vessel_or_flight ?? '—'}</td><td>{s.boe_submitted_on ? <Pill cls="ok">Submitted</Pill> : <Pill cls="warn">Not ready</Pill>}</td></tr>)}</tbody></Table>)}
         </section>
         <section className="card pad stack">
@@ -172,13 +172,13 @@ export default async function Dashboard() {
             <section className="card pad stack">
               <div className="row between"><h2>Money</h2><Link href="/finance" className="small">Finance</Link></div>
               <dl className="kv money">
-                <dt>Expected margin, open files</dt><dd>{money(sum(rows, (r) => ghs(r.margin, r.currency)))}</dd>
-                <dt>Work done, not invoiced</dt><dd>{money(sum(rows.filter(toInvoice), (r) => ghs(r.revenue, r.currency)))}</dd>
+                <dt>Expected margin, open files</dt><dd>{money(sum(rows, (r) => ghs(r.margin, r.currency, r.fx_rate)))}</dd>
+                <dt>Work done, not invoiced</dt><dd>{money(sum(rows.filter(toInvoice), (r) => ghs(r.revenue, r.currency, r.fx_rate)))}</dd>
                 <dt>Customers owe us</dt><dd>{money(owed(inv))}</dd>
                 <dt>Overdue invoices</dt><dd className={`${overdueInv.length ? 'late' : ''}`}>{overdueInv.length} · {money(owed(overdueInv))}</dd>
                 <dt>Cash with officers</dt><dd>{money(sum(cash, (c) => c.amount))}</dd>
               </dl>
-              <p className="xs muted">In GHS. Other currencies are converted at the rates in Limits &amp; thresholds.</p>
+              <p className="xs muted">In GHS. Other currencies are converted at the exchange rate of each record.</p>
             </section>
           )}
         </div>
@@ -196,7 +196,7 @@ export default async function Dashboard() {
           })}</ul>
         </section>
       )}
-      <p className="xs muted">Times are Ghana time (GMT). Today is {fmtDate(new Date().toISOString().slice(0, 10), true)}.</p>
+      <p className="xs muted">Times are Ghana time (GMT). Today is {fmtDate(new Date().toISOString().slice(0, 10))}.</p>
     </>
   );
 }

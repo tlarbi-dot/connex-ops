@@ -1,3 +1,4 @@
+import { fmtDate } from './format';
 import { excelDate, readXlsx, type Cell } from './xlsx';
 import { STAGES, type Stage } from './constants';
 import type { Json, TablesInsert } from './database.types';
@@ -90,7 +91,7 @@ export function readRegister(bytes: Uint8Array, today = new Date().toISOString()
         if (typeof raw === 'number' || /\d/.test(String(raw))) warn(`${label} holds “${raw}”, which is not a date; left empty`);
         return null;
       }
-      if (past && d > today) { warn(`${label} is ${d}, in the future; left empty`); return null; }
+      if (past && d > today) { warn(`${label} is ${fmtDate(d)}, in the future; left empty`); return null; }
       return d;
     };
 

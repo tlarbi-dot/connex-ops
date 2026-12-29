@@ -8,6 +8,7 @@ import { createStaff, resetStaffPassword, updateStaff } from '@/app/actions';
 import { Back, Check, Field, Popover, Select } from '@/components/form';
 import { PageHead, Person, Pill, type SP } from '@/components/ui';
 import { Table } from '@/components/Table';
+import { x } from '@/lib/cells';
 import { SubmitButton } from '@/components/SubmitButton';
 
 export const metadata = { title: 'Staff & logins' };
@@ -25,10 +26,10 @@ export default async function StaffPage(props: { searchParams: Promise<SP> }) {
     <>
       <PageHead art="users" title="Staff and logins" sub={<>Role decides what a person may approve. Turn off “Can sign in” when someone leaves.</>} />
       {pw && <div className="callout green"><span>One-time password for <b>{pw.email}</b>: <code className="mono">{pw.pw}</code><br />Give it to them in person or by phone. It disappears from this page in 5 minutes, and they are asked to choose their own.</span></div>}
-      <section className="card"><Table>
+      <section className="card"><Table excel="Staff">
         <thead><tr><th>Name</th><th>Email</th><th>Role and desk</th><th>Line manager</th><th>Access</th><th /></tr></thead>
         <tbody>{(data ?? []).map((p) => (
-          <tr key={p.id}><td><Person name={p.full_name} /></td><td className="small">{p.email ?? '—'}<div className="xs muted">{p.phone}</div></td><td>{p.role}<div className="xs muted">{p.desk}</div></td><td>{names.get(p.line_manager_id ?? '') ?? '—'}</td>
+          <tr key={p.id}><td><Person name={p.full_name} /></td><td className="small" {...x(p.email, { Phone: p.phone })}>{p.email ?? '—'}<div className="xs muted">{p.phone}</div></td><td {...x(p.role, { Desk: p.desk })}>{p.role}<div className="xs muted">{p.desk}</div></td><td>{names.get(p.line_manager_id ?? '') ?? '—'}</td>
             <td>{!p.active ? <Pill cls="bad">Off</Pill> : p.user_id ? <Pill cls="ok">Can sign in</Pill> : <Pill cls="mute">No login yet</Pill>}</td>
             <td><div className="actions-cell">
               <Popover label="Edit"><form action={updateStaff} className="stack"><input type="hidden" name="id" value={p.id} /><Back to="/settings/users" />

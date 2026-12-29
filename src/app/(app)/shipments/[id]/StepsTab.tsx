@@ -8,6 +8,7 @@ import { Pill } from '@/components/ui';
 import { canFill, canWork } from '@/lib/roles';
 import type { Ctx } from './data';
 import { Table } from '@/components/Table';
+import { x } from '@/lib/cells';
 import { SubmitButton } from '@/components/SubmitButton';
 
 const took = (a: string, b: string) => { const h = (Date.parse(b) - Date.parse(a)) / 3.6e6; return h < 1 ? `${Math.max(1, Math.round(h * 60))} min` : h < 48 ? `${Math.round(h)} h` : `${Math.round(h / 24)} days`; };
@@ -36,17 +37,17 @@ export function StepsTab({ me, file, names, here }: Ctx) {
           })}
         </ol>
       </div>
-      <Table>
+      <Table excel={`Steps ${s.file_ref}`}>
         <thead><tr><th>Step</th><th>Usually done by</th><th>Started</th><th>Done on</th><th>Recorded</th><th>Time taken</th><th /></tr></thead>
         <tbody>{steps.map((w, i) => {
           const d = value(w.date_column), r = row.get(w.key);
           return (
             <tr key={w.key} className={i === nowAt ? 'now' : undefined}>
-              <td><b>{w.position}. {w.label}</b>{i === nowAt && <> <Pill cls="warn">Next</Pill></>}</td>
+              <td {...x(`${w.position}. ${w.label}`)}><b>{w.position}. {w.label}</b>{i === nowAt && <> <Pill cls="warn">Next</Pill></>}</td>
               <td className="small">{w.done_by}</td>
-              <td className="small">{r?.started_at ? <>{fmtDateTime(r.started_at)}<div className="xs muted">{names.get(r.started_by ?? '')}</div></> : '—'}</td>
+              <td className="small" {...x(r?.started_at, { 'Started by': names.get(r?.started_by ?? '') })}>{r?.started_at ? <>{fmtDateTime(r.started_at)}<div className="xs muted">{names.get(r.started_by ?? '')}</div></> : '—'}</td>
               <td>{d ? <b>{fmtDate(d)}</b> : r?.skipped ? <Pill cls="mute">Not needed</Pill> : '—'}</td>
-              <td className="small">{d && r?.completed_at ? <>{fmtDateTime(r.completed_at)}<div className="xs muted">{names.get(r.completed_by ?? '') ?? 'System'}</div>{r.note && <div className="xs clip" title={r.note}>{r.note}</div>}</> : '—'}</td>
+              <td className="small" {...x(d ? r?.completed_at : null, { 'Recorded by': d && r?.completed_at ? names.get(r.completed_by ?? '') ?? 'System' : null, Note: r?.note })}>{d && r?.completed_at ? <>{fmtDateTime(r.completed_at)}<div className="xs muted">{names.get(r.completed_by ?? '') ?? 'System'}</div>{r.note && <div className="xs clip" title={r.note}>{r.note}</div>}</> : '—'}</td>
               <td className="small">{d && r?.started_at && r.completed_at ? took(r.started_at, r.completed_at) : !d && r?.started_at ? <span className="pill info">Running {took(r.started_at, new Date().toISOString())}</span> : '—'}</td>
               {/* Each role records its own steps; the read-only viewer's buttons are hidden by the page. */}
               <td><div className={`actions-cell ${canFill(role, w.date_column) ? '' : 'readonly'}`}>

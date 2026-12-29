@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import { extract, findDate, toNumber, toPage, validAwb, validContainer, type Page } from '../src/lib/intake/extract.ts';
 import { combine, groupPapers, matchCustomer, nameScore, type Paper } from '../src/lib/intake/match.ts';
 import { readXlsx, writeXlsx, excelDate } from '../src/lib/xlsx.ts';
+import { fmtDate, fmtDateTime, showDateTime, toIsoDate, toIsoDateTime } from '../src/lib/format.ts';
+import { converter } from '../src/lib/metrics.ts';
+import { x, xMoney } from '../src/lib/cells.ts';
 import { specTeu, lineName } from '../src/lib/register.ts';
 
 const read = (text: string, name = 'file.pdf') => extract([toPage(text)], name);
@@ -101,3 +104,37 @@ test('Excel files written here can be read back', () => {
   assert.equal(s!.name, 'Files'); assert.equal(s!.rows[1]![0], 'CNX & <1>'); assert.equal(excelDate(s!.rows[1]![1]!), '2026-11-12'); assert.equal(s!.rows[1]![2], 2.5); assert.equal(s!.rows[2]![0], '=1+1');
 });
 test('register helpers', () => { assert.equal(specTeu('1 X 20FT, 5 X 40HC'), 11); assert.equal(specTeu('2 vehicles'), 0); assert.equal(lineName('hapag lloyd'), 'HAPAG-LLOYD'); });
+
+test('every date reads DD/MM/YYYY and is typed day first', () => {
+  assert.equal(fmtDate('2027-01-05'), '05/01/2027');
+  assert.equal(fmtDate(null), '—');
+  assert.equal(fmtDateTime('2027-01-05T09:07:00+00:00'), '05/01/2027, 09:07');
+  assert.equal(toIsoDate('05/01/2027'), '2027-01-05');
+  assert.equal(toIsoDate('5/1/27'), '2027-01-05');
+  assert.equal(toIsoDate('2027-01-05'), '2027-01-05');
+  for (const bad of ['31/02/2027', '01/13/2027', '12/0', 'tomorrow', '', '05/01/0027']) assert.equal(toIsoDate(bad), null, bad);
+  assert.equal(toIsoDateTime('05/01/2027 9:30'), '2027-01-05T09:30');
+  assert.equal(toIsoDateTime('2027-01-05T09:30'), '2027-01-05T09:30');
+  assert.equal(toIsoDateTime('05/01/2027'), null);
+  assert.equal(toIsoDateTime('05/01/2027 25:00'), null);
+  assert.equal(showDateTime('2027-01-05T09:30'), '05/01/2027 09:30');
+  assert.equal(showDateTime('2027-01-05T09:30:00+00:00'), '05/01/2027 09:30');
+});
+
+test('a list goes to Excel with real dates, times and amounts, whatever its name', () => {
+  const [s] = readXlsx(writeXlsx("Costs CNX/2026/0001: what's [new]", ['Day', 'When', 'Amount', 'Text'], [['2027-01-05', '2027-01-05T12:00', 1234.56, '=1+1 & <b>'], [null, null, null, null]]));
+  assert.ok(!/[\[\]:*?/\\']/.test(s!.name) && s!.name.length <= 31, s!.name);
+  assert.equal(excelDate(s!.rows[1]![0]!), '2027-01-05');
+  assert.equal(Number(s!.rows[1]![1]) % 1, 0.5);
+  assert.deepEqual(s!.rows[1]!.slice(2), [1234.56, '=1+1 & <b>']);
+});
+
+test('a record is converted at its own exchange rate', () => {
+  const ghs = converter({ fx_to_ghs: { USD: 20 } }, 'GHS'), usd = converter({ fx_to_ghs: { USD: 20 } }, 'USD');
+  assert.equal(ghs(100, 'USD', 15), 1500);
+  assert.equal(ghs(100, 'USD'), 2000);
+  assert.equal(usd(100, 'USD', 15), 100);
+  assert.equal(usd(100, 'GHS', 1), 5);
+  assert.deepEqual(JSON.parse(xMoney(100, 'USD', 15.5)['data-more']!), { Currency: 'USD', 'Exchange rate': 15.5, 'Amount in GHS': 1550 });
+  assert.equal(x('2027-01-05T09:30:00+00:00')['data-x'], '"2027-01-05T09:30"');
+});

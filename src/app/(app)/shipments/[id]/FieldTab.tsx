@@ -7,6 +7,7 @@ import { Empty, Pill } from '@/components/ui';
 import { canSeePrices, canWork } from '@/lib/roles';
 import type { Ctx } from './data';
 import { Table } from '@/components/Table';
+import { x } from '@/lib/cells';
 import { SubmitButton } from '@/components/SubmitButton';
 
 export function FieldTab({ me, file, names, here }: Ctx) {
@@ -17,16 +18,16 @@ export function FieldTab({ me, file, names, here }: Ctx) {
       <section className="stack">
         <h2>Transport jobs</h2>
         {file.jobs.length === 0 ? <Empty icon="truck">No trucks booked on this file.</Empty> : (
-          <Table>
+          <Table excel={`Trucks ${file.s.file_ref}`}>
             <thead><tr><th>Transporter</th><th>Truck and driver</th><th>Container</th>{prices && <th className="r">Rate</th>}<th>Pickup</th><th>Delivered</th><th>Status</th><th /></tr></thead>
             <tbody>{file.jobs.map((j) => (
               <tr key={j.id}>
-                <td><b>{j.transporter}</b><div className="xs muted">{j.delivery_address}</div></td>
-                <td className="small">{j.truck_no ?? '—'}<div className="xs muted">{[j.driver_name, j.driver_phone].filter(Boolean).join(' · ')}</div></td>
+                <td {...x(j.transporter, { 'Delivery address': j.delivery_address })}><b>{j.transporter}</b><div className="xs muted">{j.delivery_address}</div></td>
+                <td className="small" {...x(j.truck_no, { Driver: j.driver_name, 'Driver phone': j.driver_phone })}>{j.truck_no ?? '—'}<div className="xs muted">{[j.driver_name, j.driver_phone].filter(Boolean).join(' · ')}</div></td>
                 <td className="mono small">{j.container_id ? box.get(j.container_id) ?? '—' : 'Loose cargo'}</td>
-                {prices && <td className="r">{money(j.rate)}</td>}
+                {prices && <td className="r" {...x(j.rate)}>{money(j.rate)}</td>}
                 <td className="small">{fmtDateTime(j.pickup_at)}</td>
-                <td className="small">{fmtDateTime(j.delivered_at)}{j.pod_doc_id ? <div className="xs"><a href={`/files/${j.pod_doc_id}`} target="_blank" rel="noreferrer">Proof of delivery</a></div> : j.status === 'Delivered' && <div className="xs late">No proof of delivery</div>}</td>
+                <td className="small" {...x(j.delivered_at, { 'Proof of delivery': j.pod_doc_id ? 'Yes' : 'No' })}>{fmtDateTime(j.delivered_at)}{j.pod_doc_id ? <div className="xs"><a href={`/files/${j.pod_doc_id}`} target="_blank" rel="noreferrer">Proof of delivery</a></div> : j.status === 'Delivered' && <div className="xs late">No proof of delivery</div>}</td>
                 <td><Pill v={j.status} /></td>
                 <td>{!['Delivered', 'Cancelled'].includes(j.status) && (
                   <Popover label="Update">
@@ -61,11 +62,11 @@ export function FieldTab({ me, file, names, here }: Ctx) {
       <section className="stack">
         <h2>Warehouse movements</h2>
         {file.moves.length === 0 ? <p className="small muted">No goods moved through the warehouse on this file.</p> : (
-          <Table>
+          <Table excel={`Warehouse movements ${file.s.file_ref}`}>
             <thead><tr><th>When</th><th>Movement</th><th>Item</th><th className="r">Quantity</th><th>Location</th><th>Condition</th><th>By</th></tr></thead>
             <tbody>{file.moves.map((m) => (
-              <tr key={m.id}><td className="small">{fmtDateTime(m.moved_at)}</td><td>{m.movement_type}</td><td>{m.item}</td><td className="r">{m.quantity.toLocaleString('en-GB')} {m.unit}</td><td>{m.location ?? '—'}</td>
-                <td className="wrap small">{m.condition_notes ?? '—'}{m.photo_file_id && <> · <a href={`/files/${m.photo_file_id}`} target="_blank" rel="noreferrer">Photo</a></>}</td><td className="small">{names.get(m.handled_by ?? '') ?? '—'}</td></tr>))}</tbody>
+              <tr key={m.id}><td className="small">{fmtDateTime(m.moved_at)}</td><td>{m.movement_type}</td><td>{m.item}</td><td className="r" {...x(m.quantity, { Unit: m.unit })}>{m.quantity.toLocaleString('en-GB')} {m.unit}</td><td>{m.location ?? '—'}</td>
+                <td className="wrap small" {...x(m.condition_notes)}>{m.condition_notes ?? '—'}{m.photo_file_id && <> · <a href={`/files/${m.photo_file_id}`} target="_blank" rel="noreferrer">Photo</a></>}</td><td className="small">{names.get(m.handled_by ?? '') ?? '—'}</td></tr>))}</tbody>
           </Table>)}
         <div><Popover label="Record a movement" cls="btn">
           <form action={addMovement} className="stack">
