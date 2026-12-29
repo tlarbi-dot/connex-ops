@@ -102,7 +102,7 @@ export default async function ShipmentFilePage(props: { params: Promise<{ id: st
       <section className="card pad stack lg">
         <Voyage status={s.status} reached={(st) => { const m = [...file.ms].reverse().find((x) => x.status_to === st); return m ? { date: fmtDate(m.changed_at), full: fmtDateTime(m.changed_at) } : null; }} />
         <dl className="facts">
-          <div><dt>Free time</dt><dd className={firstEnd === undefined ? '' : firstEnd <= (ft.red_days ?? 1) ? 'bad' : firstEnd <= (ft.amber_days ?? 3) ? 'warn' : ''}>{firstEnd === undefined ? (file.containers.length ? 'All out of port' : 'No containers') : firstEnd < 0 ? `${-firstEnd} days on demurrage` : `${firstEnd} ${firstEnd === 1 ? 'day' : 'days'} left · ${inPort.length} in port`}</dd></div>
+          <div><dt>Free time</dt><dd className={firstEnd === undefined ? '' : firstEnd <= (ft.red_days ?? 3) ? 'bad' : firstEnd <= (ft.amber_days ?? 5) ? 'warn' : ''}>{firstEnd === undefined ? (file.containers.length ? 'All out of port' : 'No containers') : firstEnd < 0 ? `${-firstEnd} days on demurrage` : `${firstEnd} ${firstEnd === 1 ? 'day' : 'days'} left · ${inPort.length} in port`}</dd></div>
           <div><dt>Open payments</dt><dd>{openPays.length ? `${openPays.length} · ${openPays.map((p) => money(p.amount, p.currency)).join(' + ')}` : 'None'}</dd></div>
           <div><dt>Documents missing</dt><dd className={missingDocs.length ? 'bad' : ''}>{missingDocs.length ? missingDocs.map((d) => d.doc_type).join(', ') : 'None'}</dd></div>
           <div><dt>Open exceptions</dt><dd className={openExc.length ? 'bad' : ''}>{openExc.length || 'None'}</dd></div>

@@ -8,7 +8,7 @@ import { SubmitButton } from '@/components/SubmitButton';
 
 export function ContainersTab({ file, here, settings }: Ctx) {
   const ft = (settings['thresholds.free_time'] as { amber_days?: number; red_days?: number } | undefined) ?? {};
-  const rag = (d: number | null) => (d == null ? null : d <= (ft.red_days ?? 1) ? 'Red' : d <= (ft.amber_days ?? 3) ? 'Amber' : 'Green');
+  const rag = (d: number | null) => (d == null ? null : d <= (ft.red_days ?? 3) ? 'Red' : d <= (ft.amber_days ?? 5) ? 'Amber' : 'Green');
   return (
     <>
       {file.containers.length === 0 ? <Empty icon="ship">No containers on this file.</Empty> : (

@@ -6,7 +6,7 @@ import { randomBytes } from 'crypto';
 import { db } from '@/lib/supabase/server';
 import { adminDb } from '@/lib/supabase/admin';
 import { requireMe } from '@/lib/auth';
-import { canPay, isManager } from '@/lib/roles';
+import { canPay, canSetLimits, isManager } from '@/lib/roles';
 import { act, backPath, bool, date, dateTime, file, files, friendly, go, num, oneOf, str, type SB } from '@/lib/action';
 import type { Uploaded } from '@/lib/upload';
 import { converter } from '@/lib/metrics';
@@ -358,7 +358,12 @@ export async function cashStep(fd: FormData) {
       const spent = num(fd, 'amount_spent');
       if (spent == null) return { message: 'Enter the amount spent.' };
       const { data: ca } = await sb.from('cash_advances').select('shipment_id, amount').eq('id', id).single();
-      for (const f of files(fd, 'receipts')) {
+      const receipts = files(fd, 'receipts');
+      if (spent > 0 && !receipts.length) {
+        const { count } = await sb.from('cash_advance_receipts').select('id', { count: 'exact', head: true }).eq('cash_advance_id', id).eq('archived', false);
+        if (!count) return { message: 'Attach at least one receipt to retire this cash advance.' };
+      }
+      for (const f of receipts) {
         const r = await saveDocument(sb, ca?.shipment_id ?? null, f, 'Receipt', me.profile.id);
         if (r.error) return r.error;
         const link = await sb.from('cash_advance_receipts').insert({ cash_advance_id: id, document_id: r.id! });
@@ -571,7 +576,8 @@ async function requireManager(back: string) {
 const amount = (fd: FormData, k: string) => { const n = num(fd, k); return n != null && n >= 0 ? n : null; };
 
 export async function updateLimits(fd: FormData) {
-  await requireManager('/settings');
+  const me = await requireManager('/settings');
+  if (!canSetLimits(me.profile.role)) go('/settings', 'err', 'Only the Managing Director can change approval limits.');
   const key = str(fd, 'key')!;
   await act(fd, '/settings', 'Limits saved.', async (sb) => {
     const { data: s, error } = await sb.from('settings').select('value').eq('key', key).single();

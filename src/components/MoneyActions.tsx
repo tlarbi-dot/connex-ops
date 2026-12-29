@@ -29,7 +29,9 @@ export function PaymentActions({ p, meId, role, settings, back }: { p: PR; meId:
           <form action={paymentStep} className="stack"><Hidden id={p.id} step="reject" back={back} />
             <Field label="Reason" name="reason" required /><SubmitButton className="btn danger">Reject</SubmitButton></form>
         </Popover>)}
-      {p.status === 'Approved' && canPay(role) && (
+      {/* Asking and paying are two people. */}
+      {p.status === 'Approved' && canPay(role) && mine && <span className="xs muted">Someone else must pay this</span>}
+      {p.status === 'Approved' && canPay(role) && !mine && (
         <Popover label="Record payment" cls="btn sm acc">
           <form action={paymentStep} className="stack"><Hidden id={p.id} step="pay" back={back} />
             <Field label="Paid by (method)" name="payment_method" placeholder="Bank transfer, mobile money, cheque no." required />
@@ -58,7 +60,7 @@ export function CashActions({ c, meId, role, settings, back }: { c: CA; meId: st
           <form action={cashStep} className="stack"><Hidden id={c.id} step="retire" back={back} />
             <Field label="Amount spent (GHS)" name="amount_spent" type="number" min="0" required />
             <Field label="Balance returned" name="balance_returned" type="number" min="0" hint="Leave empty: the rest of the advance" />
-            <FileField label="Receipts" name="receipts" multiple />
+            <FileField label="Receipts (needed unless nothing was spent)" name="receipts" multiple />
             <SubmitButton className="btn acc">Retire advance</SubmitButton></form>
         </Popover>)}
     </div>

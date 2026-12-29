@@ -71,16 +71,22 @@ Nothing is saved until an employee has checked it, and what is already on a file
 | Officer | Work on any file, request payments and cash |
 | Desk Lead | Also approve and reject, within limits |
 | Finance | Also record payments and issue cash |
-| Operations Manager, Managing Director, Admin | Also archive, manage staff and limits, see the change log |
+| Operations Manager, Admin | Also archive, manage staff and thresholds, see the change log |
+| Managing Director | All of that, and the only one who can change approval limits |
 
 The database enforces these rules, not only the screens:
 
 - Nobody approves their own payment request or cash advance.
+- Whoever asked for a payment cannot mark it paid.
+- An officer with an overdue cash advance cannot get a new one.
+- Retiring a cash advance needs at least one receipt, unless nothing was spent.
+- Only the Managing Director changes approval limits, or appoints another Managing Director. While there is none who can sign in, a manager may appoint the first one.
+- Containers are red from 3 days before the end of free time, amber from 5. Change this in Limits & thresholds.
 - Approvals must be within the role's limit. Other currencies are converted with the `fx_to_ghs` setting.
 - Payee and amount are frozen once a request is submitted.
 - Nothing is deleted. Rows are archived, and every change is logged.
 
-**The limits and exchange rates are placeholders. Set the real ones in Limits & thresholds before live use.**
+**The limits and exchange rates are placeholders. Set the real ones in Limits & thresholds before live use. The limits need a Managing Director: choose that role for the right person in Staff & logins.**
 
 ## For developers
 

@@ -6,6 +6,8 @@ const MONEY: Role[] = ['Finance', ...MANAGERS];
 
 /** These only decide which buttons to show. The database enforces the real rules. */
 export const isManager = (r?: Role | null) => !!r && MANAGERS.includes(r);
+/** Approval limits belong to the Managing Director alone. */
+export const canSetLimits = (r?: Role | null) => r === 'Managing Director';
 export const canPay = (r?: Role | null) => !!r && MONEY.includes(r);
 /** Finance and Performance figures: managers, finance and read-only viewers. */
 export const canSeeFinance = (r?: Role | null) => canPay(r) || r === 'Viewer';

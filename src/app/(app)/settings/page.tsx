@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation';
 import { requireMe } from '@/lib/auth';
 import { db } from '@/lib/supabase/server';
-import { isManager } from '@/lib/roles';
+import { canSetLimits, isManager } from '@/lib/roles';
 import { CURRENCIES, ENUMS } from '@/lib/constants';
 import { formDefaults, loadSteps } from '@/lib/data';
 import { updateDefaults, updateExpected, updateLimits, updateSetting, updateStepHours } from '@/app/actions';
@@ -35,6 +35,7 @@ const ENFORCED = new Set(['authority.payment_request', 'authority.cash_advance']
 export default async function SettingsPage() {
   const me = await requireMe();
   if (!isManager(me.profile.role)) redirect('/dashboard');
+  const md = canSetLimits(me.profile.role);
   const { data } = await db().from('settings').select('*').eq('archived', false).order('key');
   const limits = (data ?? []).filter((s) => s.key.startsWith('authority.'));
   const rest = (data ?? []).filter((s) => !s.key.startsWith('authority.') && !['expected_documents', 'form_defaults'].includes(s.key));
@@ -46,14 +47,15 @@ export default async function SettingsPage() {
       <PageHead art="settings" title="Limits and thresholds" sub={<>Changes apply at once and are kept in the audit log.</>} />
       <section className="card">
         <div className="sec-head"><h2>Who can approve what</h2><span className="small muted">0 = cannot approve</span></div>
+        {!md && <p className="pad small muted">Only the Managing Director can change these limits.</p>}
         <div className="pad stack">{limits.map((s) => {
           const l = ((s.value as { limits?: Record<string, number | null> })?.limits) ?? {};
           return (
             <form key={s.key} action={updateLimits} className="stack rule">
               <input type="hidden" name="key" value={s.key} />
               <div className="row between"><h3>{TITLES[s.key] ?? s.key}</h3><span className={`pill ${ENFORCED.has(s.key) ? 'ok' : 'mute'}`}>{ENFORCED.has(s.key) ? 'Enforced by the database' : 'Guidance only'}</span></div>
-              <div className="form-grid small-boxes">{ENUMS.role.map((r) => <div key={r} className="stack xs-gap"><label className="fld">{r}<input name={`role_${r}`} type="number" min="0" step="any" defaultValue={r in l ? l[r] ?? '' : 0} /></label><label className="row small nowrap"><input type="checkbox" name={`nolimit_${r}`} defaultChecked={r in l && l[r] === null} />No limit</label></div>)}</div>
-              <div><SubmitButton className="btn sm pri">Save limits</SubmitButton></div>
+              <fieldset disabled={!md} className="form-grid small-boxes">{ENUMS.role.map((r) => <div key={r} className="stack xs-gap"><label className="fld">{r}<input name={`role_${r}`} type="number" min="0" step="any" defaultValue={r in l ? l[r] ?? '' : 0} /></label><label className="row small nowrap"><input type="checkbox" name={`nolimit_${r}`} defaultChecked={r in l && l[r] === null} />No limit</label></div>)}</fieldset>
+              {md && <div><SubmitButton className="btn sm pri">Save limits</SubmitButton></div>}
             </form>);
         })}</div>
       </section>

@@ -1208,6 +1208,9 @@ isOneToOne: false
 "is_manager":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
+"is_managing_director":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
 "log_password_reset":
 { Args: { "p_profile_id": string }; Returns: undefined
                            },

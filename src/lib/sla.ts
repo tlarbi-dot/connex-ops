@@ -16,7 +16,7 @@ export function targets(settings: Record<string, unknown>): Targets {
   return {
     boeHours: t('boe_hours', 72), clearanceHours: t('clearance_hours', 48), arrivalToClearDays: t('arrival_to_clear_days', 7), permitDays: t('permit_days', 5),
     invoiceHours: t('invoice_hours', 24), deliveredInvoiceDays: Number(settings['invoicing_days_after_delivery'] ?? 2), idleDays: t('idle_days', 5), arrivalWindowDays: t('arrival_window_days', 7), defaultFreeDays: t('default_free_days', 14), onTimePct: t('on_time_pct', 95),
-    freeAmber: num('thresholds.free_time', 'amber_days', 3), freeRed: num('thresholds.free_time', 'red_days', 1),
+    freeAmber: num('thresholds.free_time', 'amber_days', 5), freeRed: num('thresholds.free_time', 'red_days', 3),
     payAmber: num('thresholds.payment_deadline', 'amber_hours', 48), payRed: num('thresholds.payment_deadline', 'red_hours', 24),
     actionRed: num('thresholds.next_action', 'red_hours', 24),
   };

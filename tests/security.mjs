@@ -4,7 +4,9 @@ import { createClient } from '@supabase/supabase-js';
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL, anon = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 if (!/127\.0\.0\.1|localhost/.test(url)) { console.error('Refusing to run against a non-local project'); process.exit(1); }
 const as = async (email) => { const c = createClient(url, anon, { auth: { persistSession: false } }); if (email) { const { error } = await c.auth.signInWithPassword({ email, password: process.env.TEST_PASSWORD }); if (error) throw error; } return c; };
-const [mgr, off, exp, lead, fin, view, nobody] = await Promise.all(['ops.manager', 'import.officer', 'export.officer', 'import.lead', 'finance', 'viewer', null].map((n) => as(n && n + '@example.com')));
+const [mgr, off, exp, lead, fin, view, md, nobody] = await Promise.all(['ops.manager', 'import.officer', 'export.officer', 'import.lead', 'finance', 'viewer', 'managing.director', null].map((n) => as(n && n + '@example.com')));
+// The system itself, only to make an advance old enough to be overdue.
+const system = createClient(url, process.env.SUPABASE_SECRET_KEY, { auth: { persistSession: false } });
 let bad = 0;
 const check = (name, pass, info = '') => { if (!pass) bad++; console.log(pass ? 'ok  ' : 'FAIL', name, !pass || process.env.VERBOSE ? `[${info}]` : ''); };
 const denied = (name, r) => check(name, !!r.error || (Array.isArray(r.data) && r.data.length === 0), r.error?.message ?? (r.data?.length ? JSON.stringify(r.data) : 'no rows'));
@@ -50,6 +52,22 @@ const { data: log1 } = await mgr.from('audit_log').select('id').limit(1).single(
 denied('manager cannot edit the change log', await upd(mgr, 'audit_log', log1.id, { action: 'insert' }));
 denied('manager cannot delete from the change log', await mgr.from('audit_log').delete().eq('id', log1.id).select());
 denied('nobody can write the audit log', await mgr.from('audit_log').insert({ table_name: 'x', record_id: ship.id, action: 'insert' }).select());
+for (const [who, c] of [['manager', mgr], ['finance', fin]]) {
+  denied(`${who} cannot change limits`, await c.from('settings').update({ value: 1 }).eq('key', 'authority.payment_request').select());
+  denied(`${who} cannot archive or rename limits`, await c.from('settings').update({ archived: true, key: 'x' }).eq('key', 'authority.payment_request').select());
+}
+denied('manager cannot add a second set of limits', await mgr.from('settings').insert({ key: 'authority.test', value: 1 }).select());
+const { data: lim } = await md.from('settings').select('value').eq('key', 'authority.quote_discount').single();
+allowed('managing director changes limits', await md.from('settings').update({ value: lim.value }).eq('key', 'authority.quote_discount').select());
+const { data: people } = await mgr.from('profiles').select('id, email, role');
+const pid = (e) => people.find((p) => p.email === e + '@example.com').id;
+denied('manager cannot become managing director', await upd(mgr, 'profiles', pid('ops.manager'), { role: 'Managing Director' }));
+denied('manager cannot add a managing director', await mgr.from('profiles').insert({ full_name: 'x', role: 'Managing Director' }).select());
+denied('manager cannot remove the managing director', await upd(mgr, 'profiles', pid('managing.director'), { role: 'Viewer' }));
+denied('manager cannot switch off the managing director', await upd(mgr, 'profiles', pid('managing.director'), { active: false }));
+check('manager cannot reset the password of the managing director', !!(await mgr.rpc('log_password_reset', { p_profile_id: pid('managing.director') })).error);
+allowed('manager still edits other staff', await upd(mgr, 'profiles', pid('import.lead'), { desk: 'Import' }));
+allowed('manager still changes thresholds', await mgr.from('settings').update({ value: 48 }).eq('key', 'cash_advance_retire_hours').select());
 denied('officer cannot change limits', await off.from('settings').update({ value: 1 }).eq('key', 'authority.payment_request').select());
 const { data: meOff } = await off.from('profiles').select('id').eq('email', 'import.officer@example.com').single();
 denied('officer cannot promote themselves', await upd(off, 'profiles', meOff.id, { role: 'Admin' }));
@@ -72,6 +90,10 @@ allowed('desk lead approves 4,000 (limit 5,000)', await upd(lead, 'payment_reque
 denied('officer cannot mark it paid', await upd(off, 'payment_requests', p1, { status: 'Paid' }));
 allowed('finance marks it paid', await upd(fin, 'payment_requests', p1, { status: 'Paid' }));
 denied('receipt is required', await upd(fin, 'payment_requests', p1, { status: 'Receipted' }));
+r = await ask(fin, 100); const p2 = r.data.id;
+await upd(lead, 'payment_requests', p2, { status: 'Approved' });
+denied('finance cannot pay their own request', await upd(fin, 'payment_requests', p2, { status: 'Paid' }));
+allowed('someone else pays it', await upd(mgr, 'payment_requests', p2, { status: 'Paid' }));
 r = await ask(off, 5001); denied('desk lead cannot approve 5,001', await upd(lead, 'payment_requests', r.data.id, { status: 'Approved' }));
 r = await ask(off, 400, { currency: 'USD' }); denied('foreign currency counts: USD 400 is over 5,000 GHS', await upd(lead, 'payment_requests', r.data.id, { status: 'Approved' }));
 const { data: fx } = await mgr.from('settings').select('value').eq('key', 'fx_to_ghs').single();
@@ -80,6 +102,14 @@ denied('a zero exchange rate does not open the limit', await upd(lead, 'payment_
 await mgr.from('settings').update({ value: fx.value }).eq('key', 'fx_to_ghs');
 r = await ask(off, 60000); denied('operations manager cannot approve 60,000', await upd(mgr, 'payment_requests', r.data.id, { status: 'Approved' }));
 
+// A receipt is a paper with a file behind it.
+const receipt = async (c, advance, file_path) => {
+  const d = await c.from('documents').insert({ shipment_id: ship.id, doc_type: 'Receipt', status: 'Received', file_path }).select().single();
+  return c.from('cash_advance_receipts').insert({ cash_advance_id: advance, document_id: d.data?.id }).select();
+};
+const spend = (c, id, spent, back) => upd(c, 'cash_advances', id, { retired_at: new Date().toISOString(), amount_spent: spent, balance_returned: back });
+for (const a of (await fin.from('cash_advances').select('id').eq('officer_id', meOff.id).in('status', ['Issued', 'Overdue'])).data) await spend(fin, a.id, 0, 0);
+for (const a of (await fin.from('cash_advances').select('id').eq('officer_id', meOff.id).eq('status', 'Requested')).data) await upd(fin, 'cash_advances', a.id, { archived: true });
 r = await off.from('cash_advances').insert({ shipment_id: ship.id, officer_id: meOff.id, amount: 1000, purpose: 'Security test' }).select().single();
 const c1 = r.data?.id; allowed('officer requests cash', r);
 denied('officer cannot approve own cash', await upd(off, 'cash_advances', c1, { approved_by: meOff.id }));
@@ -89,7 +119,22 @@ denied('cash amount is frozen after approval', await upd(off, 'cash_advances', c
 denied('officer cannot issue cash to themselves', await upd(off, 'cash_advances', c1, { status: 'Issued' }));
 r = await upd(fin, 'cash_advances', c1, { status: 'Issued' }); allowed('finance issues cash', r);
 check('retire by = issued + 48 h', r.data && new Date(r.data[0].retire_due) - new Date(r.data[0].issued_at) === 48 * 3600e3);
-allowed('officer retires cash', await upd(off, 'cash_advances', c1, { retired_at: new Date().toISOString(), amount_spent: 900, balance_returned: 100 }));
+const cash = (c, amount) => c.from('cash_advances').insert({ shipment_id: ship.id, officer_id: meOff.id, amount, purpose: 'Security test' }).select().single();
+r = await cash(off, 50); const c2 = r.data?.id; allowed('a second advance is fine while nothing is overdue', r);
+await upd(lead, 'cash_advances', c2, { approved_by: meOff.id });
+await system.from('cash_advances').update({ issued_at: new Date(Date.now() - 50 * 3600e3).toISOString() }).eq('id', c1);
+denied('no new advance while one is overdue', await cash(off, 10));
+denied('nobody else can ask for them either', await cash(mgr, 10));
+denied('no cash is handed out while one is overdue', await upd(fin, 'cash_advances', c2, { status: 'Issued' }));
+denied('an overdue advance cannot be hidden', await upd(off, 'cash_advances', c1, { archived: true }));
+denied('cash cannot be retired without a receipt', await spend(off, c1, 900, 100));
+await receipt(off, c1, null);
+denied('an empty paper is not a receipt', await spend(off, c1, 900, 100));
+await receipt(off, c1, 'x/receipt.pdf');
+allowed('officer retires cash with a receipt', await spend(off, c1, 900, 100));
+allowed('cash is handed out again after retiring', await upd(fin, 'cash_advances', c2, { status: 'Issued' }));
+allowed('no receipt needed when nothing was spent', await spend(off, c2, 0, 50));
+denied('spending cannot be added later without a receipt', await upd(off, 'cash_advances', c2, { amount_spent: 40 }));
 
 // Steps, comments, folder intake and automation.
 for (const t of ['work_steps', 'shipment_steps', 'comments', 'import_runs', 'shipment_facts']) {
