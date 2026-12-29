@@ -49,13 +49,14 @@ export function specTeu(spec: string | null): number {
 
 /** The register's own status, when it is further along than the dates show. */
 const STATUS: Record<string, Stage> = {
-  documentation: 'Documentation', 'shipping line': 'Declared', terminal: 'Duty paid', 'gate opening': 'Duty paid', 'under customs exam': 'Duty paid',
-  'customs cleared': 'Released', proforma: 'Released', invoiced: 'Invoiced', closed: 'Closed',
+  documentation: 'Documentation in Progress', 'shipping line': 'Assessment Completed', terminal: 'Clearance in Progress', 'gate opening': 'Clearance in Progress', 'under customs exam': 'Clearance in Progress',
+  'customs cleared': 'Released', proforma: 'Invoicing Pending', invoiced: 'Invoiced', closed: 'Closed',
 };
 function stageOf(f: RegisterRow['file'], status: string | null): Stage {
-  const byDate: [unknown, Stage][] = [[f.closed_at, 'Closed'], [f.invoiced_at, 'Invoiced'], [f.cleared_on, 'Released'], [f.duty_paid_on, 'Duty paid'], [f.boe_submitted_on ?? f.boe_assessed_on, 'Declared'], [f.permits_applied_on ?? f.permits_approved_on, 'Permits & exemptions']];
-  const a = byDate.find(([d]) => d)?.[1] ?? 'Opened';
-  const b = STATUS[(status ?? '').trim().toLowerCase()] ?? 'Opened';
+  const byDate: [unknown, Stage][] = [[f.closed_at, 'Closed'], [f.invoiced_at, 'Invoiced'], [f.cleared_on, 'Released'], [f.duty_paid_on && f.line_paid_on, 'Release Pending'], [f.duty_paid_on, 'Clearance in Progress'],
+    [f.boe_assessed_on, 'Assessment Completed'], [f.boe_submitted_on ?? f.permits_applied_on ?? f.permits_approved_on, 'Documentation in Progress']];
+  const a = byDate.find(([d]) => d)?.[1] ?? 'New';
+  const b = STATUS[(status ?? '').trim().toLowerCase()] ?? 'New';
   return STAGES.indexOf(b) > STAGES.indexOf(a) ? b : a;
 }
 

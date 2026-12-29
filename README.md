@@ -83,6 +83,26 @@ The database enforces these rules, not only the screens:
 - Only the Managing Director changes approval limits, or appoints another Managing Director. While there is none who can sign in, a manager may appoint the first one.
 - Every new file has one officer and one desk lead. They can be changed, not removed. The desk lead is a Desk Lead, the Operations Manager or the Managing Director. Files from the Excel register may come in without them and are listed under "No officer or desk lead".
 - Every open file has a next action, a person and a due date. What is left empty is filled in from the next step.
+- A file has one of 14 statuses. The database sets them from what the team records; anyone who can edit may also choose one by hand, with a reason.
+
+  | Status | Set when |
+  |---|---|
+  | New | the file is opened |
+  | Documents Pending | the first customer paper is in and others are missing |
+  | Documentation in Progress | no customer paper is missing, or permits are applied for, or the BOE is submitted |
+  | Assessment Completed | the BOE is assessed |
+  | Payment Pending | a duty payment is submitted for approval |
+  | Clearance in Progress | the duty is paid |
+  | Release Pending | the duty and the shipping line are both paid |
+  | Released | customs cleared, or the last container left the port |
+  | Transport Arranged | a truck is booked, or trucks are received |
+  | In Transit | a truck is dispatched |
+  | Delivered | the last truck delivered |
+  | Invoicing Pending | a draft invoice exists |
+  | Invoiced | the invoice is issued |
+  | Closed | the file is closed |
+
+  Export files normally pass by Payment Pending and Release Pending. Transport and warehouse files pass by the customs statuses.
 - Every status change keeps a note or a file as evidence. When the system moves a file by itself (duty paid, last container out, last truck delivered, invoice issued, papers read) it writes down why. The status history cannot be changed.
 - Containers are red from 3 days before the end of free time, amber from 5. Change this in Limits & thresholds.
 - Approvals must be within the role's limit. Other currencies are converted with the `fx_to_ghs` setting.

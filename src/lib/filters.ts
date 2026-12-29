@@ -1,3 +1,4 @@
+import { stageNo } from './constants';
 import { isWorking, type Facts } from './facts';
 import { days, evaluate, type Targets } from './sla';
 
@@ -20,7 +21,8 @@ export const VIEWS = [
 
 export const arrivingSoon = (s: Facts, cfg: Targets, now = Date.now()) =>
   isWorking(s) && !s.ata && !s.cleared_on && !!s.eta && days(now, s.eta) <= cfg.arrivalWindowDays && days(now, s.eta) > -2;
-export const toInvoice = (s: Facts) => isWorking(s) && (s.status === 'Released' || s.status === 'Delivered');
+export const toInvoice = (s: Facts) => isWorking(s)
+  && stageNo(s.status) >= stageNo(s.service_type === 'Import' || s.service_type === 'Export' ? 'Released' : 'Delivered');
 
 export function inView(s: Facts, view: string, cfg: Targets, me: string, now = Date.now()): boolean {
   switch (view) {

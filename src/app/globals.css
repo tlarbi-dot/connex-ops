@@ -383,12 +383,12 @@ a.hbar:hover > :first-child { text-decoration: underline; text-underline-offset:
 .av { width: 28px; height: 28px; border-radius: 50%; color: #fff; font-size: 12px; line-height: 1; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; flex: none; }
 .side .av { outline: 1px solid rgb(255 255 255 / .4); }
 
-/* ---------- Voyage line: nine stages, the vessel at the present one ---------- */
+/* ---------- Voyage line: fourteen stages in two rows of seven, one row on small screens ---------- */
 .voy { display: inline-flex; align-items: center; width: 150px; height: 20px; color: var(--link); vertical-align: middle; }
 .voy i { height: 3px; background: var(--line); min-width: 0; }
 .voy i.d { background: var(--series); }
 .voy .ic { margin: 0 2px; }
-.voyage { list-style: none; margin: 0; padding: 4px 0 0; display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); container-type: inline-size; }
+.voyage { list-style: none; margin: 0; padding: 4px 0 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); row-gap: 14px; container-type: inline-size; }
 .voyage li { position: relative; padding: 56px 8px 0 0; font-size: 14px; line-height: 18px; color: var(--ink-soft); }
 .voyage li::before { content: ''; position: absolute; top: 32px; left: 0; right: 0; height: 6px; background: var(--line); box-shadow: inset 0 1px 2px rgb(6 40 42 / .16); }
 .voyage li:last-child::before { right: auto; width: 0; }
@@ -402,6 +402,7 @@ a.hbar:hover > :first-child { text-decoration: underline; text-underline-offset:
 @keyframes sail { from { transform: translateX(-48px); opacity: 0; } }
 .voyage-now { display: none; }
 @container page (max-width: 1000px) {
+  .voyage { grid-template-columns: repeat(14, minmax(0, 1fr)); }
   .voyage li { padding-top: 54px; }
   .voyage li > span:not(.ship) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .voyage-now { display: block; }
@@ -444,13 +445,13 @@ a.hbar:hover > :first-child { text-decoration: underline; text-underline-offset:
 
 /* ---------- Status board ---------- */
 .lanes-wrap { overflow-x: auto; margin-inline: calc(var(--gut) * -1); padding-inline: var(--gut); scroll-padding-inline: var(--gut); scroll-snap-type: x proximity; width: auto !important; max-width: none !important; }
-.lanes { display: grid; grid-template-columns: repeat(8, minmax(232px, 1fr)); gap: 12px; min-width: 1950px; align-items: start; }
-.lane { background: var(--sunken); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 10px; scroll-snap-align: start; }
-.lane.quiet { background: transparent; border: 1px dashed var(--line); }
+.lanes { display: flex; gap: 12px; width: max-content; min-width: 100%; align-items: flex-start; }
+.lane { flex: 0 0 256px; background: var(--sunken); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 10px; scroll-snap-align: start; }
+.lane.quiet { flex-basis: 176px; background: transparent; border: 1px dashed var(--line); }
 .kcard { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
 .kcard.is-late { border-left: 3px solid var(--bad-solid); }
 .kcard .btn { white-space: normal; padding: 5px 10px; line-height: 18px; text-align: left; }
-@media (max-width: 699px) { .lanes { grid-template-columns: repeat(8, 82vw); min-width: 0; } }
+@media (max-width: 699px) { .lane { flex-basis: 82vw; } .lane.quiet { flex-basis: 48vw; } }
 
 /* ---------- Dialog, and a sheet on phones ---------- */
 .dlg { border: 0; padding: 0; border-radius: 10px; width: min(480px, calc(100vw - 32px)); max-height: 88vh; box-shadow: var(--float); background: var(--surface); color: var(--ink); text-align: left; white-space: normal; font: 400 15px/22px var(--sans); }

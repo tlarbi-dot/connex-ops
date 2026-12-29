@@ -8,7 +8,7 @@ import type { Ctx } from './data';
 import { SubmitButton } from '@/components/SubmitButton';
 
 /** Dates that can move the file to another stage. */
-const MOVES = ['permits_applied_on', 'boe_submitted_on', 'boe_assessed_on', 'duty_paid_on', 'cleared_on', 'delivered_at', 'invoiced_at', 'closed_at'] as const;
+const MOVES = ['permits_applied_on', 'boe_submitted_on', 'boe_assessed_on', 'duty_paid_on', 'line_paid_on', 'cleared_on', 'delivered_at', 'invoiced_at', 'closed_at'] as const;
 
 export function DetailsTab({ file, people, leads, here, names, settings }: Ctx) {
   const s = file.s, { regimes } = formDefaults(settings);

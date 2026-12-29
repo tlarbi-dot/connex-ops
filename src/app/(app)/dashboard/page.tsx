@@ -3,8 +3,7 @@ import { requireMe } from '@/lib/auth';
 import { db } from '@/lib/supabase/server';
 import { every, cashStatus, invoiceStatus, loadFacts, loadSettings, loadSteps, ok, staffMap } from '@/lib/data';
 import { isManager, canPay, canWrite } from '@/lib/roles';
-import { STAGES } from '@/lib/constants';
-import { isWorking } from '@/lib/facts';
+import { WORKING, isWorking } from '@/lib/facts';
 import { arrivingSoon, toInvoice } from '@/lib/filters';
 import { byMonth, converter, lastMonths, onTimeClearance, sum } from '@/lib/metrics';
 import { alerts, freeDaysLeft, targets } from '@/lib/sla';
@@ -44,7 +43,7 @@ export default async function Dashboard() {
   const owed = (list: { amount: number; amount_paid: number; currency: string }[]) => sum(list, (i) => ghs(i.amount - i.amount_paid, i.currency));
   const toApprove = sum(rows, (r) => r.payments_to_approve);
   const escalated = (exc.data ?? []).filter((e) => e.escalation_level >= 3).length;
-  const stages = STAGES.slice(0, 7).map((s) => ({ s, n: rows.filter((r) => r.status === s).length }));
+  const stages = WORKING.map((s) => ({ s, n: rows.filter((r) => r.status === s).length }));
   const maxStage = Math.max(1, ...stages.map((x) => x.n));
   const load = new Map<string, { id: string; n: number; bad: number }>();
   const lateIds = new Set(late.map((p) => p.s.id));

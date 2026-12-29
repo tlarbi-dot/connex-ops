@@ -2,8 +2,8 @@ import Link from 'next/link';
 import { requireMe } from '@/lib/auth';
 import { db } from '@/lib/supabase/server';
 import { every, invoiceLate, invoiceStatus, loadFacts, loadSettings, ok } from '@/lib/data';
-import { STAGES } from '@/lib/constants';
-import { isWorking } from '@/lib/facts';
+import { stageNo } from '@/lib/constants';
+import { WORKING, isWorking } from '@/lib/facts';
 import { byMonth, converter, lastMonths, sum } from '@/lib/metrics';
 import { canSeeFinance } from '@/lib/roles';
 import { fmtDate, money, count } from '@/lib/format';
@@ -28,7 +28,7 @@ export default async function FinancePage(props: { searchParams: Promise<SP> }) 
   const owed = inv.map((i) => ({ ...i, left: conv(i.amount - i.amount_paid, i.currency), late: invoiceLate(i, settings) })).filter((i) => i.left > 0);
   const months = byMonth(rows, lastMonths(6), conv);
   const maxM = Math.max(1, ...months.map((x) => Math.max(x.revenue, x.cost)));
-  const pipe = STAGES.slice(0, 7).map((st) => { const l = open.filter((s) => s.status === st); return { st, n: l.length, v: sum(l, (s) => conv(s.revenue, s.currency)) }; });
+  const pipe = WORKING.map((st) => { const l = open.filter((s) => s.status === st); return { st, n: l.length, v: sum(l, (s) => conv(s.revenue, s.currency)) }; });
   const maxP = Math.max(1, ...pipe.map((x) => x.v));
   const by = new Map<string, { name: string; files: number; teu: number; rev: number; cost: number }>();
   for (const s of rows) { const c = by.get(s.customer_id) ?? { name: s.customer_name, files: 0, teu: 0, rev: 0, cost: 0 }; c.files++; c.teu += s.teu; c.rev += conv(s.revenue, s.currency); c.cost += conv(s.cost, s.currency); by.set(s.customer_id, c); }
@@ -52,7 +52,7 @@ export default async function FinancePage(props: { searchParams: Promise<SP> }) 
         </div>
         <div className="card pad stack">
           <div><h2>Not yet invoiced, by stage</h2><p className="small muted">{m(pending)} of work in open files. Invoice the released and delivered files first.</p></div>
-          {pipe.map((x) => <Link key={x.st} href={`/shipments?status=${encodeURIComponent(x.st)}`} className="hbar"><span>{x.st} <span className="xs muted">· {x.n}</span></span><span className="bar"><span className={STAGES.indexOf(x.st) >= 5 ? '' : 'two'} style={{ width: `${(x.v / maxP) * 100}%` }} /></span><span>{m(x.v)}</span></Link>)}
+          {pipe.map((x) => <Link key={x.st} href={`/shipments?status=${encodeURIComponent(x.st)}`} className="hbar"><span>{x.st} <span className="xs muted">· {x.n}</span></span><span className="bar"><span className={stageNo(x.st) >= stageNo('Released') ? '' : 'two'} style={{ width: `${(x.v / maxP) * 100}%` }} /></span><span>{m(x.v)}</span></Link>)}
           <p className="row"><span className="key">Ready to invoice</span><span className="key two">Still in progress</span></p>
         </div>
       </section>

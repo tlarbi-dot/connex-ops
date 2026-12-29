@@ -47,10 +47,10 @@ export function Empty({ children, icon, action }: { children: React.ReactNode; i
   return <div className="empty">{icon && (PICTURE[icon] ? <Art name={PICTURE[icon]} size={104} /> : <Icon name={icon} size={32} stroke={1.5} />)}<p>{children}</p>{action && <div className="row write">{action}</div>}</div>;
 }
 
-/** The voyage line, small: how far along the nine stages a file is. */
+/** The voyage line, small: how far along the stages a file is. */
 export function StageMini({ status }: { status: Stage }) {
   const n = stageNo(status);
-  return <span className="voy" role="img" aria-label={`Stage ${n} of 9`} title={`Stage ${n} of 9: ${status}`}><i className="d" style={{ flexGrow: n - 1 }} /><Icon name="vessel" size={18} /><i style={{ flexGrow: 9 - n }} /></span>;
+  return <span className="voy" role="img" aria-label={`Stage ${n} of ${STAGES.length}`} title={`Stage ${n} of ${STAGES.length}: ${status}`}><i className="d" style={{ flexGrow: n - 1 }} /><Icon name="vessel" size={18} /><i style={{ flexGrow: STAGES.length - n }} /></span>;
 }
 
 /** The voyage line of one file, with the date each stage was reached. */
@@ -68,7 +68,7 @@ export function Voyage({ status, reached }: { status: Stage; reached: (s: Stage)
             </li>);
         })}
       </ol>
-      <p className="voyage-now"><b>Stage {n} of 9: {status}</b>{at && <span className="muted">, since {at.date}</span>}</p>
+      <p className="voyage-now"><b>Stage {n} of {STAGES.length}: {status}</b>{at && <span className="muted">, since {at.date}</span>}</p>
     </div>
   );
 }

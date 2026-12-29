@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { requireMe } from '@/lib/auth';
 import { loadFacts, loadSettings, loadSteps } from '@/lib/data';
 import { canWrite } from '@/lib/roles';
-import { STAGES, nextStage, stageNo } from '@/lib/constants';
+import { STAGES, nextStage, stepMoves } from '@/lib/constants';
 import { applyFilters } from '@/lib/filters';
 import { evaluate, targets } from '@/lib/sla';
 import { relTime } from '@/lib/format';
@@ -40,13 +40,13 @@ export default async function BoardPage(props: { searchParams: Promise<SP> }) {
           <button className="btn">Show</button>
         </form>
       <div className="lanes-wrap" tabIndex={0} role="region" aria-label="Stages, scroll sideways"><div className="lanes">
-        {STAGES.slice(0, 8).map((st, i) => {
-          const list = rows.filter((r) => r.status === st), next = nextStage(st)!;
+        {STAGES.slice(0, -1).map((st, i) => {
+          const list = rows.filter((r) => r.status === st);
           return (
             <section key={st} className={`lane ${list.length ? '' : 'quiet'}`}>
               <div className="row between nowrap"><h3>{i + 1}. {st}</h3><span className="pill mute">{list.length}</span></div>
               {list.slice(0, MAX).map((o) => {
-                const w = step.get(o.next_step ?? ''), flags = evaluate(o, cfg);
+                const next = nextStage(st, o.service_type)!, w = step.get(o.next_step ?? ''), flags = evaluate(o, cfg);
                 return (
                   <article key={o.id} className={`kcard ${flags[0]?.severity === 'bad' ? 'is-late' : ''}`}>
                     <div className="row between nowrap"><Link className="mono" href={`/shipments/${o.id}`}>{o.file_ref}</Link>{o.assigned_officer_name && <Avatar name={o.assigned_officer_name} size={24} />}</div>
@@ -55,7 +55,7 @@ export default async function BoardPage(props: { searchParams: Promise<SP> }) {
                     {o.next_action && <span className="xs">{o.next_action}{o.next_action_due && <span className={Date.parse(o.next_action_due) < Date.now() ? 'late' : 'muted'}> · {relTime(o.next_action_due)}</span>}</span>}
                     {canWrite(me.profile.role) && <div className="row">
                       {w && <Popover label={<><Icon name="check" size={16} />{w.label}</>} title={w.label} cls="btn sm pri"><form action={stepAction} className="stack"><input type="hidden" name="id" value={o.id} /><input type="hidden" name="step" value={w.key} /><input type="hidden" name="do" value="done" /><Back to={here} />
-                        <p className="small">{o.file_ref} · {o.customer_name}</p><Field label={`${w.label} on`} name="date" type="date" defaultValue={today} required /><Evidence folder={o.id} needed={!!w.moves_to && stageNo(w.moves_to) > stageNo(o.status)} placeholder={`e.g. ${w.label}, reference number`} /><SubmitButton className="btn acc">Done</SubmitButton></form></Popover>}
+                        <p className="small">{o.file_ref} · {o.customer_name}</p><Field label={`${w.label} on`} name="date" type="date" defaultValue={today} required /><Evidence folder={o.id} needed={stepMoves(w, o)} placeholder={`e.g. ${w.label}, reference number`} /><SubmitButton className="btn acc">Done</SubmitButton></form></Popover>}
                       <Popover label={`Move to ${next}`}><form action={advanceShipment} className="stack"><input type="hidden" name="id" value={o.id} /><input type="hidden" name="status" value={next} /><Back to={here} />
                         <p className="small">{o.file_ref}: {st} → <b>{next}</b></p><Evidence folder={o.id} needed /><SubmitButton className="btn acc">Move file</SubmitButton></form></Popover>
                     </div>}

@@ -52,7 +52,7 @@ begin
       next_action, next_action_owner_id, next_action_due, quoted_amount, estimated_cost)
     values (c_agro, 'Import', 'Sea', 'MEDU0000001', 'MSC', 'MSC SAMPLE', 'NX601A', 'Rotterdam', 'Tema',
       current_date - 6, current_date - 5, 'Animal feed premix', '{2309.90}', 1800, 75000,
-      '40120260000001', p_imp, p_lead, 'Duty paid',
+      '40120260000001', p_imp, p_lead, 'Clearance in Progress',
       'Pay shipping line and collect DO', p_imp, now() + interval '6 hours', 42000, 30500)
     returning id into s1;
   insert into public.containers (shipment_id, container_no, size_type, seal_no, discharge_date, free_days)
@@ -85,7 +85,7 @@ begin
       weight_kg, assigned_officer_id, desk_lead_id, status, next_action, next_action_owner_id,
       next_action_due, delay_reason, quoted_amount, estimated_cost)
     values (c_pharma, 'Import', 'Air', '176-00000001', 'Emirates SkyCargo', 'EK787', 'Mumbai', 'Kotoka (ACC)',
-      current_date + 2, 'Paracetamol tablets', '{3004.90}', 40, 620, p_imp, p_lead, 'Permits & exemptions',
+      current_date + 2, 'Paracetamol tablets', '{3004.90}', 40, 620, p_imp, p_lead, 'Documentation in Progress',
       'Follow up FDA permit', p_imp, now() - interval '4 hours', 'FDA permit not yet issued', 15500, 9200)
     returning id into s2;
   insert into public.documents (shipment_id, doc_type, status) values (s2, 'Permit', 'Missing');
@@ -102,7 +102,7 @@ begin
       packages, weight_kg, declaration_no, assigned_officer_id, status, next_action, next_action_owner_id,
       next_action_due, quoted_amount, estimated_cost)
     values (c_cocoa, 'Export', 'Sea', 'MAEU0000003', 'Maersk', 'MAERSK SAMPLE', '612W', 'Tema', 'Antwerp',
-      current_date + 9, 'Cocoa butter', '{1804.00}', 400, 20000, '40120260000003', p_exp, 'Declared',
+      current_date + 9, 'Cocoa butter', '{1804.00}', 400, 20000, '40120260000003', p_exp, 'Documentation in Progress',
       'Gate in before cut-off', p_exp, now() + interval '2 days', 12000, 8000)
     returning id into s3;
   insert into public.containers (shipment_id, container_no, size_type, seal_no)

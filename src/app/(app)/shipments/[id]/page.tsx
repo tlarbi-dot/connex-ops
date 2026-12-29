@@ -53,7 +53,7 @@ export default async function ShipmentFilePage(props: { params: Promise<{ id: st
   const here = `/shipments/${s.id}?tab=${tab}`;
   const cust = s.customers as { id: string; name: string; risk_rating: string; prepayment_required: boolean; credit_terms_days: number } | null;
   const n = stageNo(s.status);
-  const next = nextStage(s.status);
+  const next = nextStage(s.status, s.service_type);
   const inPort = file.containers.filter((c) => !c.gated_out_at && c.free_time_end);
   const firstEnd = inPort.map((c) => c.free_days_left ?? 99).sort((a, b) => a - b)[0];
   const ft = (settings['thresholds.free_time'] as { amber_days?: number; red_days?: number } | undefined) ?? {};
@@ -79,7 +79,8 @@ export default async function ShipmentFilePage(props: { params: Promise<{ id: st
         actions={<>
           {next && (
             <Popover label={<>Move to {next} <Icon name="right" size={18} /></>} title={`Move to ${next}`} cls="btn acc">
-              <form action={advanceShipment} className="stack">
+              {/* A new form for each status: a kept one would fall back to the first status in the list. */}
+              <form key={s.status} action={advanceShipment} className="stack">
                 <input type="hidden" name="id" value={s.id} /><Back to={here} />
                 <Select label="Move to stage" name="status" options={STAGES.filter((x) => x !== s.status)} defaultValue={next} />
                 <Evidence folder={s.id} needed />

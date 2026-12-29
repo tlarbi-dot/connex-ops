@@ -23,7 +23,7 @@ export async function HistoryTab({ me, file, names }: Ctx) {
         <ul className="tl">{[...file.ms].reverse().map((m) => (
           <li key={m.id}><span className="rail"><i /><b /></span>
             <div className="body"><b>{m.stage}. {m.status_to}</b>
-              <span className="xs muted">{fmtDateTime(m.changed_at)} · {m.changed_by ? names.get(m.changed_by) : 'System'}{m.status_from ? ` · from ${m.status_from}` : ''}</span>
+              <span className="xs muted">{fmtDateTime(m.changed_at)} · {m.changed_by ? names.get(m.changed_by) : 'System'}{m.status_from && m.status_from !== m.status_to ? ` · from ${m.status_from}` : ''}</span>
               {m.note && <span className="small">{m.note}</span>}
               {m.evidence_file_id && <a className="small" href={`/files/${m.evidence_file_id}`} target="_blank" rel="noreferrer">Evidence</a>}</div></li>))}</ul>
       </section>

@@ -8,5 +8,5 @@ type Always = 'id' | 'file_ref' | 'service_type' | 'status' | 'stage' | 'custome
 export type Facts = Omit<Row, Always> & { [K in Always]: NonNullable<Row[K]> };
 
 /** Files the team still works on. Invoiced files only wait to be closed. */
-export const WORKING: Stage[] = STAGES.slice(0, 7);
+export const WORKING: Stage[] = STAGES.slice(0, STAGES.indexOf('Invoiced'));
 export const isWorking = (s: { status: Stage }) => WORKING.includes(s.status);
