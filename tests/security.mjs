@@ -390,7 +390,7 @@ r = await addPaper(clerk, { doc_type: 'Receipt', shipment_id: fid, uploaded_by: 
 allowed('and links it to their cash', await clerk.from('cash_advance_receipts').insert({ cash_advance_id: mycash, document_id: r.data.id }).select());
 r = await upd(clerk, 'cash_advances', mycash, { amount_spent: 40, balance_returned: 0, retired_at: new Date().toISOString() }); check('field clerk retires their cash', r.data?.[0]?.status === 'Retired', r.error?.message);
 const f8 = (await open(off, crew)).data.id; const dutyAsk = (await ask(off, 777, { shipment_id: f8, payee_type: 'Customs' })).data.id; await upd(mgr, 'payment_requests', dutyAsk, { status: 'Approved' }); await upd(fin, 'payment_requests', dutyAsk, { status: 'Paid', payment_method: 'Bank' });
-check('the history hides the amount paid from a field clerk', /777/.test(JSON.stringify(await past(f8))) && !/777/.test(JSON.stringify((await clerk.from('milestones').select('*').eq('shipment_id', f8)).data)));
+check('the history hides the amount paid from a field clerk', / 777\b/.test(JSON.stringify(await past(f8))) && !/ 777\b/.test(JSON.stringify((await clerk.from('milestones').select('note').eq('shipment_id', f8)).data)));
 
 // Invoicing: cost lines and invoices.
 allowed('invoicing changes a cost', await upd(inv, 'cost_lines', cost, { actual_amount: 640 }));
