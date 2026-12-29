@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { requireMe } from '@/lib/auth';
 import { db } from '@/lib/supabase/server';
 import { fmtDate, money } from '@/lib/format';
@@ -7,7 +7,7 @@ import { updateCustomer } from '@/app/actions';
 import { Back } from '@/components/form';
 import { PageHead, Empty, Pill, StageMini } from '@/components/ui';
 import { RateCard } from './RateCard';
-import { canPay } from '@/lib/roles';
+import { canPay, canSeePrices, canWork } from '@/lib/roles';
 import { CustomerFields } from '../CustomerFields';
 import { every, formDefaults, loadSettings, isId, ok } from '@/lib/data';
 import { Table } from '@/components/Table';
@@ -19,6 +19,7 @@ export default async function CustomerPage(props: { params: Promise<{ id: string
   const params = await props.params;
   if (!isId(params.id)) notFound();
   const me = await requireMe();
+  if (!canSeePrices(me.profile.role)) redirect('/customers');
   const sb = db();
   const [{ data: c }, files, settings] = ok(await Promise.all([
     sb.from('customers').select('*').eq('id', params.id).maybeSingle(),
@@ -34,7 +35,7 @@ export default async function CustomerPage(props: { params: Promise<{ id: string
           <Table><thead><tr><th>File</th><th>Cargo</th><th>Stage</th><th>ETA</th><th className="r">Margin</th></tr></thead>
             <tbody>{files.map((f) => <tr key={f.id} className="hover"><td><Link className="mono go" href={`/shipments/${f.id}`}>{f.file_ref}</Link></td><td className="wrap">{f.cargo_description ?? '—'}</td><td><StageMini status={f.status} /> <span className="small">{f.status}</span></td><td>{fmtDate(f.eta)}</td><td className="r">{money(f.margin, f.currency)}</td></tr>)}</tbody></Table>)}</section>
       {canPay(me.profile.role) && <RateCard id={c.id} card={c.rate_card} currency={formDefaults(settings).currency} />}
-      <form action={updateCustomer} className="card pad stack"><input type="hidden" name="id" value={c.id} /><Back to={`/customers/${c.id}`} /><h2>Details</h2><CustomerFields c={c} /><div><SubmitButton className="btn pri">Save customer</SubmitButton></div></form>
+      {canWork(me.profile.role, 'customers') && <form action={updateCustomer} className="card pad stack"><input type="hidden" name="id" value={c.id} /><Back to={`/customers/${c.id}`} /><h2>Details</h2><CustomerFields c={c} /><div><SubmitButton className="btn pri">Save customer</SubmitButton></div></form>}
     </>
   );
 }

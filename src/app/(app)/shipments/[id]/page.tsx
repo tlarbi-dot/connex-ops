@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { requireMe } from '@/lib/auth';
 import { isId, ok, loadStaff, loadSettings } from '@/lib/data';
-import { canLead, isManager } from '@/lib/roles';
+import { canLead, canSeePrices, canWork, isManager } from '@/lib/roles';
 import { STAGES, nextStage, stageNo } from '@/lib/constants';
 import { fmtDate, fmtDateTime, money, relTime, toInputDateTime } from '@/lib/format';
 import { advanceShipment, archiveShipment, updateNextAction } from '@/app/actions';
@@ -44,12 +44,14 @@ export default async function ShipmentFilePage(props: { params: Promise<{ id: st
   const me = await requireMe();
   const f = await loadFile(params.id);
   if (!f.s) notFound();
-  const file = f as FileData;
+  const file = f as FileData, role = me.profile.role, prices = canSeePrices(role);
+  // A Field Clerk has no price tab; what is left there is their own cash.
+  const tabs = prices ? TABS : TABS.filter((t) => t.k !== 'details').map((t) => (t.k === 'money' ? { ...t, label: 'My cash' } : t));
   const s = file.s;
   const [staff, settings] = ok(await Promise.all([loadStaff(), loadSettings()]));
   const names = new Map(staff.map((p) => [p.id, p.full_name]));
   const people = staff.filter((p) => p.active).map((p) => ({ value: p.id, label: p.full_name }));
-  const tab = TABS.some((t) => t.k === one(searchParams.tab)) ? one(searchParams.tab)! : 'steps';
+  const tab = tabs.some((t) => t.k === one(searchParams.tab)) ? one(searchParams.tab)! : 'steps';
   const here = `/shipments/${s.id}?tab=${tab}`;
   const cust = s.customers as { id: string; name: string; risk_rating: string; prepayment_required: boolean; credit_terms_days: number } | null;
   const n = stageNo(s.status);
@@ -67,7 +69,7 @@ export default async function ShipmentFilePage(props: { params: Promise<{ id: st
     <>
       <PageHead mono art={/export/i.test(s.service_type) ? 'vessel' : 'ship'} crumb={<><Link href="/shipments">Shipments</Link> / {s.service_type}</>} title={s.file_ref}
         sub={<div className="row">
-            {cust && <Link href={`/customers/${cust.id}`} className="strong">{cust.name}</Link>}
+            {cust && (prices ? <Link href={`/customers/${cust.id}`} className="strong">{cust.name}</Link> : <b>{cust.name}</b>)}
             <Pill cls={s.status === 'Closed' ? 'ok' : 'info'}>{n} · {s.status}</Pill>
             {s.mode && <Pill cls="mute">{s.mode}</Pill>}
             {cust && cust.risk_rating !== 'Low' && <Pill v={cust.risk_rating}>{cust.risk_rating} risk</Pill>}
@@ -77,7 +79,7 @@ export default async function ShipmentFilePage(props: { params: Promise<{ id: st
             {s.archived && <Pill cls="bad">Archived</Pill>}
           </div>}
         actions={<>
-          {next && (
+          {next && canWork(role, 'open_file') && (
             <Popover label={<>Move to {next} <Icon name="right" size={18} /></>} title={`Move to ${next}`} cls="btn acc">
               {/* A new form for each status: a kept one would fall back to the first status in the list. */}
               <form key={s.status} action={advanceShipment} className="stack">
@@ -104,18 +106,19 @@ export default async function ShipmentFilePage(props: { params: Promise<{ id: st
         <dl className="facts">
           <div><dt>Officer · desk lead</dt><dd><span className={s.assigned_officer_id ? '' : 'late'}>{names.get(s.assigned_officer_id ?? '') ?? 'No officer'}</span> · <span className={s.desk_lead_id ? '' : 'late'}>{names.get(s.desk_lead_id ?? '') ?? 'No desk lead'}</span></dd></div>
           <div><dt>Free time</dt><dd className={firstEnd === undefined ? '' : firstEnd <= (ft.red_days ?? 3) ? 'bad' : firstEnd <= (ft.amber_days ?? 5) ? 'warn' : ''}>{firstEnd === undefined ? (file.containers.length ? 'All out of port' : 'No containers') : firstEnd < 0 ? `${-firstEnd} days on demurrage` : `${firstEnd} ${firstEnd === 1 ? 'day' : 'days'} left · ${inPort.length} in port`}</dd></div>
-          <div><dt>Open payments</dt><dd>{openPays.length ? `${openPays.length} · ${openPays.map((p) => money(p.amount, p.currency)).join(' + ')}` : 'None'}</dd></div>
+          {prices && <div><dt>Open payments</dt><dd>{openPays.length ? `${openPays.length} · ${openPays.map((p) => money(p.amount, p.currency)).join(' + ')}` : 'None'}</dd></div>}
           <div><dt>Documents missing</dt><dd className={missingDocs.length ? 'bad' : ''}>{missingDocs.length ? missingDocs.map((d) => d.doc_type).join(', ') : 'None'}</dd></div>
           <div><dt>Open exceptions</dt><dd className={openExc.length ? 'bad' : ''}>{openExc.length || 'None'}</dd></div>
-          <div><dt>Margin</dt><dd>{money(s.margin, s.currency)}</dd></div>
+          {prices && <div><dt>Margin</dt><dd>{money(s.margin, s.currency)}</dd></div>}
         </dl>
       </section>
 
       <details className="card pad next" open={!s.next_action}>
         <summary><span className="next-line"><span className="muted">Next action</span><b>{s.next_action ?? 'Not set'}</b>
           <span className="small muted">{names.get(s.next_action_owner_id ?? '') ?? 'Nobody'}{s.next_action_due && <> · <span className={s.next_action_due < new Date().toISOString() ? 'late' : ''}>due {fmtDateTime(s.next_action_due)} ({relTime(s.next_action_due)})</span></>}{s.delay_reason && <> · delay: {s.delay_reason}</>}</span></span>
-          <span className="btn sm write">Change</span></summary>
-        <form action={updateNextAction} className="stack">
+          {canWork(role, 'file') && <span className="btn sm write">Change</span>}</summary>
+        {!prices && <p className="small muted">Record your work under Containers, Documents or Transport. The next action moves on by itself.</p>}
+        {prices && <form action={updateNextAction} className="stack">
           <input type="hidden" name="id" value={s.id} /><Back to={here} />
           <div className="form-grid">
             <Field label="What happens next" name="next_action" defaultValue={s.next_action} wide hint={s.next_action_auto ? 'Set by the system from the next step. Type over it to take over' : 'Typed by hand. Clear it and save to let the system set it again'} />
@@ -124,12 +127,12 @@ export default async function ShipmentFilePage(props: { params: Promise<{ id: st
             <Field label="Delay reason (if late)" name="delay_reason" defaultValue={s.delay_reason} />
           </div>
           <div><SubmitButton className="btn pri">Save next action</SubmitButton></div>
-        </form>
+        </form>}
       </details>
 
       <section className="card">
         <Tabs label="File sections" open={tab}>
-          {TABS.map((t) => {
+          {tabs.map((t) => {
             const badge = t.k === 'containers' ? file.containers.length : t.k === 'documents' ? missingDocs.length : t.k === 'money' ? openPays.length : t.k === 'issues' ? openExc.length : t.k === 'activity' ? file.comments.length : 0;
             return <Link key={t.k} href={`/shipments/${s.id}?tab=${t.k}`} className={tab === t.k ? 'on' : ''} aria-current={tab === t.k ? 'page' : undefined}>{t.label}{badge ? <span className="pill mute">{badge}</span> : null}</Link>;
           })}

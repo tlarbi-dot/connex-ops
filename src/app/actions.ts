@@ -6,7 +6,7 @@ import { randomBytes } from 'crypto';
 import { db } from '@/lib/supabase/server';
 import { adminDb } from '@/lib/supabase/admin';
 import { requireMe } from '@/lib/auth';
-import { canPay, canSetLimits, isManager } from '@/lib/roles';
+import { approves, canPay, canSeePrices, canSetLimits, isManager } from '@/lib/roles';
 import { act, backPath, bool, date, dateTime, file, files, friendly, go, num, oneOf, str, type SB } from '@/lib/action';
 import type { Uploaded } from '@/lib/upload';
 import { converter } from '@/lib/metrics';
@@ -196,8 +196,10 @@ export async function bulkUpdate(fd: FormData) {
   if (officer) patch.assigned_officer_id = officer;
   const lead = str(fd, 'bulk_lead');
   if (lead) patch.desk_lead_id = lead;
+  const next = str(fd, 'bulk_next');
+  if (next) patch.next_action_owner_id = next;
   for (const k of ['eta', 'ata', 'trucks_requested_on', 'trucks_received_on'] as const) if (str(fd, 'bulk_field') === k && date(fd, 'bulk_date')) patch[k] = date(fd, 'bulk_date');
-  if (!Object.keys(patch).length) go(backPath(fd, '/shipments'), 'err', 'Choose an officer, a desk lead or a date to set.');
+  if (!Object.keys(patch).length) go(backPath(fd, '/shipments'), 'err', 'Choose an officer, a desk lead, a person for the next action or a date to set.');
   await act(fd, '/shipments', `${ids.length} file${ids.length > 1 ? 's' : ''} updated.`, async (sb) => (await sb.from('shipments').update(patch).in('id', ids)).error);
 }
 
@@ -461,6 +463,7 @@ export async function transportStep(fd: FormData) {
   const me = await requireMe();
   const id = str(fd, 'id')!;
   const status = oneOf(fd, 'status', ENUMS.transport)!;
+  const clerk = !canSeePrices(me.profile.role);
   await act(fd, '/dashboard', `Transport job: ${status}.`, async (sb) => {
     const patch: TablesUpdate<'transport_jobs'> = { status };
     if (status === 'Dispatched' || status === 'In transit') patch.pickup_at = dateTime(fd, 'at') ?? new Date().toISOString();
@@ -468,12 +471,14 @@ export async function transportStep(fd: FormData) {
       patch.delivered_at = dateTime(fd, 'at') ?? new Date().toISOString();
       const f = file(fd, 'pod');
       if (f) {
-        const { data: job } = await sb.from('transport_jobs').select('shipment_id').eq('id', id).single();
-        const r = await saveDocument(sb, job?.shipment_id ?? null, f, 'POD', me.profile.id);
+        // A Field Clerk cannot read the truck (it has a price), so the form says which file it is on; the database checks it.
+        const sid = clerk ? str(fd, 'shipment_id') : (await sb.from('transport_jobs').select('shipment_id').eq('id', id).single()).data?.shipment_id;
+        const r = await saveDocument(sb, sid ?? null, f, 'POD', me.profile.id);
         if (r.error) return r.error;
         patch.pod_doc_id = r.id;
       }
     }
+    if (clerk) return (await sb.rpc('field_truck_step', { p_id: id, p_status: status, p_at: patch.delivered_at ?? patch.pickup_at ?? undefined, p_pod_doc_id: patch.pod_doc_id ?? undefined })).error;
     return (await sb.from('transport_jobs').update(patch).eq('id', id)).error;
   });
 }
@@ -602,7 +607,7 @@ export async function updateLimits(fd: FormData) {
     const { data: s, error } = await sb.from('settings').select('value').eq('key', key).single();
     if (error) return error;
     const limits: Record<string, number | null> = {};
-    for (const r of ENUMS.role) {
+    for (const r of ENUMS.role.filter(approves)) {
       const n = amount(fd, `role_${r}`);
       if (n == null && !bool(fd, `nolimit_${r}`)) return { message: `Enter a number for ${r}, or tick "No limit". Nothing was changed.` };
       limits[r] = bool(fd, `nolimit_${r}`) ? null : n;

@@ -1,6 +1,8 @@
 import 'server-only';
 import { cache } from 'react';
 import { db } from './supabase/server';
+import { getMe } from './auth';
+import { canSeePrices } from './roles';
 import type { Database, Tables } from './database.types';
 import { WORKING, type Facts } from './facts';
 
@@ -59,9 +61,15 @@ export const loadFacts = cache(async (): Promise<Facts[]> =>
 export const loadWorkingFacts = cache(async (): Promise<Facts[]> =>
   (await every((a, b) => db().from('shipment_facts').select('*').in('status', WORKING).order('created_at', { ascending: false }).order('id').range(a, b))) as unknown as Facts[]);
 
+/** A Field Clerk cannot read the tables that hold prices. The database gives them the same rows without the amounts. */
+export const noPrices = cache(async () => { const role = (await getMe())?.profile?.role; return !!role && !canSeePrices(role); });
+
 /** File numbers for the choices in forms, newest first. */
-export const loadRefs = cache(async (open = false) =>
-  every((a, b) => { const q = db().from('shipments').select('id, file_ref').eq('archived', false); return (open ? q.neq('status', 'Closed') : q).order('created_at', { ascending: false }).order('id').range(a, b); }));
+export const loadRefs = cache(async (open = false) => {
+  // The view leaves archived files out and holds no amounts for a Field Clerk.
+  if (await noPrices()) return (await loadFacts()).filter((s) => !open || s.status !== 'Closed').map((s) => ({ id: s.id, file_ref: s.file_ref }));
+  return every((a, b) => { const q = db().from('shipments').select('id, file_ref').eq('archived', false); return (open ? q.neq('status', 'Closed') : q).order('created_at', { ascending: false }).order('id').range(a, b); });
+});
 
 /** What a new file starts with, from Limits & thresholds. */
 export const formDefaults = (settings: Record<string, unknown>) => {
@@ -83,7 +91,8 @@ export const loadSteps = cache(async (): Promise<Tables<'work_steps'>[]> => {
 });
 
 export const loadCustomers = cache(async () => {
-  return every((a, b) => db().from('customers').select('id, name').eq('archived', false).order('name').order('id').range(a, b));
+  const hide = await noPrices();
+  return every((a, b) => (hide ? db().rpc('field_customers').select('id, name') : db().from('customers').select('id, name')).eq('archived', false).order('name').order('id').range(a, b));
 });
 
 /** How urgent an open file is: lower sorts first. */

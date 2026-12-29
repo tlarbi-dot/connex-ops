@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { Suspense } from 'react';
 import { Icon, Logo } from './Icon';
 import { logout } from '@/app/actions';
-import { isManager, canSeeFinance, canWrite } from '@/lib/roles';
+import { isManager, canSeeFinance, canSeePrices, canWork } from '@/lib/roles';
 import type { Profile } from '@/lib/auth';
 import { Avatar } from './ui';
 import { NavLink } from './NavLink';
@@ -20,9 +20,9 @@ export function Sidebar({ me, counts }: { me: Profile; counts: NavCounts }) {
   const brand = <Link href="/dashboard" className="brand" aria-label="CONNEX Operations Platform, Command Center"><Logo /><span><b>CONNEX</b><span>Operations Platform</span></span></Link>;
   return (
     <Suspense>
-      <Menu write={canWrite(me.role)} red={counts.red} toApprove={counts.toApprove}>
+      <Menu write={canWork(me.role, 'open_file')} prices={canSeePrices(me.role)} red={counts.red} toApprove={counts.toApprove}>
         {brand}
-        {canWrite(me.role) && <NavLink href="/shipments/new" className="side-cta"><Icon name="plus" size={18} /><span className="lb">Open new file</span></NavLink>}
+        {canWork(me.role, 'open_file') && <NavLink href="/shipments/new" className="side-cta"><Icon name="plus" size={18} /><span className="lb">Open new file</span></NavLink>}
         <div className="nav-group">
           <span className="nav-label">Overview</span>
           {item('/dashboard', 'dash', 'Command Center', counts.red, true)}
@@ -32,14 +32,14 @@ export function Sidebar({ me, counts }: { me: Profile; counts: NavCounts }) {
         </div>
         <div className="nav-group">
           <span className="nav-label">Operations</span>
-          {canWrite(me.role) && item('/intake', 'upload', 'Drop a folder')}
+          {canWork(me.role, 'open_file') && item('/intake', 'upload', 'Drop a folder')}
           {item('/shipments', 'ship', 'Shipments', counts.open)}
           {item('/shipments?view=mine', 'tasks', 'My files', counts.mine)}
-          {item('/payments', 'pay', 'Payments', counts.toApprove, true)}
+          {canSeePrices(me.role) && item('/payments', 'pay', 'Payments', counts.toApprove, true)}
           {item('/cash', 'cash', 'Cash advances')}
           {item('/exceptions', 'alert', 'Exceptions & actions', counts.exceptions)}
           {item('/warehouse', 'warehouse', 'Warehouse')}
-          {item('/customers', 'clients', 'Customers')}
+          {canSeePrices(me.role) && item('/customers', 'clients', 'Customers')}
           {item('/reports/weekly', 'report', 'Weekly report')}
         </div>
         {isManager(me.role) && (

@@ -16,6 +16,34 @@ export const canSeeFinance = (r?: Role | null) => canPay(r) || r === 'Viewer';
 export const canReject = (r?: Role | null) => !!r && (r === 'Desk Lead' || MONEY.includes(r));
 export const canWrite = (r?: Role | null) => !!r && r !== 'Viewer';
 
+/** What the support team and invoicing may work on. Every other role that can write works on everything, as before. */
+const AREAS: Partial<Record<Role, string[]>> = {
+  'Documentation Officer': ['file', 'papers', 'check_papers'],
+  'Customer Service Officer': ['file', 'papers', 'customers'],
+  'Field Clerk': ['papers', 'field'],
+  'Invoicing Officer': ['file', 'costs', 'invoices'],
+};
+export type Area = 'open_file' | 'file' | 'papers' | 'check_papers' | 'customers' | 'field' | 'costs' | 'invoices' | 'payments' | 'cash';
+/** The same list as can_work() in the database. */
+export const canWork = (r: Role | null | undefined, area: Area) =>
+  canWrite(r) && !(r === 'Support Team Leader' && area === 'invoices') && (AREAS[r!]?.includes(area) ?? true);
+/** Prices, margin, payments and invoices are hidden from Field Clerks. */
+export const canSeePrices = (r?: Role | null) => !!r && r !== 'Field Clerk';
+/** Money received from customers is for finance and managers, not for the person who writes the invoice. */
+export const canReceive = (r?: Role | null) => canWork(r, 'invoices') && r !== 'Invoicing Officer';
+/** Roles that never approve, so they have no limit to set. */
+export const approves = (r: Role) => r !== 'Support Team Leader' && !(r in AREAS);
+
+const DOC_PARTS = ['mode', 'bl_or_awb_no', 'shipping_line_or_airline', 'vessel_or_flight', 'voyage', 'port_of_loading', 'port_of_discharge', 'eta', 'etd',
+  'cargo_description', 'hs_codes', 'packages', 'weight_kg', 'shipper', 'container_spec', 'regime',
+  'permit_agencies', 'permits_applied_on', 'permits_approved_on', 'permit_status', 'exemption_applied_on', 'exemption_approved_on', 'exemption_status',
+  'declaration_no', 'boe_submitted_on', 'boe_assessed_on', 'boe_status'];
+const PARTS: Partial<Record<Role, string[]>> = {
+  'Documentation Officer': DOC_PARTS, 'Customer Service Officer': [], 'Field Clerk': [], 'Invoicing Officer': ['invoiced_at', 'invoice_sent_on'],
+};
+/** May this role fill in this box of a file? The same list as private.file_parts() in the database. */
+export const canFill = (r: Role | null | undefined, column: string) => canWrite(r) && (PARTS[r!]?.includes(column) ?? true);
+
 /** Largest amount (GHS) a role may approve for a decision; null = no limit. */
 export function limitFor(settings: Record<string, unknown>, key: string, role: Role): number | null {
   const limits = (settings[key] as { limits?: Record<string, number | null> } | undefined)?.limits ?? {};

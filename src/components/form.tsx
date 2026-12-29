@@ -16,13 +16,13 @@ export function Field({ label, name, type = 'text', defaultValue, required, plac
   );
 }
 
-export function Select({ label, name, options, defaultValue, blank, required, wide }: {
-  label: string; name: string; options: readonly Opt[]; defaultValue?: string | null; blank?: string; required?: boolean; wide?: boolean;
+export function Select({ label, name, options, defaultValue, blank, required, wide, disabled }: {
+  label: string; name: string; options: readonly Opt[]; defaultValue?: string | null; blank?: string; required?: boolean; wide?: boolean; disabled?: boolean;
 }) {
   return (
     <label className={`fld ${wide ? 'wide' : ''}`}>
       <span>{label}{required && <span className="late" title="Must be filled in"> *</span>}</span>
-      <select name={name} defaultValue={defaultValue ?? ''} required={required}>
+      <select name={name} defaultValue={defaultValue ?? ''} required={required} disabled={disabled}>
         {blank !== undefined && <option value="">{blank}</option>}
         {options.map((o) => { const x = ov(o); return <option key={x.value} value={x.value}>{x.label}</option>; })}
       </select>

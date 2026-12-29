@@ -5,18 +5,20 @@ import { Field, Select, Check, Popover, Back } from '@/components/form';
 import { FileField } from '@/components/FileField';
 import { Empty, Pill } from '@/components/ui';
 import { PaymentActions, CashActions, InvoiceActions } from '@/components/MoneyActions';
+import { canSeePrices, canWork } from '@/lib/roles';
 import type { Ctx } from './data';
 import { Table } from '@/components/Table';
 import { SubmitButton } from '@/components/SubmitButton';
 
 export function MoneyTab({ me, file, names, people, here, settings }: Ctx) {
   const s = file.s;
-  const role = me.profile.role;
+  const role = me.profile.role, clerk = !canSeePrices(role);
+  const only = (area: 'payments' | 'costs' | 'invoices') => `stack ${canWork(role, area) ? '' : 'readonly'}`;
   const variance = Number(settings['cost_variance_pct'] ?? 10);
   const docs = file.docs.filter((d) => d.file_path).map((d) => ({ value: d.id, label: d.doc_type }));
   return (
     <>
-      <section className="stack">
+      {!clerk && <section className={only('payments')}>
         <h2>Payment requests</h2>
         {file.pays.length === 0 ? <Empty icon="pay">No payments requested on this file.</Empty> : (
           <Table>
@@ -51,10 +53,10 @@ export function MoneyTab({ me, file, names, people, here, settings }: Ctx) {
             <div className="row"><SubmitButton className="btn acc" name="submit" value="yes">Submit for approval</SubmitButton><SubmitButton className="btn" name="submit" value="no">Save as draft</SubmitButton></div>
           </form>
         </details>
-      </section>
+      </section>}
 
       <section className="stack">
-        <h2>Cash advances to officers</h2>
+        <h2>{clerk ? 'My cash advances on this file' : 'Cash advances to officers'}</h2>
         {file.cash.length === 0 ? <p className="small muted">None on this file.</p> : (
           <Table>
             <thead><tr><th>Officer</th><th>Purpose</th><th className="r">Amount</th><th>Status</th><th>Retire by</th><th className="r">Spent / returned</th><th /></tr></thead>
@@ -68,18 +70,18 @@ export function MoneyTab({ me, file, names, people, here, settings }: Ctx) {
               </tr>))}</tbody>
           </Table>
         )}
-        <Popover label="Request cash" cls="btn">
+        {(canWork(role, 'cash') || clerk) && <Popover label="Request cash" cls="btn">
           <form action={requestCash} className="stack">
             <input type="hidden" name="shipment_id" value={s.id} /><Back to={here} />
-            <Select label="Officer" name="officer_id" options={people} defaultValue={me.profile.id} />
+            {!clerk && <Select label="Officer" name="officer_id" options={people} defaultValue={me.profile.id} />}
             <Field label="Amount (GHS)" name="amount" type="number" min="0" required />
             <Field label="Purpose" name="purpose" required />
             <SubmitButton className="btn acc">Request</SubmitButton>
           </form>
-        </Popover>
+        </Popover>}
       </section>
 
-      <section className="stack">
+      {!clerk && <section className={only('costs')}>
         <h2>Costs against estimate</h2>
         {file.costs.length > 0 && (
           <Table>
@@ -108,9 +110,9 @@ export function MoneyTab({ me, file, names, people, here, settings }: Ctx) {
           <Check label="Bill to customer" name="billable_to_customer" defaultChecked />
           <SubmitButton className="btn pri">Add cost</SubmitButton>
         </form>
-      </section>
+      </section>}
 
-      <section className="stack">
+      {!clerk && <section className={only('invoices')}>
         <h2>Customer invoices</h2>
         {file.invoices.length > 0 && (
           <Table>
@@ -119,7 +121,7 @@ export function MoneyTab({ me, file, names, people, here, settings }: Ctx) {
               <tr key={i.id}>
                 <td className="mono">{i.invoice_no}</td><td>{fmtDate(i.invoice_date)}</td><td>{fmtDate(i.due_date)}</td>
                 <td className="r">{money(i.amount, i.currency)}</td><td className="r">{money(i.amount_paid, i.currency)}</td>
-                <td><Pill v={i.status} /></td><td><InvoiceActions i={i} back={here} /></td>
+                <td><Pill v={i.status} /></td><td><InvoiceActions i={i} role={role} back={here} /></td>
               </tr>))}</tbody>
           </Table>)}
         <form action={addInvoice} className="card sunk pad row end">
@@ -132,7 +134,7 @@ export function MoneyTab({ me, file, names, people, here, settings }: Ctx) {
           <SubmitButton className="btn pri" name="issue" value="yes">Issue invoice</SubmitButton>
           <SubmitButton className="btn" name="issue" value="no">Save draft</SubmitButton>
         </form>
-      </section>
+      </section>}
     </>
   );
 }

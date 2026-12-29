@@ -7,13 +7,14 @@ import { addMovement } from '@/app/actions';
 import { Back, Field, Popover, Select } from '@/components/form';
 import { FileField } from '@/components/FileField';
 import { PageHead, Empty } from '@/components/ui';
+import { canWork } from '@/lib/roles';
 import { Table } from '@/components/Table';
 import { SubmitButton } from '@/components/SubmitButton';
 
 export const metadata = { title: 'Warehouse' };
 
 export default async function WarehousePage() {
-  await requireMe();
+  const { profile } = await requireMe();
   const sb = db();
   const [stock, { data: moves }, files, customers, names] = ok(await Promise.all([
     every((a, b) => sb.from('warehouse_stock').select('*').order('customer_name').order('item_key').order('unit').range(a, b)),
@@ -24,7 +25,7 @@ export default async function WarehousePage() {
   return (
     <>
       <PageHead art="warehouse" title="Warehouse" sub="Stock is worked out from receipts, dispatches and adjustments."
-        actions={<Popover label="Record a movement" cls="btn acc"><form action={addMovement} className="stack"><Back to="/warehouse" />
+        actions={canWork(profile.role, 'field') && <Popover label="Record a movement" cls="btn acc"><form action={addMovement} className="stack"><Back to="/warehouse" />
           <Select label="Movement" name="movement_type" options={ENUMS.movement} defaultValue="Receipt" /><Select label="Customer" name="customer_id" options={customers.map((c) => ({ value: c.id, label: c.name }))} blank="Choose…" required />
           <Select label="File" name="shipment_id" options={files.map((f) => ({ value: f.id, label: f.file_ref }))} blank="None" /><Field label="Item" name="item" required />
           <Field label="Quantity" name="quantity" type="number" required hint="Use a minus only for adjustments" /><Field label="Unit" name="unit" defaultValue="pcs" /><Field label="Location" name="location" /><Field label="Condition" name="condition_notes" />

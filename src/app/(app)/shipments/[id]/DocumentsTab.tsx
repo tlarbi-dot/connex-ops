@@ -5,6 +5,7 @@ import { Field, Select, Check, Popover, Back } from '@/components/form';
 import Link from 'next/link';
 import { FileField } from '@/components/FileField';
 import { Empty, Pill } from '@/components/ui';
+import { canWork } from '@/lib/roles';
 import type { Ctx } from './data';
 import { Table } from '@/components/Table';
 import { SubmitButton } from '@/components/SubmitButton';
@@ -12,10 +13,11 @@ import { SubmitButton } from '@/components/SubmitButton';
 const CHECKLIST = ['Original BL / AWB', 'Commercial invoice', 'Packing list', 'Permits and exemptions', 'Declaration copy', 'Assessment and duty receipt'];
 
 export function DocumentsTab({ me, file, names, people, here }: Ctx) {
+  const role = me.profile.role, check = canWork(role, 'check_papers');
   const holder = new Map(file.custody.filter((c) => !c.returned_at).map((c) => [c.document_id, c]));
   return (
     <>
-      <div className="row between write"><p className="small muted">Got several papers? Drop them all at once: the system sorts and reads them.</p><Link className="btn acc" href={`/intake?file=${file.s.id}`}>Drop papers for this file</Link></div>
+      {canWork(role, 'open_file') && <div className="row between write"><p className="small muted">Got several papers? Drop them all at once: the system sorts and reads them.</p><Link className="btn acc" href={`/intake?file=${file.s.id}`}>Drop papers for this file</Link></div>}
       {file.docs.length === 0 ? <Empty icon="file">No documents yet. Add the ones you expect, even before they arrive, so missing papers show up.</Empty> : (
         <Table>
           <thead><tr><th>Document</th><th>Status</th><th>Received</th><th>File</th><th>Who has the original</th><th /></tr></thead>
@@ -26,7 +28,7 @@ export function DocumentsTab({ me, file, names, people, here }: Ctx) {
                 <td><b>{d.doc_type}</b> {d.is_original && <span className="pill info">Original</span>}</td>
                 <td><Pill v={d.status} />{d.rejection_reason && <div className="xs late">{d.rejection_reason}</div>}</td>
                 <td className="small">{fmtDateTime(d.received_at)}{d.uploaded_by && <div className="xs muted">{names.get(d.uploaded_by)}</div>}</td>
-                <td>{d.file_path ? <a href={`/files/${d.id}`} target="_blank" rel="noreferrer" title={d.file_name ?? undefined}>Open</a> : (
+                <td>{d.file_path ? <a href={`/files/${d.id}`} target="_blank" rel="noreferrer" title={d.file_name ?? undefined}>Open</a> : canWork(role, 'papers') && (
                   <Popover label="Attach">
                     <form action={attachFile} className="stack">
                       <input type="hidden" name="id" value={d.id} /><Back to={here} />
@@ -35,10 +37,10 @@ export function DocumentsTab({ me, file, names, people, here }: Ctx) {
                     </form>
                   </Popover>)}</td>
                 <td className="small">{h ? <><b>{names.get(h.taken_by)}</b> · {relTime(h.taken_at)}<div className="xs muted">{h.purpose}</div></> : d.is_original ? <span className="muted">In the office</span> : '—'}</td>
-                <td><div className="actions-cell">
-                  {d.status !== 'Verified' && d.status !== 'Missing' && (
+                <td><div className={`actions-cell ${canWork(role, 'papers') ? '' : 'readonly'}`}>
+                  {check && d.status !== 'Verified' && d.status !== 'Missing' && (
                     <form action={setDocumentStatus}><input type="hidden" name="id" value={d.id} /><input type="hidden" name="status" value="Verified" /><Back to={here} /><SubmitButton className="btn sm">Verify</SubmitButton></form>)}
-                  {d.status !== 'Rejected' && d.status !== 'Missing' && (
+                  {check && d.status !== 'Rejected' && d.status !== 'Missing' && (
                     <Popover label="Reject">
                       <form action={setDocumentStatus} className="stack">
                         <input type="hidden" name="id" value={d.id} /><input type="hidden" name="status" value="Rejected" /><Back to={here} />
@@ -94,7 +96,7 @@ export function DocumentsTab({ me, file, names, people, here }: Ctx) {
             })}</tbody>
           </Table>
         )}
-        <details className="card pad">
+        {canWork(role, 'papers') && <details className="card pad">
           <summary>Hand this file to another desk</summary>
           <form action={createHandover} className="stack">
             <input type="hidden" name="shipment_id" value={file.s.id} /><Back to={here} />
@@ -110,7 +112,7 @@ export function DocumentsTab({ me, file, names, people, here }: Ctx) {
             <Field label="Anything else missing" name="missing_items" />
             <div><SubmitButton className="btn pri">Record handover</SubmitButton></div>
           </form>
-        </details>
+        </details>}
       </section>
     </>
   );

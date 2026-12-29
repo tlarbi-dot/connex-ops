@@ -1,12 +1,24 @@
 import 'server-only';
 import { db } from '@/lib/supabase/server';
 import type { Me, Profile } from '@/lib/auth';
-import { invoiceStatus, cashStatus, loadSteps, ok } from '@/lib/data';
+import { invoiceStatus, cashStatus, loadSteps, noPrices, ok } from '@/lib/data';
+
+const CUSTOMER = 'id, name, risk_rating, prepayment_required, credit_terms_days';
+
+/** The file for a Field Clerk: the same row and customer, without the amounts. */
+async function withoutPrices(id: string) {
+  const sb = db();
+  const s = await sb.rpc('field_files', { p_id: id }).maybeSingle();
+  if (s.error || !s.data) return { data: null, error: s.error };
+  const c = await sb.rpc('field_customers', { p_id: s.data.customer_id }).select(CUSTOMER).maybeSingle();
+  return { data: { ...s.data, customers: c.data }, error: c.error };
+}
+const withPrices = (id: string) => db().from('shipments').select('*, customers(id, name, risk_rating, prepayment_required, credit_terms_days)').eq('id', id).maybeSingle();
 
 export async function loadFile(id: string) {
-  const sb = db();
+  const sb = db(), hide = await noPrices();
   const [s, containers, docs, custody, handovers, pays, cash, costs, invoices, jobs, moves, excs, ms, steps, comments, workSteps] = ok(await Promise.all([
-    sb.from('shipments').select('*, customers(id, name, risk_rating, prepayment_required, credit_terms_days)').eq('id', id).maybeSingle(),
+    hide ? withoutPrices(id) : withPrices(id),
     sb.from('container_status').select('*').eq('shipment_id', id).order('container_no'),
     sb.from('documents').select('*').eq('shipment_id', id).eq('archived', false).order('created_at'),
     sb.from('document_custody').select('*, documents!inner(shipment_id)').eq('documents.shipment_id', id).eq('archived', false).order('taken_at', { ascending: false }),
@@ -15,7 +27,7 @@ export async function loadFile(id: string) {
     sb.from('cash_advances').select('*').eq('shipment_id', id).eq('archived', false).order('created_at'),
     sb.from('cost_lines').select('*').eq('shipment_id', id).eq('archived', false).order('created_at'),
     sb.from('invoices').select('*').eq('shipment_id', id).eq('archived', false).order('invoice_date'),
-    sb.from('transport_jobs').select('*').eq('shipment_id', id).eq('archived', false).order('created_at'),
+    (hide ? sb.rpc('field_trucks', { p_shipment_id: id }) : sb.from('transport_jobs').select('*').eq('shipment_id', id)).eq('archived', false).order('created_at'),
     sb.from('warehouse_movements').select('*').eq('shipment_id', id).eq('archived', false).order('moved_at', { ascending: false }),
     sb.from('exceptions').select('*').eq('shipment_id', id).eq('archived', false).order('created_at', { ascending: false }),
     sb.from('milestones').select('*').eq('shipment_id', id).order('changed_at'),

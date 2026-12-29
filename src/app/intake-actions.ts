@@ -1,7 +1,7 @@
 'use server';
 import { requireMe } from '@/lib/auth';
 import { friendly } from '@/lib/action';
-import { canWrite } from '@/lib/roles';
+import { canWork } from '@/lib/roles';
 import { db } from '@/lib/supabase/server';
 import type { Json } from '@/lib/database.types';
 import { ENUMS } from '@/lib/constants';
@@ -79,7 +79,7 @@ export type Saved = { id: string; file_ref: string; documents: number; already_t
 /** Saves one checked group: the file, its containers, its papers and the draft payment all together, or nothing. */
 export async function saveIntake(p: SavePayload): Promise<{ saved?: Saved; error?: string }> {
   const me = await requireMe();
-  if (!canWrite(me.profile.role)) return { error: 'Your role can view but not change.' };
+  if (!canWork(me.profile.role, 'open_file')) return { error: 'Your role cannot open files. Add papers in the Documents part of a file.' };
   if (p.documents.some((d) => !(ENUMS.docType as readonly string[]).includes(d.doc_type) || (d.file_path !== null && !/^intake\/[0-9a-f-]{36}-[\w.\-]+$/.test(d.file_path)))) return { error: 'One of the papers was not uploaded properly. Try again.' };
   if (p.documents.some((d) => d.file_path === null && !d.sha256)) return { error: 'One of the papers was not uploaded properly. Try again.' };
   const file: Record<string, Json> = {};

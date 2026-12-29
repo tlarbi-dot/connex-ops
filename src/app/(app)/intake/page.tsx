@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation';
 import { requireMe } from '@/lib/auth';
 import { db } from '@/lib/supabase/server';
 import { every, isId, loadStaff, ok } from '@/lib/data';
-import { canLead, canWrite } from '@/lib/roles';
+import { canLead, canWork } from '@/lib/roles';
 import { PageHead, one, type SP } from '@/components/ui';
 import { Intake } from './Intake';
 
@@ -12,7 +12,7 @@ export const metadata = { title: 'Drop a folder' };
 export default async function IntakePage(props: { searchParams: Promise<SP> }) {
   const searchParams = await props.searchParams;
   const me = await requireMe();
-  if (!canWrite(me.profile.role)) redirect('/shipments');
+  if (!canWork(me.profile.role, 'open_file')) redirect('/shipments');
   const id = one(searchParams.file) ?? '';
   const [customers, staff, { data: fixed }] = ok(await Promise.all([
     every((a, b) => db().from('customers').select('id, name, aliases').eq('archived', false).order('name').order('id').range(a, b)), loadStaff(),

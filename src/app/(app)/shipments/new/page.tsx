@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { requireMe } from '@/lib/auth';
-import { canLead, canWrite } from '@/lib/roles';
+import { canLead, canWork } from '@/lib/roles';
 import { formDefaults, loadSettings, ok, loadCustomers, loadStaff } from '@/lib/data';
 import { createShipment } from '@/app/actions';
 import { ENUMS, CURRENCIES } from '@/lib/constants';
@@ -14,7 +14,7 @@ export const metadata = { title: 'Open new file' };
 
 export default async function NewShipmentPage() {
   const me = await requireMe();
-  if (!canWrite(me.profile.role)) redirect('/shipments');
+  if (!canWork(me.profile.role, 'open_file')) redirect('/shipments');
   const [customers, staff, settings] = ok(await Promise.all([loadCustomers(), loadStaff(), loadSettings()]));
   const start = formDefaults(settings);
   const people = staff.filter((s) => s.active).map((s) => ({ value: s.id, label: `${s.full_name}${s.desk ? ` · ${s.desk}` : ''}` }));

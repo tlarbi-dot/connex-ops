@@ -1,7 +1,7 @@
 import { paymentStep, cashStep, invoiceStep } from '@/app/actions';
 import { Field, Popover, Back } from './form';
 import { FileField } from './FileField';
-import { canPay, canReject, limitFor, type Role } from '@/lib/roles';
+import { canPay, canReceive, canReject, canWork, limitFor, type Role } from '@/lib/roles';
 import type { Tables } from '@/lib/database.types';
 import { SubmitButton } from '@/components/SubmitButton';
 
@@ -19,7 +19,7 @@ export function PaymentActions({ p, meId, role, settings, back }: { p: PR; meId:
   const within = limit === null || p.amount * (rates[p.currency] ?? Infinity) <= limit;
   return (
     <div className="actions-cell">
-      {p.status === 'Draft' && <form action={paymentStep}><Hidden id={p.id} step="submit" back={back} /><SubmitButton className="btn sm pri">Submit</SubmitButton></form>}
+      {p.status === 'Draft' && canWork(role, 'payments') && <form action={paymentStep}><Hidden id={p.id} step="submit" back={back} /><SubmitButton className="btn sm pri">Submit</SubmitButton></form>}
       {p.status === 'Submitted' && !mine && within && (limit === null || limit > 0) && (
         <form action={paymentStep}><Hidden id={p.id} step="approve" back={back} /><SubmitButton className="btn sm acc">Approve</SubmitButton></form>)}
       {p.status === 'Submitted' && !mine && !within && (limit ?? 0) > 0 && <span className="xs muted" title="Above your approval limit">Above your limit</span>}
@@ -37,7 +37,7 @@ export function PaymentActions({ p, meId, role, settings, back }: { p: PR; meId:
             <Field label="Paid by (method)" name="payment_method" placeholder="Bank transfer, mobile money, cheque no." required />
             <SubmitButton className="btn acc">Mark paid</SubmitButton></form>
         </Popover>)}
-      {p.status === 'Paid' && (
+      {p.status === 'Paid' && canWork(role, 'payments') && (
         <Popover label="Add receipt">
           <form action={paymentStep} className="stack"><Hidden id={p.id} step="receipt" back={back} />
             <FileField label="Receipt file" name="receipt" required />
@@ -67,11 +67,11 @@ export function CashActions({ c, meId, role, settings, back }: { c: CA; meId: st
   );
 }
 
-export function InvoiceActions({ i, back }: { i: Pick<Tables<'invoices'>, 'id' | 'status' | 'amount' | 'amount_paid'>; back: string }) {
+export function InvoiceActions({ i, role, back }: { role: Role; i: Pick<Tables<'invoices'>, 'id' | 'status' | 'amount' | 'amount_paid'>; back: string }) {
   return (
     <div className="actions-cell">
-      {i.status === 'Draft' && <form action={invoiceStep}><Hidden id={i.id} step="issue" back={back} /><SubmitButton className="btn sm pri">Issue</SubmitButton></form>}
-      {['Issued', 'Part-paid', 'Overdue'].includes(i.status) && (
+      {i.status === 'Draft' && canWork(role, 'invoices') && <form action={invoiceStep}><Hidden id={i.id} step="issue" back={back} /><SubmitButton className="btn sm pri">Issue</SubmitButton></form>}
+      {['Issued', 'Part-paid', 'Overdue'].includes(i.status) && canReceive(role) && (
         <Popover label="Payment received">
           <form action={invoiceStep} className="stack"><Hidden id={i.id} step="pay" back={back} />
             <Field label="Amount received" name="amount" type="number" min="0" defaultValue={i.amount - i.amount_paid} required />

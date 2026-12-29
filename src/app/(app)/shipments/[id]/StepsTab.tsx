@@ -5,6 +5,7 @@ import { Back, Field, Popover, Select } from '@/components/form';
 import { Evidence } from '@/components/Evidence';
 import { Icon } from '@/components/Icon';
 import { Pill } from '@/components/ui';
+import { canFill, canWork } from '@/lib/roles';
 import type { Ctx } from './data';
 import { Table } from '@/components/Table';
 import { SubmitButton } from '@/components/SubmitButton';
@@ -12,7 +13,8 @@ import { SubmitButton } from '@/components/SubmitButton';
 const took = (a: string, b: string) => { const h = (Date.parse(b) - Date.parse(a)) / 3.6e6; return h < 1 ? `${Math.max(1, Math.round(h * 60))} min` : h < 48 ? `${Math.round(h)} h` : `${Math.round(h / 24)} days`; };
 
 /** The working steps of this file: what is done, by whom, how long it took and what comes next. */
-export function StepsTab({ file, names, here }: Ctx) {
+export function StepsTab({ me, file, names, here }: Ctx) {
+  const role = me.profile.role;
   const s = file.s;
   const row = new Map(file.steps.map((x) => [x.step, x]));
   const steps = file.workSteps.filter((w) => w.services.includes(s.service_type));
@@ -46,7 +48,8 @@ export function StepsTab({ file, names, here }: Ctx) {
               <td>{d ? <b>{fmtDate(d)}</b> : r?.skipped ? <Pill cls="mute">Not needed</Pill> : '—'}</td>
               <td className="small">{d && r?.completed_at ? <>{fmtDateTime(r.completed_at)}<div className="xs muted">{names.get(r.completed_by ?? '') ?? 'System'}</div>{r.note && <div className="xs clip" title={r.note}>{r.note}</div>}</> : '—'}</td>
               <td className="small">{d && r?.started_at && r.completed_at ? took(r.started_at, r.completed_at) : !d && r?.started_at ? <span className="pill info">Running {took(r.started_at, new Date().toISOString())}</span> : '—'}</td>
-              <td><div className="actions-cell">
+              {/* Each role records its own steps; the read-only viewer's buttons are hidden by the page. */}
+              <td><div className={`actions-cell ${canFill(role, w.date_column) ? '' : 'readonly'}`}>
                 {!d && !r?.skipped && !r?.started_at && <form action={stepAction}>{act(w.key, 'start')}<SubmitButton className="btn sm">Start</SubmitButton></form>}
                 {!d && <Popover label="Done" cls={i === nowAt ? 'btn sm acc' : 'btn sm'}><form action={stepAction} className="stack">{act(w.key, 'done')}<Field label={`${w.label} on`} name="date" type="date" defaultValue={today} required /><Evidence folder={s.id} needed={stepMoves(w, s, row.get('duty_paid')?.skipped)} placeholder={`e.g. ${w.label}, reference number`} /><SubmitButton className="btn acc">Save step</SubmitButton></form></Popover>}
                 {!d && w.optional && !r?.skipped && <form action={stepAction}>{act(w.key, 'skip')}<SubmitButton className="btn sm">Not needed</SubmitButton></form>}
@@ -55,12 +58,12 @@ export function StepsTab({ file, names, here }: Ctx) {
             </tr>);
         })}</tbody>
       </Table>
-      <form action={setWaiting} className="card sunk pad stack">
+      {canWork(role, 'file') && <form action={setWaiting} className="card sunk pad stack">
         <input type="hidden" name="id" value={s.id} /><Back to={here} />
         <div className="row between"><h3>Is this file waiting on someone?</h3>{s.waiting_on && s.blocked_at && <Pill cls="warn">Waiting on {s.waiting_on.toLowerCase()} since {relTime(s.blocked_at)}</Pill>}</div>
         <div className="form-grid"><Select label="Waiting on" name="waiting_on" options={WAITING_ON} defaultValue={s.waiting_on} blank="Nobody" /><Field label="Why" name="blocked_reason" defaultValue={s.blocked_reason} placeholder="e.g. Customer has not paid the duty" /></div>
         <div><SubmitButton className="btn pri">Save</SubmitButton></div>
-      </form>
+      </form>}
     </>
   );
 }

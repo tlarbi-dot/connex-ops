@@ -2,7 +2,7 @@ import { stageNo } from './constants';
 import { isWorking, type Facts } from './facts';
 import { days, evaluate, type Targets } from './sla';
 
-export interface ListParams { view?: string; q?: string; status?: string; service?: string; customer?: string; line?: string; officer?: string; sla?: string }
+export interface ListParams { view?: string; q?: string; status?: string; service?: string; customer?: string; line?: string; officer?: string; next?: string; sla?: string }
 
 export const VIEWS = [
   { k: 'mine', label: 'My files' },
@@ -50,7 +50,8 @@ export function applyFilters(rows: Facts[], p: ListParams, cfg: Targets, me: str
     && (!q || [s.file_ref, s.register_no, s.bl_or_awb_no, s.declaration_no, s.customer_name, s.vessel_or_flight, s.cargo_description, s.shipper, s.container_spec, ...(s.container_nos ?? [])].some((v) => v && compact(v).includes(q)))
     && (!p.status || s.status === p.status) && (!p.service || s.service_type === p.service)
     && (!p.customer || s.customer_id === p.customer) && (!p.line || s.shipping_line_or_airline === p.line)
-    && (!p.officer || (p.officer === 'none' ? !s.assigned_officer_id : s.assigned_officer_id === p.officer)));
+    && (!p.officer || (p.officer === 'none' ? !s.assigned_officer_id : s.assigned_officer_id === p.officer))
+    && (!p.next || s.next_action_owner_id === p.next));
   const scored = out.map((s) => ({ s, f: evaluate(s, cfg, now) })).filter(({ f }) =>
     !p.sla || (p.sla === 'bad' ? f.some((x) => x.severity === 'bad') : p.sla === 'warn' ? f.length > 0 && f.every((x) => x.severity === 'warn') : f.length === 0));
   if (p.view === 'arriving') return scored.map((x) => x.s).sort((a, b) => (a.eta ?? '').localeCompare(b.eta ?? ''));

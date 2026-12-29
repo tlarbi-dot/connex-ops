@@ -272,4 +272,141 @@ const f5 = (await open(off, { ...crew, service_type: 'Transport' })).data.id; co
 await is('a transport file needs no release', f5, 'Transport Arranged', 'trucks_received');
 await add(fin, 'invoices', { shipment_id: f5, invoice_no: `T5-${Date.now()}`, amount: 10, status: 'Issued' }); await is('an early invoice does not skip the delivery', f5, 'Transport Arranged');
 await upd(off, 'transport_jobs', job5, { status: 'In transit' }); await is('transport on the road', f5, 'In Transit', 'delivered');
+
+// ── The five new roles: what each may do, and what it may not ─────────────
+const join = async (name, role) => {
+  const email = `${name}@example.com`;
+  if (!people.some((p) => p.email === email)) {
+    const x = await mgr.from('profiles').insert({ full_name: `Sample ${role}`, email, role, desk: role === 'Invoicing Officer' ? 'Finance' : 'Support', active: true });
+    if (x.error) throw x.error;
+    const u = await system.auth.admin.createUser({ email, password: process.env.TEST_PASSWORD, email_confirm: true });
+    if (u.error) throw u.error;
+  }
+  return as(email);
+};
+const [stl, doc, cs, clerk, inv] = await Promise.all([['team.leader', 'Support Team Leader'], ['documentation', 'Documentation Officer'], ['customer.service', 'Customer Service Officer'], ['field.clerk', 'Field Clerk'], ['invoicing', 'Invoicing Officer']].map((x) => join(...x)));
+const team = { 'team leader': stl, documentation: doc, 'customer service': cs, 'field clerk': clerk, invoicing: inv };
+const { data: now } = await mgr.from('profiles').select('id, email'); const nid = (n) => now.find((p) => p.email === `${n}@example.com`).id;
+const refused = (name, r, why) => check(name, !!r.error && why.test(r.error.message), r.error?.message ?? 'it was accepted');
+const withPrice = (await open(off, { ...crew, quoted_amount: 9000, estimated_cost: 6000 })).data, fid = withPrice.id;
+const cost = await add(off, 'cost_lines', { shipment_id: fid, category: 'Transport', estimated_amount: 700, actual_amount: 650 });
+const job = await add(off, 'transport_jobs', { shipment_id: fid, transporter: 'Clerk Haul', rate: 4321 });
+const inv6 = await add(fin, 'invoices', { shipment_id: fid, invoice_no: `T6-${Date.now()}`, amount: 9000, status: 'Draft' });
+const pickCols = async (id, cols) => (await mgr.from('shipments').select(cols).eq('id', id).single()).data;
+
+// Nobody in the five approves or pays, even when a limit is typed in for them.
+const { data: roleLimits } = await md.from('settings').select('value').eq('key', 'authority.payment_request').single();
+const generous = { ...roleLimits.value.limits, 'Support Team Leader': null, 'Documentation Officer': null, 'Customer Service Officer': null, 'Field Clerk': null, 'Invoicing Officer': null };
+allowed('the MD types in limits for the new roles', await md.from('settings').update({ value: { ...roleLimits.value, limits: generous } }).eq('key', 'authority.payment_request').select());
+const topay = (await ask(off, 100, { shipment_id: fid })).data.id, payable = (await ask(off, 90, { shipment_id: fid })).data.id;
+await upd(mgr, 'payment_requests', payable, { status: 'Approved' });
+const theirs = (await off.from('cash_advances').insert({ shipment_id: fid, officer_id: pid('export.officer'), amount: 50, purpose: 'Roles test' }).select().single()).data?.id;
+for (const [n, c] of Object.entries(team)) {
+  denied(`${n} cannot approve a payment`, await upd(c, 'payment_requests', topay, { status: 'Approved' }));
+  denied(`${n} cannot reject a payment`, await upd(c, 'payment_requests', topay, { status: 'Rejected', rejected_reason: 'x' }));
+  denied(`${n} cannot pay`, await upd(c, 'payment_requests', payable, { status: 'Paid', payment_method: 'Cash' }));
+  if (theirs) denied(`${n} cannot approve cash`, await upd(c, 'cash_advances', theirs, { approved_by: nid('team.leader') }));
+  denied(`${n} cannot change a price list`, await upd(c, 'customers', ship.customer_id, { rate_card: { currency: 'USD', revenue: { per20: 1 } } }));
+  denied(`${n} cannot change the limits`, await c.from('settings').update({ value: 1 }).eq('key', 'cash_advance_retire_hours').select());
+  denied(`${n} cannot change staff`, await upd(c, 'profiles', nid('viewer'), { role: 'Officer' }));
+  denied(`${n} cannot promote themselves`, await c.from('profiles').update({ role: 'Managing Director' }).neq('role', 'Viewer').select());
+  denied(`${n} cannot archive a file`, await upd(c, 'shipments', fid, { archived: true }));
+  denied(`${n} cannot delete`, await c.from('comments').delete().eq('shipment_id', fid).select());
+  denied(`${n} cannot read the audit log`, await c.from('audit_log').select('id').limit(1));
+  allowed(`${n} can comment`, await c.from('comments').insert({ shipment_id: fid, body: `From ${n}` }).select());
+  allowed(`${n} can report a problem`, await c.from('exceptions').insert({ shipment_id: fid, type: 'Delay', description: `From ${n}`, raised_by: nid('viewer') }).select());
+  allowed(`${n} can see the files`, await c.from('shipment_facts').select('id').eq('id', fid));
+  if (c !== clerk) allowed(`${n} can see the price`, { data: ((await c.from('shipments').select('quoted_amount').eq('id', fid)).data ?? []).filter((x) => x.quoted_amount === 9000) });
+}
+await md.from('settings').update({ value: roleLimits.value }).eq('key', 'authority.payment_request');
+const s6 = await pickCols(fid, 'status, archived'); check('the file is still open', !s6.archived);
+
+// Support Team Leader: works on every file and shares out the work.
+r = await open(stl, crew); allowed('team leader opens a file', r); const f7 = r.data.id;
+allowed('team leader gives the next action to a clerk', await stl.from('shipments').update({ next_action_owner_id: nid('field.clerk') }).in('id', [fid, f7]).select());
+allowed('team leader changes the officer', await upd(stl, 'shipments', f7, { assigned_officer_id: nid('documentation') }));
+check('team leader moves the status', !(await stl.rpc('advance_shipment', { p_shipment_id: f7, p_status: 'Documents Pending', p_note: 'by hand' })).error);
+allowed('team leader asks for a payment', await ask(stl, 10, { shipment_id: f7 }).then((x) => ({ ...x, data: x.data && [x.data] })));
+refused('team leader cannot raise an invoice', await stl.from('invoices').insert({ shipment_id: f7, invoice_no: `X-${Date.now()}`, amount: 1 }).select(), /Only invoicing/);
+refused('team leader cannot supervise a file as desk lead', await upd(stl, 'shipments', f7, { desk_lead_id: nid('team.leader') }), /desk lead must be/);
+
+// Documentation: papers, permits and BOE.
+const addPaper = (c, extra = {}) => c.from('documents').insert({ shipment_id: f7, doc_type: 'Permit', status: 'Received', ...extra }).select().single();
+r = await addPaper(doc); allowed('documentation adds a paper', r); const pap = r.data.id;
+allowed('documentation verifies a paper', await upd(doc, 'documents', pap, { status: 'Verified' }));
+allowed('documentation records the BOE', await upd(doc, 'shipments', f7, { declaration_no: 'C 1', boe_submitted_on: '2026-12-02', status_note: 'Lodged' }));
+check('the BOE moves the file', (await pickCols(f7, 'status')).status === 'Documentation in Progress');
+allowed('documentation starts its own step', await doc.from('shipment_steps').upsert({ shipment_id: f7, step: 'permits_applied', started_at: new Date().toISOString() }, { onConflict: 'shipment_id,step' }).select());
+refused('documentation cannot start a delivery', await doc.from('shipment_steps').upsert({ shipment_id: f7, step: 'delivered', started_at: new Date().toISOString() }, { onConflict: 'shipment_id,step' }).select(), /cannot record this step/);
+for (const [n, v] of Object.entries({ 'the price': { quoted_amount: 1 }, 'duty paid': { duty_paid_on: '2026-12-03', status_note: 'x' }, 'the officer': { assigned_officer_id: pid('import.officer') }, 'the status': { status: 'Closed', status_note: 'x' }, delivery: { delivered_at: '2026-12-03', status_note: 'x' }, 'the customer': { customer_id: fid } }))
+  refused(`documentation cannot change ${n}`, await upd(doc, 'shipments', f7, v), /cannot change this/);
+denied('documentation cannot open a file', await open(doc, crew));
+denied('documentation cannot ask for a payment', await ask(doc, 5));
+denied('documentation cannot add a container', await doc.from('containers').insert({ shipment_id: f7, container_no: 'MSKU7654321' }).select());
+denied('documentation cannot add a cost', await doc.from('cost_lines').insert({ shipment_id: f7, category: 'Other', actual_amount: 1 }).select());
+denied('documentation cannot change a customer', await upd(doc, 'customers', ship.customer_id, { phone: '1' }));
+
+// Customer Service: customers, comments, asking for papers.
+r = await cs.from('customers').insert({ name: `Test Customer ${Date.now()}` }).select().single(); allowed('customer service adds a customer', r);
+allowed('customer service changes a customer', await upd(cs, 'customers', r.data.id, { phone: '030' }));
+r = await addPaper(cs, { status: 'Missing' }); allowed('customer service asks for a paper', r);
+allowed('customer service records that it came in', await upd(cs, 'documents', r.data.id, { status: 'Received' }));
+refused('customer service cannot verify it', await upd(cs, 'documents', r.data.id, { status: 'Verified' }), /verify or reject/);
+refused('customer service cannot archive a paper', await upd(cs, 'documents', pap, { archived: true }), /already in/);
+allowed('customer service notes who the file waits for', await upd(cs, 'shipments', f7, { waiting_on: 'Customer', blocked_reason: 'Permit' }));
+refused('customer service cannot change the BOE', await upd(cs, 'shipments', f7, { declaration_no: 'C 2' }), /cannot change this/);
+denied('customer service cannot open a file', await open(cs, crew));
+denied('customer service cannot add a truck', await cs.from('transport_jobs').insert({ shipment_id: f7, transporter: 'X' }).select());
+
+// Field Clerk: containers, trucks, deliveries, photos, own cash. No prices anywhere.
+for (const t of ['shipments', 'customers', 'transport_jobs', 'cost_lines', 'invoices', 'payment_requests']) denied(`field clerk cannot read ${t}`, await clerk.from(t).select('*').limit(1));
+const blind = (await clerk.rpc('field_files', { p_id: fid })).data?.[0], seen = JSON.stringify([blind, (await clerk.rpc('field_trucks', { p_shipment_id: fid })).data, (await clerk.rpc('field_customers')).data, (await clerk.from('open_shipments_overview').select('*').eq('id', fid)).data, (await clerk.from('shipment_facts').select('*').eq('id', fid)).data]);
+check('field clerk reads the file', blind?.file_ref === withPrice.file_ref);
+check('without any amount', !/9000|6000|4321|3000|"per20":/.test(seen) && ['quoted_amount', 'estimated_cost', 'actual_cost', 'invoiced_amount', 'margin'].every((k) => blind[k] === null), seen.slice(0, 200));
+for (const [n, c] of [['viewer', view], ['officer', off], ['nobody', nobody]]) denied(`${n} gets nothing from the clerk's list`, await c.rpc('field_files'));
+r = await clerk.from('containers').insert({ shipment_id: fid, container_no: 'MSKU1234565', discharge_date: '2026-12-01', free_days: 7 }).select().single(); allowed('field clerk adds a container', r);
+allowed('field clerk records it out of the port', await upd(clerk, 'containers', r.data.id, { gated_out_at: new Date().toISOString() }));
+check('customs cleared follows by itself', !!(await pickCols(fid, 'cleared_on')).cleared_on);
+check('field clerk books a truck', !(await clerk.from('transport_jobs').insert({ shipment_id: f7, transporter: 'Clerk Trucks' })).error);
+check('but not with a price', !!(await clerk.from('transport_jobs').insert({ shipment_id: f7, transporter: 'Clerk Trucks', rate: 5 })).error);
+r = await clerk.from('documents').insert({ shipment_id: fid, doc_type: 'POD', status: 'Received', uploaded_by: nid('field.clerk'), file_path: `intake/${crypto.randomUUID()}-pod.jpg`, file_name: 'pod.jpg' }).select().single(); allowed('field clerk adds a delivery photo', r);
+check('a truck needs proof from the same file', !!(await clerk.rpc('field_truck_step', { p_id: job, p_status: 'Delivered', p_pod_doc_id: pap })).error);
+check('field clerk records the delivery', !(await clerk.rpc('field_truck_step', { p_id: job, p_status: 'Delivered', p_pod_doc_id: r.data.id })).error);
+const j6 = (await mgr.from('transport_jobs').select('*').eq('id', job).single()).data; check('the truck keeps its price and proof', j6.status === 'Delivered' && j6.rate === 4321 && j6.pod_doc_id === r.data.id && !!j6.delivered_at);
+check('the file is delivered', !!(await pickCols(fid, 'delivered_at')).delivered_at);
+for (const [n, c] of [['documentation', doc], ['customer service', cs], ['invoicing', inv], ['viewer', view]]) check(`${n} cannot move a truck`, !!(await c.rpc('field_truck_step', { p_id: job, p_status: 'Planned' })).error);
+denied('field clerk cannot change the file', await upd(clerk, 'shipments', fid, { next_action: 'x' }));
+const secret = await addPaper(off, { doc_type: 'Assessment', shipment_id: fid }), backing = await addPaper(off, { doc_type: 'Other', shipment_id: fid }), plain = await addPaper(off, { doc_type: 'Delivery Order', shipment_id: fid });
+await ask(off, 20, { shipment_id: fid, supporting_doc_id: backing.data.id });
+denied('field clerk cannot open the duty assessment', await clerk.from('documents').select('id').eq('id', secret.data.id));
+denied('field clerk cannot open the paper behind a payment', await clerk.from('documents').select('id').eq('id', backing.data.id));
+allowed('field clerk opens the delivery order', await clerk.from('documents').select('id').eq('id', plain.data.id));
+denied('field clerk cannot ask for a payment', { error: (await clerk.from('payment_requests').insert({ shipment_id: fid, payee: 'x', payee_type: 'Other', amount: 1 })).error, data: null });
+r = await clerk.from('cash_advances').insert({ shipment_id: fid, officer_id: nid('field.clerk'), amount: 40, purpose: 'Port pass' }).select().single(); allowed('field clerk asks for cash', r); const mycash = r.data?.id;
+denied('but not for someone else', await clerk.from('cash_advances').insert({ shipment_id: fid, officer_id: pid('import.officer'), amount: 40, purpose: 'x' }).select());
+check('field clerk sees only their own cash', ((await clerk.from('cash_advances').select('officer_id')).data ?? []).every((x) => x.officer_id === nid('field.clerk')));
+await upd(mgr, 'cash_advances', mycash, { approved_by: nid('ops.manager') }); await upd(fin, 'cash_advances', mycash, { status: 'Issued' });
+r = await addPaper(clerk, { doc_type: 'Receipt', shipment_id: fid, uploaded_by: nid('field.clerk'), file_path: `intake/${crypto.randomUUID()}-receipt.jpg`, file_name: 'receipt.jpg' }); allowed('field clerk adds a receipt', r);
+allowed('and links it to their cash', await clerk.from('cash_advance_receipts').insert({ cash_advance_id: mycash, document_id: r.data.id }).select());
+r = await upd(clerk, 'cash_advances', mycash, { amount_spent: 40, balance_returned: 0, retired_at: new Date().toISOString() }); check('field clerk retires their cash', r.data?.[0]?.status === 'Retired', r.error?.message);
+const f8 = (await open(off, crew)).data.id; const dutyAsk = (await ask(off, 777, { shipment_id: f8, payee_type: 'Customs' })).data.id; await upd(mgr, 'payment_requests', dutyAsk, { status: 'Approved' }); await upd(fin, 'payment_requests', dutyAsk, { status: 'Paid', payment_method: 'Bank' });
+check('the history hides the amount paid from a field clerk', /777/.test(JSON.stringify(await past(f8))) && !/777/.test(JSON.stringify((await clerk.from('milestones').select('*').eq('shipment_id', f8)).data)));
+
+// Invoicing: cost lines and invoices.
+allowed('invoicing changes a cost', await upd(inv, 'cost_lines', cost, { actual_amount: 640 }));
+allowed('invoicing saves the totals', await upd(inv, 'shipments', fid, { actual_cost: 640, invoiced_amount: 9000 }));
+allowed('invoicing issues the invoice', await upd(inv, 'invoices', inv6, { status: 'Issued' }));
+check('the file is invoiced', (await pickCols(fid, 'status')).status === 'Invoiced');
+r = await inv.from('invoices').insert({ shipment_id: f7, invoice_no: `T7-${Date.now()}`, amount: 5 }).select().single(); allowed('invoicing raises an invoice', r);
+refused('invoicing cannot record money received', await upd(inv, 'invoices', inv6, { amount_paid: 9000 }), /money received/);
+refused('invoicing cannot mark it paid', await upd(inv, 'invoices', inv6, { status: 'Paid' }), /money received/);
+allowed('finance can', await upd(fin, 'invoices', inv6, { amount_paid: 9000 }));
+refused('invoicing cannot change the quoted price', await upd(inv, 'shipments', fid, { quoted_amount: 1 }), /cannot change this/);
+denied('invoicing cannot ask for a payment', await ask(inv, 5));
+denied('invoicing cannot change a container', await inv.from('containers').update({ seal_no: 'x' }).eq('shipment_id', fid).select());
+denied('invoicing cannot change a customer', await upd(inv, 'customers', ship.customer_id, { phone: '1' }));
+// A handover is confirmed by whoever receives it.
+const hand = await add(off, 'handovers', { shipment_id: f7, from_user: pid('import.officer'), to_user: nid('invoicing'), checklist: [] });
+denied('someone else cannot confirm a handover to invoicing', await upd(view, 'handovers', hand, { received_confirmed_at: new Date().toISOString() }));
+allowed('invoicing confirms a handover to them', await upd(inv, 'handovers', hand, { received_confirmed_at: new Date().toISOString() }));
 console.log(bad ? `${bad} FAILED` : 'all passed'); process.exit(bad ? 1 : 0);

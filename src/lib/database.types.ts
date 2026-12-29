@@ -1190,6 +1190,15 @@ isOneToOne: false
             "advance_shipment":
 { Args: { "p_evidence_file_id"?: string,"p_note"?: string,"p_shipment_id": string,"p_status": Database["public"]['Enums']["shipment_status"] }; Returns: string
                            },
+"can_see_paper":
+{ Args: { "p_by": string,"p_id": string,"p_type": string }; Returns: boolean
+                           },
+"can_see_prices":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"can_work":
+{ Args: { "p_area": string }; Returns: boolean
+                           },
 "can_write":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
@@ -1198,6 +1207,18 @@ isOneToOne: false
                            },
 "current_role_name":
 { Args: Record<PropertyKey, never>; Returns: Database["public"]['Enums']["user_role"]
+                           },
+"field_customers":
+{ Args: { "p_id"?: string }; Returns: Database["public"]["Tables"]["customers"]["Row"][]
+                           },
+"field_files":
+{ Args: { "p_id"?: string }; Returns: Database["public"]["Tables"]["shipments"]["Row"][]
+                           },
+"field_truck_step":
+{ Args: { "p_at"?: string,"p_id": string,"p_pod_doc_id"?: string,"p_status": Database["public"]['Enums']["transport_status"] }; Returns: undefined
+                           },
+"field_trucks":
+{ Args: { "p_shipment_id": string }; Returns: Database["public"]["Tables"]["transport_jobs"]["Row"][]
                            },
 "intake_save":
 { Args: { "p": Json }; Returns: Json
@@ -1228,7 +1249,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "action_source": "Huddle"|"Weekly review"|"Management review"|"Exception","action_status": "Open"|"In progress"|"Done"|"Cancelled","audit_action": "insert"|"update"|"archive"|"restore"|"delete","cash_advance_status": "Requested"|"Issued"|"Retired"|"Overdue","cost_category": "Duty"|"Port charges"|"Terminal"|"Shipping line"|"Transport"|"Warehouse"|"Demurrage"|"Other","desk": "Import"|"Export & Transport"|"Warehouse"|"Support"|"Management"|"Finance","document_status": "Missing"|"Received"|"Verified"|"Rejected","document_type": "Bill of Lading"|"AWB"|"Commercial Invoice"|"Packing List"|"Permit"|"Exemption"|"Declaration"|"Assessment"|"Release"|"Delivery Order"|"Waybill"|"POD"|"Receipt"|"Other","exception_type": "Delay"|"Demurrage risk"|"Cargo discrepancy"|"Customer complaint"|"Payment delay"|"Integrity concern"|"Safety"|"Other","invoice_status": "Draft"|"Issued"|"Part-paid"|"Paid"|"Overdue","movement_type": "Receipt"|"Dispatch"|"Adjustment","payee_type": "Customs"|"GPHA"|"Terminal"|"Shipping Line"|"Transporter"|"Other","payment_status": "Draft"|"Submitted"|"Approved"|"Rejected"|"Paid"|"Receipted","priority": "Critical"|"High"|"Routine","risk_rating": "Low"|"Medium"|"High","root_cause": "Customer"|"Documentation"|"Payment"|"Customs"|"Shipping line"|"Terminal"|"Transport"|"Internal"|"Other","service_type": "Import"|"Export"|"Transport"|"Warehouse","shipment_status": "New"|"Documents Pending"|"Documentation in Progress"|"Assessment Completed"|"Payment Pending"|"Clearance in Progress"|"Release Pending"|"Released"|"Transport Arranged"|"In Transit"|"Delivered"|"Invoicing Pending"|"Invoiced"|"Closed","transport_mode": "Sea"|"Air"|"Road","transport_status": "Planned"|"Dispatched"|"In transit"|"Delivered"|"Cancelled","user_role": "Admin"|"Managing Director"|"Operations Manager"|"Desk Lead"|"Officer"|"Finance"|"Viewer"
+            "action_source": "Huddle"|"Weekly review"|"Management review"|"Exception","action_status": "Open"|"In progress"|"Done"|"Cancelled","audit_action": "insert"|"update"|"archive"|"restore"|"delete","cash_advance_status": "Requested"|"Issued"|"Retired"|"Overdue","cost_category": "Duty"|"Port charges"|"Terminal"|"Shipping line"|"Transport"|"Warehouse"|"Demurrage"|"Other","desk": "Import"|"Export & Transport"|"Warehouse"|"Support"|"Management"|"Finance","document_status": "Missing"|"Received"|"Verified"|"Rejected","document_type": "Bill of Lading"|"AWB"|"Commercial Invoice"|"Packing List"|"Permit"|"Exemption"|"Declaration"|"Assessment"|"Release"|"Delivery Order"|"Waybill"|"POD"|"Receipt"|"Other","exception_type": "Delay"|"Demurrage risk"|"Cargo discrepancy"|"Customer complaint"|"Payment delay"|"Integrity concern"|"Safety"|"Other","invoice_status": "Draft"|"Issued"|"Part-paid"|"Paid"|"Overdue","movement_type": "Receipt"|"Dispatch"|"Adjustment","payee_type": "Customs"|"GPHA"|"Terminal"|"Shipping Line"|"Transporter"|"Other","payment_status": "Draft"|"Submitted"|"Approved"|"Rejected"|"Paid"|"Receipted","priority": "Critical"|"High"|"Routine","risk_rating": "Low"|"Medium"|"High","root_cause": "Customer"|"Documentation"|"Payment"|"Customs"|"Shipping line"|"Terminal"|"Transport"|"Internal"|"Other","service_type": "Import"|"Export"|"Transport"|"Warehouse","shipment_status": "New"|"Documents Pending"|"Documentation in Progress"|"Assessment Completed"|"Payment Pending"|"Clearance in Progress"|"Release Pending"|"Released"|"Transport Arranged"|"In Transit"|"Delivered"|"Invoicing Pending"|"Invoiced"|"Closed","transport_mode": "Sea"|"Air"|"Road","transport_status": "Planned"|"Dispatched"|"In transit"|"Delivered"|"Cancelled","user_role": "Admin"|"Managing Director"|"Operations Manager"|"Desk Lead"|"Support Team Leader"|"Officer"|"Documentation Officer"|"Customer Service Officer"|"Field Clerk"|"Invoicing Officer"|"Finance"|"Viewer"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -1348,7 +1369,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "action_source": ["Huddle", "Weekly review", "Management review", "Exception"],"action_status": ["Open", "In progress", "Done", "Cancelled"],"audit_action": ["insert", "update", "archive", "restore", "delete"],"cash_advance_status": ["Requested", "Issued", "Retired", "Overdue"],"cost_category": ["Duty", "Port charges", "Terminal", "Shipping line", "Transport", "Warehouse", "Demurrage", "Other"],"desk": ["Import", "Export & Transport", "Warehouse", "Support", "Management", "Finance"],"document_status": ["Missing", "Received", "Verified", "Rejected"],"document_type": ["Bill of Lading", "AWB", "Commercial Invoice", "Packing List", "Permit", "Exemption", "Declaration", "Assessment", "Release", "Delivery Order", "Waybill", "POD", "Receipt", "Other"],"exception_type": ["Delay", "Demurrage risk", "Cargo discrepancy", "Customer complaint", "Payment delay", "Integrity concern", "Safety", "Other"],"invoice_status": ["Draft", "Issued", "Part-paid", "Paid", "Overdue"],"movement_type": ["Receipt", "Dispatch", "Adjustment"],"payee_type": ["Customs", "GPHA", "Terminal", "Shipping Line", "Transporter", "Other"],"payment_status": ["Draft", "Submitted", "Approved", "Rejected", "Paid", "Receipted"],"priority": ["Critical", "High", "Routine"],"risk_rating": ["Low", "Medium", "High"],"root_cause": ["Customer", "Documentation", "Payment", "Customs", "Shipping line", "Terminal", "Transport", "Internal", "Other"],"service_type": ["Import", "Export", "Transport", "Warehouse"],"shipment_status": ["New", "Documents Pending", "Documentation in Progress", "Assessment Completed", "Payment Pending", "Clearance in Progress", "Release Pending", "Released", "Transport Arranged", "In Transit", "Delivered", "Invoicing Pending", "Invoiced", "Closed"],"transport_mode": ["Sea", "Air", "Road"],"transport_status": ["Planned", "Dispatched", "In transit", "Delivered", "Cancelled"],"user_role": ["Admin", "Managing Director", "Operations Manager", "Desk Lead", "Officer", "Finance", "Viewer"]
+            "action_source": ["Huddle", "Weekly review", "Management review", "Exception"],"action_status": ["Open", "In progress", "Done", "Cancelled"],"audit_action": ["insert", "update", "archive", "restore", "delete"],"cash_advance_status": ["Requested", "Issued", "Retired", "Overdue"],"cost_category": ["Duty", "Port charges", "Terminal", "Shipping line", "Transport", "Warehouse", "Demurrage", "Other"],"desk": ["Import", "Export & Transport", "Warehouse", "Support", "Management", "Finance"],"document_status": ["Missing", "Received", "Verified", "Rejected"],"document_type": ["Bill of Lading", "AWB", "Commercial Invoice", "Packing List", "Permit", "Exemption", "Declaration", "Assessment", "Release", "Delivery Order", "Waybill", "POD", "Receipt", "Other"],"exception_type": ["Delay", "Demurrage risk", "Cargo discrepancy", "Customer complaint", "Payment delay", "Integrity concern", "Safety", "Other"],"invoice_status": ["Draft", "Issued", "Part-paid", "Paid", "Overdue"],"movement_type": ["Receipt", "Dispatch", "Adjustment"],"payee_type": ["Customs", "GPHA", "Terminal", "Shipping Line", "Transporter", "Other"],"payment_status": ["Draft", "Submitted", "Approved", "Rejected", "Paid", "Receipted"],"priority": ["Critical", "High", "Routine"],"risk_rating": ["Low", "Medium", "High"],"root_cause": ["Customer", "Documentation", "Payment", "Customs", "Shipping line", "Terminal", "Transport", "Internal", "Other"],"service_type": ["Import", "Export", "Transport", "Warehouse"],"shipment_status": ["New", "Documents Pending", "Documentation in Progress", "Assessment Completed", "Payment Pending", "Clearance in Progress", "Release Pending", "Released", "Transport Arranged", "In Transit", "Delivered", "Invoicing Pending", "Invoiced", "Closed"],"transport_mode": ["Sea", "Air", "Road"],"transport_status": ["Planned", "Dispatched", "In transit", "Delivered", "Cancelled"],"user_role": ["Admin", "Managing Director", "Operations Manager", "Desk Lead", "Support Team Leader", "Officer", "Documentation Officer", "Customer Service Officer", "Field Clerk", "Invoicing Officer", "Finance", "Viewer"]
           }
         }
 } as const

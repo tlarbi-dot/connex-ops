@@ -69,13 +69,23 @@ Nothing is saved until an employee has checked it, and what is already on a file
 | --- | --- |
 | Viewer | Read only |
 | Officer | Work on any file, request payments and cash |
+| Support Team Leader | The same as an officer, for all desks, and shares out the work of the support team. Never approves |
+| Documentation Officer | Papers, permits and BOE steps on all files |
+| Customer Service Officer | Customers, comments, asking for papers and recording that they came in |
+| Field Clerk | Containers, trucks, deliveries, warehouse movements, photos and their own cash advances. Sees no prices |
+| Invoicing Officer | Cost lines and invoices |
 | Desk Lead | Also approve and reject, within limits |
 | Finance | Also record payments and issue cash |
 | Operations Manager, Admin | Also archive, manage staff and thresholds, see the change log |
 | Managing Director | All of that, and the only one who can change approval limits |
 
+Documentation, Customer Service, Field Clerks and Invoicing can read all files (a Field Clerk without the amounts), comment, report a problem and add a paper. They change only their own part. Everyone but a Field Clerk can set the next action of a file.
+
 The database enforces these rules, not only the screens:
 
+- The Support Team Leader, Documentation, Customer Service, Field Clerks and Invoicing never approve, reject or pay, whatever the limits say.
+- A Field Clerk cannot read prices, margin, payments, invoices, price lists or truck rates, nor open commercial invoices, duty assessments, receipts and papers attached to a payment, unless they added the paper themselves. They see only their own cash advances. Demurrage and detention charges on a container are shown, because clerks record them.
+- An Invoicing Officer raises and issues invoices. Money received is recorded by finance or a manager.
 - Nobody approves their own payment request or cash advance.
 - Whoever asked for a payment cannot mark it paid.
 - An officer with an overdue cash advance cannot get a new one.
@@ -126,4 +136,4 @@ The look of every screen follows `DESIGN.md`. `REVIEW.md` lists every feature an
 
 A nightly job in the database marks unpaid invoices and unretired cash as overdue, if the `pg_cron` extension is available. The screens work this out themselves, so nothing breaks without it.
 
-Finance figures are hidden from other roles on the Finance page only. Active staff can still see the price and margin of a single file.
+Finance figures are on the Finance page for finance, managers and viewers. Other active staff can still see the price and margin of a single file, except Field Clerks. Who works on what is in `can_work()`, `can_see_prices()` and `private.file_parts()` in the database; `src/lib/roles.ts` repeats it to choose which buttons to show.

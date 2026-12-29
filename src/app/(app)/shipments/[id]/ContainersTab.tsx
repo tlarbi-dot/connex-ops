@@ -2,15 +2,16 @@ import { addContainer, updateContainer } from '@/app/actions';
 import { fmtDate, fmtDateTime, money, toInputDate, toInputDateTime } from '@/lib/format';
 import { Field, Popover, Back } from '@/components/form';
 import { Empty, Pill } from '@/components/ui';
+import { canWork } from '@/lib/roles';
 import type { Ctx } from './data';
 import { Table } from '@/components/Table';
 import { SubmitButton } from '@/components/SubmitButton';
 
-export function ContainersTab({ file, here, settings }: Ctx) {
+export function ContainersTab({ me, file, here, settings }: Ctx) {
   const ft = (settings['thresholds.free_time'] as { amber_days?: number; red_days?: number } | undefined) ?? {};
   const rag = (d: number | null) => (d == null ? null : d <= (ft.red_days ?? 3) ? 'Red' : d <= (ft.amber_days ?? 5) ? 'Amber' : 'Green');
   return (
-    <>
+    <div className={`stack lg ${canWork(me.profile.role, 'field') ? '' : 'readonly'}`}>
       {file.containers.length === 0 ? <Empty icon="ship">No containers on this file.</Empty> : (
         <Table>
           <thead><tr><th>Container</th><th>Size</th><th>Seal</th><th>Discharged</th><th>Free time ends</th><th>Released</th><th>Gated out</th><th>Demurrage</th><th>Empty return</th><th>Detention</th><th /></tr></thead>
@@ -61,6 +62,6 @@ export function ContainersTab({ file, here, settings }: Ctx) {
         </div>
         <div><SubmitButton className="btn pri">Add</SubmitButton></div>
       </form>
-    </>
+    </div>
   );
 }

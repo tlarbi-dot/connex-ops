@@ -4,92 +4,96 @@ import { formDefaults } from '@/lib/data';
 import { fmtDateTime, money, toInputDate } from '@/lib/format';
 import { Field, Select, Back } from '@/components/form';
 import { Evidence } from '@/components/Evidence';
+import { canFill } from '@/lib/roles';
 import type { Ctx } from './data';
 import { SubmitButton } from '@/components/SubmitButton';
 
 /** Dates that can move the file to another stage. */
 const MOVES = ['permits_applied_on', 'boe_submitted_on', 'boe_assessed_on', 'duty_paid_on', 'line_paid_on', 'cleared_on', 'delivered_at', 'invoiced_at', 'closed_at'] as const;
 
-export function DetailsTab({ file, people, leads, here, names, settings }: Ctx) {
-  const s = file.s, { regimes } = formDefaults(settings);
+export function DetailsTab({ me, file, people, leads, here, names, settings }: Ctx) {
+  const s = file.s, { regimes } = formDefaults(settings), role = me.profile.role;
+  /** Boxes that belong to another role can be read but not changed. */
+  const off = (column: string) => !canFill(role, column) || undefined;
+  const mine = canFill(role, 'boe_submitted_on') || canFill(role, 'invoice_sent_on');
   return (
     <form action={updateShipment} className="stack lg">
       <input type="hidden" name="id" value={s.id} /><Back to={here} />
       <fieldset>
         <legend>People</legend>
         <div className="form-grid">
-          <Select label="Assigned officer" name="assigned_officer_id" options={people} defaultValue={s.assigned_officer_id} blank={s.assigned_officer_id ? undefined : 'Nobody'} />
-          <Select label="Desk lead" name="desk_lead_id" options={leads} defaultValue={s.desk_lead_id} blank={s.desk_lead_id ? undefined : '—'} />
-          <Select label="Mode" name="mode" options={ENUMS.mode} defaultValue={s.mode} blank="—" />
+          <Select label="Assigned officer" name="assigned_officer_id" disabled={off('assigned_officer_id')} options={people} defaultValue={s.assigned_officer_id} blank={s.assigned_officer_id ? undefined : 'Nobody'} />
+          <Select label="Desk lead" name="desk_lead_id" disabled={off('desk_lead_id')} options={leads} defaultValue={s.desk_lead_id} blank={s.desk_lead_id ? undefined : '—'} />
+          <Select label="Mode" name="mode" disabled={off('mode')} options={ENUMS.mode} defaultValue={s.mode} blank="—" />
         </div>
       </fieldset>
       <fieldset>
         <legend>Cargo and transport</legend>
         <div className="form-grid">
-          <Field label="BL / AWB number" name="bl_or_awb_no" defaultValue={s.bl_or_awb_no} />
-          <Field label="Shipping line / airline" name="shipping_line_or_airline" defaultValue={s.shipping_line_or_airline} />
-          <Field label="Vessel / flight" name="vessel_or_flight" defaultValue={s.vessel_or_flight} />
-          <Field label="Voyage" name="voyage" defaultValue={s.voyage} />
-          <Field label="Port of loading" name="port_of_loading" defaultValue={s.port_of_loading} />
-          <Field label="Port of discharge" name="port_of_discharge" defaultValue={s.port_of_discharge} />
-          <Field label="ETA" name="eta" type="date" defaultValue={s.eta} />
-          <Field label="ATA (actual arrival)" name="ata" type="date" defaultValue={s.ata} />
-          <Field label="Cargo description" name="cargo_description" defaultValue={s.cargo_description} />
-          <Field label="HS codes" name="hs_codes" defaultValue={s.hs_codes.join(', ')} />
-          <Field label="Packages" name="packages" type="number" min="0" defaultValue={s.packages} />
-          <Field label="Weight (kg)" name="weight_kg" type="number" min="0" defaultValue={s.weight_kg} />
-          <Field label="Shipper" name="shipper" defaultValue={s.shipper} />
-          <Field label="Containers, if numbers are not known" name="container_spec" defaultValue={s.container_spec} placeholder="2 x 40, 1 x 20" />
-          <Field label="Free days" name="free_days" type="number" min="0" defaultValue={s.free_days} hint="Empty: the customer’s or the standard" />
-          <Select label="Customs regime" name="regime" options={s.regime && !regimes.includes(s.regime) ? [s.regime, ...regimes] : regimes} defaultValue={s.regime} blank="Normal" />
-          <Field label="Pre-alert received" name="pre_alert_on" type="date" defaultValue={s.pre_alert_on} />
-          <Field label="File opened" name="opened_on" type="date" defaultValue={s.opened_on} />
-          <Field label="ETD" name="etd" type="date" defaultValue={s.etd} />
+          <Field label="BL / AWB number" name="bl_or_awb_no" disabled={off('bl_or_awb_no')} defaultValue={s.bl_or_awb_no} />
+          <Field label="Shipping line / airline" name="shipping_line_or_airline" disabled={off('shipping_line_or_airline')} defaultValue={s.shipping_line_or_airline} />
+          <Field label="Vessel / flight" name="vessel_or_flight" disabled={off('vessel_or_flight')} defaultValue={s.vessel_or_flight} />
+          <Field label="Voyage" name="voyage" disabled={off('voyage')} defaultValue={s.voyage} />
+          <Field label="Port of loading" name="port_of_loading" disabled={off('port_of_loading')} defaultValue={s.port_of_loading} />
+          <Field label="Port of discharge" name="port_of_discharge" disabled={off('port_of_discharge')} defaultValue={s.port_of_discharge} />
+          <Field label="ETA" name="eta" disabled={off('eta')} type="date" defaultValue={s.eta} />
+          <Field label="ATA (actual arrival)" name="ata" disabled={off('ata')} type="date" defaultValue={s.ata} />
+          <Field label="Cargo description" name="cargo_description" disabled={off('cargo_description')} defaultValue={s.cargo_description} />
+          <Field label="HS codes" name="hs_codes" disabled={off('hs_codes')} defaultValue={s.hs_codes.join(', ')} />
+          <Field label="Packages" name="packages" disabled={off('packages')} type="number" min="0" defaultValue={s.packages} />
+          <Field label="Weight (kg)" name="weight_kg" disabled={off('weight_kg')} type="number" min="0" defaultValue={s.weight_kg} />
+          <Field label="Shipper" name="shipper" disabled={off('shipper')} defaultValue={s.shipper} />
+          <Field label="Containers, if numbers are not known" name="container_spec" disabled={off('container_spec')} defaultValue={s.container_spec} placeholder="2 x 40, 1 x 20" />
+          <Field label="Free days" name="free_days" disabled={off('free_days')} type="number" min="0" defaultValue={s.free_days} hint="Empty: the customer’s or the standard" />
+          <Select label="Customs regime" name="regime" disabled={off('regime')} options={s.regime && !regimes.includes(s.regime) ? [s.regime, ...regimes] : regimes} defaultValue={s.regime} blank="Normal" />
+          <Field label="Pre-alert received" name="pre_alert_on" disabled={off('pre_alert_on')} type="date" defaultValue={s.pre_alert_on} />
+          <Field label="File opened" name="opened_on" disabled={off('opened_on')} type="date" defaultValue={s.opened_on} />
+          <Field label="ETD" name="etd" disabled={off('etd')} type="date" defaultValue={s.etd} />
         </div>
       </fieldset>
       <fieldset>
         <legend>Permits and exemptions</legend>
         <div className="form-grid">
-          <Field label="Permits needed" name="permit_agencies" defaultValue={s.permit_agencies} placeholder="FDA, GSA" />
-          <Field label="Permits applied" name="permits_applied_on" type="date" defaultValue={s.permits_applied_on} />
-          <Field label="Permits approved" name="permits_approved_on" type="date" defaultValue={s.permits_approved_on} />
-          <Select label="Permit status" name="permit_status" options={PERMIT_STATUSES} defaultValue={s.permit_status} blank="—" />
-          <Field label="Exemption applied" name="exemption_applied_on" type="date" defaultValue={s.exemption_applied_on} />
-          <Field label="Exemption approved" name="exemption_approved_on" type="date" defaultValue={s.exemption_approved_on} />
-          <Select label="Exemption status" name="exemption_status" options={PERMIT_STATUSES} defaultValue={s.exemption_status} blank="—" />
+          <Field label="Permits needed" name="permit_agencies" disabled={off('permit_agencies')} defaultValue={s.permit_agencies} placeholder="FDA, GSA" />
+          <Field label="Permits applied" name="permits_applied_on" disabled={off('permits_applied_on')} type="date" defaultValue={s.permits_applied_on} />
+          <Field label="Permits approved" name="permits_approved_on" disabled={off('permits_approved_on')} type="date" defaultValue={s.permits_approved_on} />
+          <Select label="Permit status" name="permit_status" disabled={off('permit_status')} options={PERMIT_STATUSES} defaultValue={s.permit_status} blank="—" />
+          <Field label="Exemption applied" name="exemption_applied_on" disabled={off('exemption_applied_on')} type="date" defaultValue={s.exemption_applied_on} />
+          <Field label="Exemption approved" name="exemption_approved_on" disabled={off('exemption_approved_on')} type="date" defaultValue={s.exemption_approved_on} />
+          <Select label="Exemption status" name="exemption_status" disabled={off('exemption_status')} options={PERMIT_STATUSES} defaultValue={s.exemption_status} blank="—" />
         </div>
       </fieldset>
       <fieldset>
         <legend>Customs and duty</legend>
         <div className="form-grid">
-          <Field label="Declaration / BOE no. (ICUMS)" name="declaration_no" defaultValue={s.declaration_no} />
-          <Field label="BOE submitted" name="boe_submitted_on" type="date" defaultValue={s.boe_submitted_on} />
-          <Field label="BOE assessed" name="boe_assessed_on" type="date" defaultValue={s.boe_assessed_on} />
-          <Select label="BOE status" name="boe_status" options={BOE_STATUSES} defaultValue={s.boe_status} blank="—" />
-          <Field label="Duty paid" name="duty_paid_on" type="date" defaultValue={s.duty_paid_on} />
+          <Field label="Declaration / BOE no. (ICUMS)" name="declaration_no" disabled={off('declaration_no')} defaultValue={s.declaration_no} />
+          <Field label="BOE submitted" name="boe_submitted_on" disabled={off('boe_submitted_on')} type="date" defaultValue={s.boe_submitted_on} />
+          <Field label="BOE assessed" name="boe_assessed_on" disabled={off('boe_assessed_on')} type="date" defaultValue={s.boe_assessed_on} />
+          <Select label="BOE status" name="boe_status" disabled={off('boe_status')} options={BOE_STATUSES} defaultValue={s.boe_status} blank="—" />
+          <Field label="Duty paid" name="duty_paid_on" disabled={off('duty_paid_on')} type="date" defaultValue={s.duty_paid_on} />
         </div>
       </fieldset>
       <fieldset>
         <legend>Shipping line, trucks and clearance</legend>
         <div className="form-grid">
-          <Field label="Line payment requested" name="line_requested_on" type="date" defaultValue={s.line_requested_on} />
-          <Field label="Line paid" name="line_paid_on" type="date" defaultValue={s.line_paid_on} />
-          <Field label="Trucks requested" name="trucks_requested_on" type="date" defaultValue={s.trucks_requested_on} />
-          <Field label="Trucks received" name="trucks_received_on" type="date" defaultValue={s.trucks_received_on} />
-          <Field label="Truck delay (days)" name="truck_delay_days" type="number" min="0" defaultValue={s.truck_delay_days} />
-          <Field label="Customs cleared" name="cleared_on" type="date" defaultValue={s.cleared_on} />
-          {(['delivered_at', 'invoiced_at', 'closed_at'] as const).map((k) => <span key={k} className="contents"><input type="hidden" name={`was_${k}`} value={toInputDate(s[k])} /><Field label={k === 'delivered_at' ? 'Delivered' : k === 'invoiced_at' ? 'Invoiced' : 'File closed'} name={k} type="date" defaultValue={toInputDate(s[k])} /></span>)}
-          <Field label="Invoice sent" name="invoice_sent_on" type="date" defaultValue={s.invoice_sent_on} />
+          <Field label="Line payment requested" name="line_requested_on" disabled={off('line_requested_on')} type="date" defaultValue={s.line_requested_on} />
+          <Field label="Line paid" name="line_paid_on" disabled={off('line_paid_on')} type="date" defaultValue={s.line_paid_on} />
+          <Field label="Trucks requested" name="trucks_requested_on" disabled={off('trucks_requested_on')} type="date" defaultValue={s.trucks_requested_on} />
+          <Field label="Trucks received" name="trucks_received_on" disabled={off('trucks_received_on')} type="date" defaultValue={s.trucks_received_on} />
+          <Field label="Truck delay (days)" name="truck_delay_days" disabled={off('truck_delay_days')} type="number" min="0" defaultValue={s.truck_delay_days} />
+          <Field label="Customs cleared" name="cleared_on" disabled={off('cleared_on')} type="date" defaultValue={s.cleared_on} />
+          {(['delivered_at', 'invoiced_at', 'closed_at'] as const).map((k) => <span key={k} className="contents"><input type="hidden" name={`was_${k}`} value={toInputDate(s[k])} /><Field label={k === 'delivered_at' ? 'Delivered' : k === 'invoiced_at' ? 'Invoiced' : 'File closed'} name={k} disabled={off(k)} type="date" defaultValue={toInputDate(s[k])} /></span>)}
+          <Field label="Invoice sent" name="invoice_sent_on" disabled={off('invoice_sent_on')} type="date" defaultValue={s.invoice_sent_on} />
         </div>
-        <p className="small muted gap-top">Filling a date completes its step and moves the file to the right stage by itself. When you change one of those dates, say why below.</p>
-        <div className="form-grid gap-top"><Evidence folder={s.id} watch={MOVES} /></div>
+        {mine && <p className="small muted gap-top">Filling a date completes its step and moves the file to the right stage by itself. When you change one of those dates, say why below.</p>}
+        {mine && <div className="form-grid gap-top"><Evidence folder={s.id} watch={MOVES} /></div>}
       </fieldset>
       <fieldset>
         <legend>Money</legend>
         <div className="form-grid">
-          <input type="hidden" name="was_currency" value={s.currency} /><Select label="Currency" name="currency" options={CURRENCIES} defaultValue={s.currency} />
-          <Field label="Quoted to customer" name="quoted_amount" type="number" defaultValue={s.quoted_amount} hint={s.price_manual ? 'Typed by hand. Clear it to use the price list' : s.quoted_amount ? 'From the customer’s price list' : undefined} />
-          <Field label="Estimated cost" name="estimated_cost" type="number" defaultValue={s.estimated_cost} hint="Replaced by the cost lines total once you add cost lines" />
+          <input type="hidden" name="was_currency" value={s.currency} /><Select label="Currency" name="currency" disabled={off('currency')} options={CURRENCIES} defaultValue={s.currency} />
+          <Field label="Quoted to customer" name="quoted_amount" disabled={off('quoted_amount')} type="number" defaultValue={s.quoted_amount} hint={s.price_manual ? 'Typed by hand. Clear it to use the price list' : s.quoted_amount ? 'From the customer’s price list' : undefined} />
+          <Field label="Estimated cost" name="estimated_cost" disabled={off('estimated_cost')} type="number" defaultValue={s.estimated_cost} hint="Replaced by the cost lines total once you add cost lines" />
         </div>
         <dl className="kv gap-top">
           <dt>Actual cost</dt><dd>{money(s.actual_cost, s.currency)} <span className="xs muted">from cost lines</span></dd>
@@ -97,9 +101,9 @@ export function DetailsTab({ file, people, leads, here, names, settings }: Ctx) 
           <dt>Margin</dt><dd>{money(s.margin, s.currency)}</dd>
         </dl>
       </fieldset>
-      {s.register_no && <fieldset><legend>From the Excel register</legend><dl className="kv"><dt>Shipment ID</dt><dd>{s.register_no}</dd><dt>Status there</dt><dd>{s.register_status ?? '—'}</dd></dl><Field label="Remarks" name="register_remarks" type="textarea" defaultValue={s.register_remarks} /></fieldset>}
+      {s.register_no && <fieldset><legend>From the Excel register</legend><dl className="kv"><dt>Shipment ID</dt><dd>{s.register_no}</dd><dt>Status there</dt><dd>{s.register_status ?? '—'}</dd></dl><Field label="Remarks" name="register_remarks" disabled={off('register_remarks')} type="textarea" defaultValue={s.register_remarks} /></fieldset>}
       <div className="row between save-bar">
-        <SubmitButton className="btn pri">Save file details</SubmitButton>
+        {mine ? <SubmitButton className="btn pri">Save file details</SubmitButton> : <span className="small muted">Your role can read this page but not change it.</span>}
         <span className="xs muted">Opened {fmtDateTime(s.created_at)}{s.created_by ? ` by ${names.get(s.created_by) ?? 'someone'}` : ''} · last change {fmtDateTime(s.updated_at)}{s.delivered_at ? ` · delivered ${fmtDateTime(s.delivered_at)}` : ''}{s.closed_at ? ` · closed ${fmtDateTime(s.closed_at)}` : ''}</span>
       </div>
     </form>

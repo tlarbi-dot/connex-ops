@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { requireMe } from '@/lib/auth';
 import { db } from '@/lib/supabase/server';
 import { every, cashStatus, invoiceStatus, loadFacts, loadSettings, loadSteps, ok, staffMap } from '@/lib/data';
-import { isManager, canPay, canWrite } from '@/lib/roles';
+import { isManager, canPay, canSeePrices, canWork } from '@/lib/roles';
 import { WORKING, isWorking } from '@/lib/facts';
 import { arrivingSoon, toInvoice } from '@/lib/filters';
 import { byMonth, converter, lastMonths, onTimeClearance, sum } from '@/lib/metrics';
@@ -68,7 +68,7 @@ export default async function Dashboard() {
     { art: 'invoice' as const, v: rows.filter(toInvoice).length, n: 'To invoice', href: '/shipments?view=invoice' },
     { art: 'hourglass' as const, v: rows.filter((r) => r.waiting_on).length, n: 'Waiting on someone', href: '/shipments?view=blocked' },
     { art: 'shield' as const, v: clearedNow.length, n: `Cleared this month${onTime.pct === null ? '' : ` · ${onTime.pct.toFixed(0)}% on time`}`, href: '/performance' },
-  ];
+  ].filter((k) => k.art !== 'pay' || canSeePrices(me.profile.role));
 
   const feed = [
     ...(ms.data ?? []).map((m) => ({ k: `m${m.id}`, at: m.changed_at, by: m.changed_by, file: m.shipment_id, what: `moved to ${m.status_to}`, more: m.note, c: '' })),
@@ -88,7 +88,7 @@ export default async function Dashboard() {
             {overdueCash.length > 0 && <Link href="/cash">{overdueCash.length} cash advance{overdueCash.length > 1 ? 's' : ''} not retired in time</Link>}
             {escalated > 0 && <Link href="/exceptions">{escalated} exception{escalated > 1 ? 's' : ''} with the managers</Link>}
           </div>)}
-        actions={canWrite(me.profile.role) && <>
+        actions={canWork(me.profile.role, 'open_file') && <>
           <Link href="/shipments/new" className="btn"><Icon name="plus" size={18} /> Open new file</Link>
           <Link href="/intake" className="btn acc"><Icon name="upload" size={18} /> Drop a folder</Link>
         </>}>

@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { requireMe } from '@/lib/auth';
 import { db } from '@/lib/supabase/server';
 import { every, invoiceLate, invoiceStatus, ok, loadSettings, staffMap } from '@/lib/data';
-import { limitFor } from '@/lib/roles';
+import { canSeePrices, limitFor } from '@/lib/roles';
 import { fmtDate, fmtDateTime, isPast, money, relTime } from '@/lib/format';
 import { InvoiceActions, PaymentActions } from '@/components/MoneyActions';
 import { PageHead, Empty, Pill } from '@/components/ui';
@@ -19,6 +19,7 @@ const GROUPS = [
 
 export default async function PaymentsPage() {
   const me = await requireMe();
+  if (!canSeePrices(me.profile.role)) return <><PageHead art="pay" title="Payments" /><section className="card"><Empty icon="lock">Payments are for the office. Your own cash is under Cash advances.</Empty></section></>;
   const sb = db();
   const [pays, invs, settings, names] = ok(await Promise.all([
     every((a, b) => sb.from('payment_requests').select('*, shipments(file_ref, customers(name))').eq('archived', false).in('status', ['Draft', 'Submitted', 'Approved', 'Paid']).order('deadline', { nullsFirst: false }).order('id').range(a, b)),
@@ -58,7 +59,7 @@ export default async function PaymentsPage() {
             <tbody>{invs.map((i) => ({ ...i, status: invoiceStatus(i), late: invoiceLate(i, settings) })).map((i) => (
               <tr key={i.id}><td className="mono">{i.invoice_no}</td><td>{i.shipments?.customers?.name}</td><td><Link className="mono" href={`/shipments/${i.shipment_id}?tab=money`}>{i.shipments?.file_ref}</Link></td>
                 <td>{fmtDate(i.due_date)}</td><td className="r">{money(i.amount, i.currency)}</td><td className="r">{money(i.amount - i.amount_paid, i.currency)}</td><td>{i.late ? <Pill cls={i.late.cls}>Overdue {i.late.days} {i.late.days === 1 ? 'day' : 'days'}</Pill> : <Pill v={i.status} />}</td>
-                <td><InvoiceActions i={i} back="/payments" /></td></tr>))}</tbody>
+                <td><InvoiceActions i={i} role={me.profile.role} back="/payments" /></td></tr>))}</tbody>
           </Table>)}
       </section>
     </>

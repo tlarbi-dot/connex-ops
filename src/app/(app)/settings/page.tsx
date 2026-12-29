@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation';
 import { requireMe } from '@/lib/auth';
 import { db } from '@/lib/supabase/server';
-import { canSetLimits, isManager } from '@/lib/roles';
+import { approves, canSetLimits, isManager } from '@/lib/roles';
 import { CURRENCIES, ENUMS } from '@/lib/constants';
 import { formDefaults, loadSteps } from '@/lib/data';
 import { updateDefaults, updateExpected, updateLimits, updateSetting, updateStepHours } from '@/app/actions';
@@ -54,7 +54,7 @@ export default async function SettingsPage() {
             <form key={s.key} action={updateLimits} className="stack rule">
               <input type="hidden" name="key" value={s.key} />
               <div className="row between"><h3>{TITLES[s.key] ?? s.key}</h3><span className={`pill ${ENFORCED.has(s.key) ? 'ok' : 'mute'}`}>{ENFORCED.has(s.key) ? 'Enforced by the database' : 'Guidance only'}</span></div>
-              <fieldset disabled={!md} className="form-grid small-boxes">{ENUMS.role.map((r) => <div key={r} className="stack xs-gap"><label className="fld">{r}<input name={`role_${r}`} type="number" min="0" step="any" defaultValue={r in l ? l[r] ?? '' : 0} /></label><label className="row small nowrap"><input type="checkbox" name={`nolimit_${r}`} defaultChecked={r in l && l[r] === null} />No limit</label></div>)}</fieldset>
+              <fieldset disabled={!md} className="form-grid small-boxes">{ENUMS.role.filter(approves).map((r) => <div key={r} className="stack xs-gap"><label className="fld">{r}<input name={`role_${r}`} type="number" min="0" step="any" defaultValue={r in l ? l[r] ?? '' : 0} /></label><label className="row small nowrap"><input type="checkbox" name={`nolimit_${r}`} defaultChecked={r in l && l[r] === null} />No limit</label></div>)}</fieldset>
               {md && <div><SubmitButton className="btn sm pri">Save limits</SubmitButton></div>}
             </form>);
         })}</div>
