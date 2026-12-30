@@ -8,6 +8,7 @@ import { ENUMS } from '@/lib/constants';
 import { fmtDate, fmtDateTime, isPast, money, relTime } from '@/lib/format';
 import { Back, Field, Popover, Select } from '@/components/form';
 import { FileField } from '@/components/FileField';
+import { Glyph, type GlyphName } from '@/components/Glyph';
 import { Icon } from '@/components/Icon';
 import { PageHead, Pill } from '@/components/ui';
 import { SendForm } from '@/components/SendForm';
@@ -38,7 +39,7 @@ export default async function FieldFilePage(props: { params: Promise<{ id: strin
   const jobs = file.jobs.filter((j) => j.status !== 'Cancelled').sort((a, b) => Number(a.status === 'Delivered' && !!a.pod_doc_id) - Number(b.status === 'Delivered' && !!b.pod_doc_id));
   const cash = file.cash.filter((c) => c.officer_id === me.profile.id && c.status !== 'Retired');
   const sent = file.docs.filter((d) => d.uploaded_by === me.profile.id && d.file_path).sort((a, b) => (b.received_at ?? '').localeCompare(a.received_at ?? '')).slice(0, 6);
-  const tile = (icon: string, text: string) => <><Icon name={icon} size={28} /><span>{text}</span></>;
+  const tile = (icon: GlyphName, text: string) => <><Glyph name={icon} size={44} /><span>{text}</span></>;
   const ids = <><input type="hidden" name="shipment_id" value={id} /><Back to={here} /></>;
   return (
     <>
@@ -86,11 +87,11 @@ export default async function FieldFilePage(props: { params: Promise<{ id: strin
           </Popover>))}
       </div>
 
-      {cash.length > 0 && <section className="fsec"><h2>My cash on this file</h2>{cash.map((c) => (
+      {cash.length > 0 && <section className="fsec"><h2><Glyph name="cash" size={30} />My cash on this file</h2>{cash.map((c) => (
         <article className={`card fcard ${c.status === 'Overdue' ? 'urgent' : ''}`} key={c.id}><div className="row between"><b className="big-n">{money(c.amount)}</b><Pill v={c.status} /></div><p>{c.purpose}</p>
           {c.status === 'Requested' ? <p className="small muted">{c.approved_by ? 'Approved. Collect it from finance.' : 'Waiting for approval.'}</p> : <CashOut c={c} back={here} />}</article>))}</section>}
 
-      <section className="fsec"><h2>Containers <span className="count">{file.containers.length}</span></h2>
+      <section className="fsec"><h2><Glyph name="ship" size={30} />Containers <span className="count">{file.containers.length}</span></h2>
         {file.containers.length === 0 && <p className="small muted">No containers on this file.</p>}
         {file.containers.map((c) => { const f = c.gated_out_at ? null : flag(c.free_days_left), row = { id: c.id!, shipment_id: id, container_no: c.container_no! }; return (
           <article className={`card fcard ${f?.cls === 'bad' ? 'urgent' : ''}`} key={c.id}>
@@ -102,7 +103,7 @@ export default async function FieldFilePage(props: { params: Promise<{ id: strin
           </article>); })}
       </section>
 
-      <section className="fsec"><div className="row between"><h2>Trucks <span className="count">{jobs.length}</span></h2><Link className="btn sm" href={`/shipments/${id}?tab=field`}>Book a truck</Link></div>
+      <section className="fsec"><div className="row between"><h2><Glyph name="truck" size={30} />Trucks <span className="count">{jobs.length}</span></h2><Link className="btn sm" href={`/shipments/${id}?tab=field`}>Book a truck</Link></div>
         {jobs.length === 0 && <p className="small muted">No trucks booked on this file.</p>}
         {jobs.map((j) => <article className="card fcard" key={j.id}>{j.status === 'Delivered' && j.pod_doc_id
           ? <><div className="row between"><b className="big-n">{j.truck_no ?? j.transporter}</b><Pill v="Delivered" /></div><p className="small">{fmtDateTime(j.delivered_at)} · <a href={`/files/${j.pod_doc_id}`} target="_blank" rel="noreferrer">Proof of delivery</a></p></>

@@ -7,6 +7,7 @@ import { fmtDate, fmtDateTime, isPast, money, relTime } from '@/lib/format';
 import { db } from '@/lib/supabase/server';
 import { Empty, PageHead, Pill, one, type SP } from '@/components/ui';
 import { ExcelButton } from '@/components/ExcelButton';
+import { Glyph } from '@/components/Glyph';
 import { Icon } from '@/components/Icon';
 import { CashOut, ContainerOut, TruckActions } from './parts';
 import { freeTime } from './free-time';
@@ -68,7 +69,7 @@ export default async function FieldPage(props: { searchParams: Promise<SP> }) {
         {hits.length > 30 && <p className="small muted">{hits.length - 30} more. Type a longer number.</p>}
       </section>}
 
-      <section className="fsec"><h2>To do <span className="count">{tasks.length}</span></h2>
+      <section className="fsec"><h2><Glyph name="tasks" size={30} />To do <span className="count">{tasks.length}</span></h2>
         {tasks.length === 0 ? <Empty icon="done">Nothing is waiting for you.</Empty> : cut(tasks).map((f) => (
           <article className={`card fcard ${isPast(f.next_action_due) ? 'urgent' : ''}`} key={f.id}>{title(f.id)}
             <p className="fdo">{f.next_action}</p>
@@ -78,7 +79,7 @@ export default async function FieldPage(props: { searchParams: Promise<SP> }) {
         {more(tasks.length)}
       </section>
 
-      {money_.length > 0 && <section className="fsec"><h2>My cash <span className="count">{money_.length}</span></h2>
+      {money_.length > 0 && <section className="fsec"><h2><Glyph name="cash" size={30} />My cash <span className="count">{money_.length}</span></h2>
         {money_.map((c) => (
           <article className={`card fcard ${c.status === 'Overdue' ? 'urgent' : ''}`} key={c.id}>
             <div className="row between"><b className="big-n">{money(c.amount)}</b><Pill v={c.status} /></div>
@@ -88,18 +89,18 @@ export default async function FieldPage(props: { searchParams: Promise<SP> }) {
           </article>))}
       </section>}
 
-      <section className="fsec"><div className="row between"><h2>Trucks <span className="count">{moving.length}</span></h2>
+      <section className="fsec"><div className="row between"><h2><Glyph name="truck" size={30} />Trucks <span className="count">{moving.length}</span></h2>
         {moving.length > 0 && <ExcelButton name="Trucks moving" data={{ head: ['File', 'Customer', 'Transporter', 'Truck', 'Driver', 'Phone', 'Container', 'Status', 'Pickup', 'Delivery address'], rows: moving.map((t) => [refs.get(t.shipment_id) ?? null, file.get(t.shipment_id)!.customer_name, t.transporter, t.truck_no, t.driver_name, t.driver_phone, box(t.container_id), t.status, min(t.pickup_at), t.delivery_address]) }} />}</div>
         {moving.length === 0 ? <Empty icon="truck">No trucks are moving.</Empty> : cut(moving).map((t) => <article className="card fcard" key={t.id}>{title(t.shipment_id)}<TruckActions j={t} container={box(t.container_id)} back="/field" /></article>)}
         {more(moving.length)}
       </section>
 
-      {noPhoto.length > 0 && <section className="fsec"><h2>Delivery photo missing <span className="count">{noPhoto.length}</span></h2>
+      {noPhoto.length > 0 && <section className="fsec"><h2><Glyph name="camera" size={30} />Delivery photo missing <span className="count">{noPhoto.length}</span></h2>
         {cut(noPhoto).map((t) => <article className="card fcard" key={t.id}>{title(t.shipment_id)}<TruckActions j={t} container={box(t.container_id)} back="/field" /></article>)}
         {more(noPhoto.length)}
       </section>}
 
-      <section className="fsec"><div className="row between"><h2>In port <span className="count">{port.length}</span></h2>
+      <section className="fsec"><div className="row between"><h2><Glyph name="ship" size={30} />In port <span className="count">{port.length}</span></h2>
         {port.length > 0 && <ExcelButton name="Containers in port" data={{ head: ['File', 'Customer', 'Container', 'Size', 'Discharged', 'Free time ends', 'Days left'], rows: port.map((c) => [refs.get(c.shipment_id!) ?? null, file.get(c.shipment_id!)!.customer_name, c.container_no, c.size_type, c.discharge_date, c.free_time_end, c.free_days_left]) }} />}</div>
         {port.length === 0 ? <Empty icon="ship">No containers are waiting in port.</Empty> : cut(port).map((c) => (
           <article className={`card fcard ${flag(c.free_days_left)?.cls === 'bad' ? 'urgent' : ''}`} key={c.id}>{title(c.shipment_id!)}
@@ -109,7 +110,7 @@ export default async function FieldPage(props: { searchParams: Promise<SP> }) {
         {more(port.length)}
       </section>
 
-      {empties.length > 0 && <section className="fsec"><h2>Empties to return <span className="count">{empties.length}</span></h2>
+      {empties.length > 0 && <section className="fsec"><h2><Glyph name="undo" size={30} />Empties to return <span className="count">{empties.length}</span></h2>
         {cut(empties).map((c) => (
           <article className={`card fcard ${c.empty_return_due! < today ? 'urgent' : ''}`} key={c.id}>{title(c.shipment_id!)}
             <div className="row between"><b className="mono big-n">{c.container_no}</b><span className={`small ${c.empty_return_due! < today ? 'late' : 'muted'}`}>Due {fmtDate(c.empty_return_due)}</span></div>

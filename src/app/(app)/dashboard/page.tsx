@@ -10,6 +10,7 @@ import { alerts, freeDaysLeft, targets } from '@/lib/sla';
 import { fmtDate, fmtDateTime, money, relTime, count } from '@/lib/format';
 import { AutoRefresh } from '@/components/AutoRefresh';
 import { Flags } from '@/components/Flags';
+import { Glyph } from '@/components/Glyph';
 import { Icon } from '@/components/Icon';
 import { Avatar, Empty, Fig, PageHead, Pill, StageMini } from '@/components/ui';
 import { Table } from '@/components/Table';
@@ -96,7 +97,7 @@ export default async function Dashboard() {
       </PageHead>
 
       <section className="card">
-        <div className="sec-head"><h2>Needs attention</h2><span className="row"><Link href="/shipments?view=late" className="small">All {problems.length} late or at risk</Link><a href="/shipments/export?view=late" className="btn sm excel" aria-label="Download as Excel: late or at risk"><Icon name="download" size={16} />Excel</a></span></div>
+        <div className="sec-head"><h2 className="titled"><Glyph name="alert" size={30} />Needs attention</h2><span className="row"><Link href="/shipments?view=late" className="small">All {problems.length} late or at risk</Link><a href="/shipments/export?view=late" className="btn sm excel" aria-label="Download as Excel: late or at risk"><Icon name="download" size={16} />Excel</a></span></div>
         {problems.length === 0 ? (rows.length ? <Empty icon="done">Nothing is late or at risk.</Empty> : <Empty icon="ship" action={<Link href="/intake" className="btn acc">Drop a folder</Link>}>No open files yet. Drop a folder of shipment papers and the system opens the files, or open one by hand.</Empty>) : (
           <Table excel={false}>
             <thead><tr><th>File</th><th>Customer</th><th>Stage</th><th>Why</th><th>Next action</th><th>Officer</th></tr></thead>
@@ -115,7 +116,7 @@ export default async function Dashboard() {
 
       <div className="grid-2">
         <section className="card pad stack">
-          <div className="row between"><h2>Open files by stage</h2><Link href="/board" className="small">Status board</Link></div>
+          <div className="row between"><h2 className="titled"><Glyph name="board" size={30} />Open files by stage</h2><Link href="/board" className="small">Status board</Link></div>
           {stages.map(({ s, n }) => (
             <Link key={s} href={`/shipments?status=${encodeURIComponent(s)}`} className="hbar">
               <span>{s}</span>
@@ -125,7 +126,7 @@ export default async function Dashboard() {
           ))}
         </section>
         <section className="card pad stack">
-          <div className="row between"><h2>TEUs by month</h2><Link href="/performance" className="small">Performance</Link></div>
+          <div className="row between"><h2 className="titled"><Glyph name="perf" size={30} />TEUs by month</h2><Link href="/performance" className="small">Performance</Link></div>
           <div className="cols">{months.map((m) => <div key={m.key} title={count(m.files, 'file')}><span>{Math.round(m.teu)}</span><i style={{ height: `${(m.teu / maxTeu) * 172}px` }} /></div>)}</div>
           <div className="col-labels">{months.map((m) => <span key={m.key}>{m.label}<br />{count(m.files, 'file')}</span>)}</div>
         </section>
@@ -133,13 +134,13 @@ export default async function Dashboard() {
 
       <div className="grid-2">
         <section className="card">
-          <div className="sec-head"><h2>Arriving soon</h2><span className="row"><Link href="/shipments?view=arriving" className="small">All {arriving.length}</Link><a href="/shipments/export?view=arriving" className="btn sm excel" aria-label="Download as Excel: arriving soon"><Icon name="download" size={16} />Excel</a></span></div>
+          <div className="sec-head"><h2 className="titled"><Glyph name="vessel" size={30} />Arriving soon</h2><span className="row"><Link href="/shipments?view=arriving" className="small">All {arriving.length}</Link><a href="/shipments/export?view=arriving" className="btn sm excel" aria-label="Download as Excel: arriving soon"><Icon name="download" size={16} />Excel</a></span></div>
           {arriving.length === 0 ? <Empty icon="vessel">No arrivals expected in the next {cfg.arrivalWindowDays} days.</Empty> : (
             <Table excel={false}><thead><tr><th>ETA</th><th>File</th><th>Vessel</th><th>BOE</th></tr></thead>
               <tbody>{arriving.slice(0, 8).map((s) => <tr key={s.id} className="hover"><td>{fmtDate(s.eta)}<div className="xs muted">{relTime(s.eta)}</div></td><td><Link className="mono go" href={`/shipments/${s.id}`}>{s.file_ref}</Link><div className="xs muted">{s.customer_name}</div></td><td className="small">{s.vessel_or_flight ?? '—'}</td><td>{s.boe_submitted_on ? <Pill cls="ok">Submitted</Pill> : <Pill cls="warn">Not ready</Pill>}</td></tr>)}</tbody></Table>)}
         </section>
         <section className="card pad stack">
-          <div className="row between"><h2>Workload by officer</h2><Link href="/shipments?view=unassigned" className="small">Files with no officer or desk lead</Link></div>
+          <div className="row between"><h2 className="titled"><Glyph name="users" size={30} />Workload by officer</h2><Link href="/shipments?view=unassigned" className="small">Files with no officer or desk lead</Link></div>
           {[...load.entries()].sort((a, b) => b[1].n - a[1].n).slice(0, 12).map(([name, o]) => (
             <Link key={name} href={`/shipments?officer=${o.id}`} className="hbar">
               <span>{name === 'No officer' ? <span className="late">No officer</span> : name}{o.bad > 0 && <span className="xs late"> · {o.bad} late</span>}</span>
@@ -152,7 +153,7 @@ export default async function Dashboard() {
 
       <div className="grid-2">
         <section className="card">
-          <div className="sec-head"><h2>Live activity</h2><span className="small muted">Updates every minute</span></div>
+          <div className="sec-head"><h2 className="titled"><Glyph name="clock" size={30} />Live activity</h2><span className="small muted">Updates every minute</span></div>
           {feed.length === 0 ? <Empty>Nothing recorded yet.</Empty> : <ul className="tl">{feed.map((a) => { const s = ref.get(a.file ?? ''); return (
             <li key={a.k}><span className="rail"><i className={a.c} /><b /></span>
               <div className="body"><span><b>{a.by ? names.get(a.by) ?? 'Someone' : 'System'}</b> {a.what}{s && <> · <Link href={`/shipments/${s.id}`} className="mono">{s.file_ref}</Link></>}</span>
@@ -160,7 +161,7 @@ export default async function Dashboard() {
         </section>
         <div className="stack lg">
           <section className="card">
-            <div className="sec-head"><h2>Open exceptions</h2><Link href="/exceptions" className="small">All exceptions</Link></div>
+            <div className="sec-head"><h2 className="titled"><Glyph name="note" size={30} />Open exceptions</h2><Link href="/exceptions" className="small">All exceptions</Link></div>
             {(exc.data ?? []).length === 0 ? <Empty icon="alert">No open exceptions.</Empty> : (
               <ul className="tl">{(exc.data ?? []).map((e) => (
                 <li key={e.id}><span className="rail"><i className={e.escalation_level >= 3 ? 'bad' : 'warn'} /><b /></span>
@@ -170,7 +171,7 @@ export default async function Dashboard() {
           </section>
           {money_ && (
             <section className="card pad stack">
-              <div className="row between"><h2>Money</h2><Link href="/finance" className="small">Finance</Link></div>
+              <div className="row between"><h2 className="titled"><Glyph name="fin" size={30} />Money</h2><Link href="/finance" className="small">Finance</Link></div>
               <dl className="kv money">
                 <dt>Expected margin, open files</dt><dd>{money(sum(rows, (r) => ghs(r.margin, r.currency, r.fx_rate)))}</dd>
                 <dt>Work done, not invoiced</dt><dd>{money(sum(rows.filter(toInvoice), (r) => ghs(r.revenue, r.currency, r.fx_rate)))}</dd>
@@ -186,7 +187,7 @@ export default async function Dashboard() {
 
       {manager && (
         <section className="card">
-          <div className="sec-head"><h2>Latest changes</h2><span className="small muted">From the audit log, managers only</span></div>
+          <div className="sec-head"><h2 className="titled"><Glyph name="report" size={30} />Latest changes</h2><span className="small muted">From the audit log, managers only</span></div>
           <ul className="tl">{(audit.data ?? []).map((a) => {
             const changed = Object.keys((a.new_values as Record<string, unknown>) ?? {}).filter((k) => !['id', 'created_at', 'created_by', 'updated_at', 'updated_by'].includes(k));
             return (

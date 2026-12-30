@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { Suspense } from 'react';
+import { Glyph, type GlyphName } from './Glyph';
 import { Icon, Logo } from './Icon';
 import { logout } from '@/app/actions';
 import { isManager, canSeeFinance, canSeePrices, canWork } from '@/lib/roles';
@@ -11,9 +12,9 @@ import { Menu } from './Menu';
 export interface NavCounts { open: number; red: number; mine: number; next: number; toApprove: number; exceptions: number }
 
 export function Sidebar({ me, counts }: { me: Profile; counts: NavCounts }) {
-  const item = (href: string, icon: string, label: string, badge?: number, hot = false) => (
+  const item = (href: string, icon: GlyphName, label: string, badge?: number, hot = false) => (
     <NavLink key={href} href={href}>
-      <Icon name={icon} /><span className="lb">{label}</span>
+      <Glyph name={icon} /><span className="lb">{label}</span>
       {badge ? <span className={`badge ${hot ? 'hot' : ''}`}>{badge}</span> : null}
     </NavLink>
   );

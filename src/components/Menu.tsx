@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
+import { Glyph } from './Glyph';
 import { Icon } from './Icon';
 import { NavLink } from './NavLink';
 
@@ -29,13 +30,13 @@ export function Menu({ children, write, prices, red, next, toApprove }: { childr
       </nav>
       <nav className={`bottombar ${write ? '' : 'four'}`} aria-label="Quick menu" inert={open}>
         {/* A Field Clerk starts with their own work. The Command Center is in the menu. */}
-        {!prices ? <NavLink href="/field" className=""><Icon name="truck" size={22} />My work{next > 0 && <span className="badge">{next}<span className="sr"> to do</span></span>}</NavLink>
-        : <NavLink href="/dashboard" className=""><Icon name="dash" size={22} /><span aria-hidden="true">Command</span><span className="sr">Command Center</span>{red > 0 && <span className="badge">{red}<span className="sr"> late</span></span>}</NavLink>}
-        <NavLink href="/shipments" className=""><Icon name="ship" size={22} />Shipments</NavLink>
-        {write && <NavLink href="/intake" className="drop-key"><Icon name="upload" size={22} /><span aria-hidden="true">Drop</span><span className="sr">Drop a folder</span></NavLink>}
-        {!prices && <NavLink href="/cash" className=""><Icon name="cash" size={22} />My cash</NavLink>}
-        {prices && <NavLink href="/payments" className=""><Icon name="pay" size={22} />Payments{toApprove > 0 && <span className="badge">{toApprove}<span className="sr"> to approve</span></span>}</NavLink>}
-        <button ref={key} type="button" aria-expanded={open} aria-controls="menu" onClick={() => setOpen(true)}><Icon name="menu" size={22} />Menu</button>
+        {!prices ? <NavLink href="/field" className=""><Glyph name="truck" size={28} />My work{next > 0 && <span className="badge">{next}<span className="sr"> to do</span></span>}</NavLink>
+        : <NavLink href="/dashboard" className=""><Glyph name="dash" size={28} /><span aria-hidden="true">Command</span><span className="sr">Command Center</span>{red > 0 && <span className="badge">{red}<span className="sr"> late</span></span>}</NavLink>}
+        <NavLink href="/shipments" className=""><Glyph name="ship" size={28} />Shipments</NavLink>
+        {write && <NavLink href="/intake" className="drop-key"><Glyph name="upload" size={34} /><span aria-hidden="true">Drop</span><span className="sr">Drop a folder</span></NavLink>}
+        {!prices && <NavLink href="/cash" className=""><Glyph name="cash" size={28} />My cash</NavLink>}
+        {prices && <NavLink href="/payments" className=""><Glyph name="pay" size={28} />Payments{toApprove > 0 && <span className="badge">{toApprove}<span className="sr"> to approve</span></span>}</NavLink>}
+        <button ref={key} type="button" aria-expanded={open} aria-controls="menu" onClick={() => setOpen(true)}><Glyph name="menu" size={28} />Menu</button>
       </nav>
     </>
   );

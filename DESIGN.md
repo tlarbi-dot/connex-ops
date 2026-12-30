@@ -1,6 +1,6 @@
 # CONNEX Operations: design system
 
-**Status: applied to every screen (v0.5, navy and white, with depth and 3D pictures). Follow it for every new screen.**
+**Status: applied to every screen (v0.6, navy and white, with depth, 3D pictures and colour icons). Follow it for every new screen.**
 
 ## 1. Idea
 
@@ -62,7 +62,7 @@ Sentence case everywhere. No spaced-out capitals.
 ## 4. Space and layout
 
 - Steps: 4, 8, 12, 16, 24, 32, 48.
-- Desktop (from 1100): menu 232 wide and fixed, content up to 1520.
+- Desktop (from 1100): menu 252 wide and fixed, content up to 1520.
 - Tablet (700 to 1099): menu shrinks to a 72 icon rail with names on focus and hover.
 - Phone (below 700): top bar, plus a bottom bar with Command Center, Shipments, Drop a folder, Payments and Menu. Menu opens every other page.
 - Field pages (`/field`): one column of at most 720. One card per truck, container or task, buttons 52 high over the full width, one orange button per card. A sheet asks once before anything is saved.
@@ -77,9 +77,10 @@ Sentence case everywhere. No spaced-out capitals.
 
 ## 6. Icons and graphics
 
-- One set, Lucide: 20 px, 1.75 line. Trade-specific ones (container, vessel, truck, customs seal, bill of lading) are drawn on the same grid.
+- Colour icons (`<Glyph>`): a white symbol on a glossy tile, drawn for this app. For places: the menu, the phone bar, section titles, the big field buttons. Each place keeps its own colour everywhere. The tile colour names a place, never a status; amber is only for exceptions and problems.
+- Line icons (`<Icon>`), Lucide: 20 px, 1.75 line. For actions inside buttons and for status tags. Trade-specific ones (container, vessel, truck, customs seal, bill of lading) are drawn on the same grid.
 - Icons always go with a word, except in the tablet rail, where the name appears on focus and hover and is read by screen readers.
-- 3D pictures: one family, modelled and rendered for this app (`src/art`, used through `<Art>`). One in every page band, one per figure on the Command Center, one in the main empty messages, and the port on the sign-in page. They never replace a word, and are left out on paper.
+- 3D pictures: one family, modelled and rendered for this app (`src/art`, used through `<Art>`). One in every page band, one per figure on the Command Center, one in the main empty messages, and the port on the sign-in page. On a figure tile the picture stands on a soft tinted panel, red only when the figure is late. They never replace a word, and are left out on paper.
 - Logo: the CONNEX gear with the orange and navy X (`<Logo>`, and `src/app/icon.svg` for the browser tab). Never redrawn or recoloured. The main button keeps its own deeper `action` orange, so white text stays readable.
 - No emoji. No stock pictures.
 - The voyage line (nine stages on one line, with the vessel at the current one) is the app's own graphic. It appears on the shipment file, and small in lists.
