@@ -81,7 +81,11 @@ A customer is added only once. "Ltd", "Ghana", dots and capitals make no differe
 | Operations Manager, Admin | Also archive, manage staff and thresholds, see the change log |
 | Managing Director | All of that, and the only one who can change approval limits |
 
-Documentation, Customer Service, Field Clerks and Invoicing can read all files (a Field Clerk without the amounts), comment, report a problem and add a paper. They change only their own part. Everyone but a Field Clerk can set the next action of a file.
+Documentation, Customer Service, Field Clerks and Invoicing can read all files (a Field Clerk without the amounts), comment, report a problem and add a paper. They change only their own part.
+
+**Drop a folder** is for every role except Viewer. It opens a new file completely, whatever the role. On a file that is already there, these four roles fill the empty boxes, and what others wrote stays. The draft duty payment is offered only to roles that may ask for payments.
+
+Everyone but a Field Clerk can set the next action of a file.
 
 The database enforces these rules, not only the screens:
 

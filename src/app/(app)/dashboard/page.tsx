@@ -89,8 +89,8 @@ export default async function Dashboard() {
             {overdueCash.length > 0 && <Link href="/cash">{overdueCash.length} cash advance{overdueCash.length > 1 ? 's' : ''} not retired in time</Link>}
             {escalated > 0 && <Link href="/exceptions">{escalated} exception{escalated > 1 ? 's' : ''} with the managers</Link>}
           </div>)}
-        actions={canWork(me.profile.role, 'open_file') && <>
-          <Link href="/shipments/new" className="btn"><Icon name="plus" size={18} /> Open new file</Link>
+        actions={canWork(me.profile.role, 'drop') && <>
+          {canWork(me.profile.role, 'open_file') && <Link href="/shipments/new" className="btn"><Icon name="plus" size={18} /> Open new file</Link>}
           <Link href="/intake" className="btn acc"><Icon name="upload" size={18} /> Drop a folder</Link>
         </>}>
         <div className="figs">{kpis.map((k) => <Fig key={k.n} v={k.v.toLocaleString('en-GB')} n={k.n} art={k.art} href={k.href} bad={k.bad && k.v > 0} />)}</div>

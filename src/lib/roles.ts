@@ -18,12 +18,12 @@ export const canWrite = (r?: Role | null) => !!r && r !== 'Viewer';
 
 /** What the support team and invoicing may work on. Every other role that can write works on everything, as before. */
 const AREAS: Partial<Record<Role, string[]>> = {
-  'Documentation Officer': ['file', 'papers', 'check_papers'],
-  'Customer Service Officer': ['file', 'papers', 'customers'],
-  'Field Clerk': ['papers', 'field'],
-  'Invoicing Officer': ['file', 'costs', 'invoices'],
+  'Documentation Officer': ['file', 'papers', 'check_papers', 'drop'],
+  'Customer Service Officer': ['file', 'papers', 'customers', 'drop'],
+  'Field Clerk': ['papers', 'field', 'drop'],
+  'Invoicing Officer': ['file', 'costs', 'invoices', 'drop'],
 };
-export type Area = 'open_file' | 'file' | 'papers' | 'check_papers' | 'customers' | 'field' | 'costs' | 'invoices' | 'payments' | 'cash';
+export type Area = 'drop' | 'open_file' | 'file' | 'papers' | 'check_papers' | 'customers' | 'field' | 'costs' | 'invoices' | 'payments' | 'cash';
 /** The same list as can_work() in the database. */
 export const canWork = (r: Role | null | undefined, area: Area) =>
   canWrite(r) && !(r === 'Support Team Leader' && area === 'invoices') && (AREAS[r!]?.includes(area) ?? true);

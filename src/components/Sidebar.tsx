@@ -21,7 +21,7 @@ export function Sidebar({ me, counts }: { me: Profile; counts: NavCounts }) {
   const brand = <Link href="/dashboard" className="brand" aria-label="CONNEX Operations Platform, Command Center"><Logo /><span><b>CONNEX</b><span>Operations Platform</span></span></Link>;
   return (
     <Suspense>
-      <Menu write={canWork(me.role, 'open_file')} prices={canSeePrices(me.role)} next={counts.next} red={counts.red} toApprove={counts.toApprove}>
+      <Menu write={canWork(me.role, 'drop')} prices={canSeePrices(me.role)} next={counts.next} red={counts.red} toApprove={counts.toApprove}>
         {brand}
         {canWork(me.role, 'open_file') && <NavLink href="/shipments/new" className="side-cta"><Icon name="plus" size={18} /><span className="lb">Open new file</span></NavLink>}
         <div className="nav-group">
@@ -33,7 +33,7 @@ export function Sidebar({ me, counts }: { me: Profile; counts: NavCounts }) {
         </div>
         <div className="nav-group">
           <span className="nav-label">Operations</span>
-          {canWork(me.role, 'open_file') && item('/intake', 'upload', 'Drop a folder')}
+          {canWork(me.role, 'drop') && item('/intake', 'upload', 'Drop a folder')}
           {canWork(me.role, 'field') && item('/field', 'truck', me.role === 'Field Clerk' ? 'My work' : 'Field work', me.role === 'Field Clerk' ? counts.next : undefined)}
           {item('/shipments', 'ship', 'Shipments', counts.open)}
           {item('/shipments?view=mine', 'tasks', 'My files', counts.mine)}

@@ -13,6 +13,7 @@ import { DateBox } from '@/components/DateBox';
 import { Table } from '@/components/Table';
 import { Art } from '@/components/Art';
 import { Icon } from '@/components/Icon';
+import { FIELDS } from './fields';
 
 type Opt = { value: string; label: string };
 type Lead = Opt & { desk: string | null };
@@ -23,12 +24,6 @@ interface Group {
   edits: Record<string, string>; boxes?: string; pay: boolean; state: 'open' | 'saving' | 'saved'; msg: string; saved?: Saved;
 }
 
-const FIELDS: [string, string, ('date' | 'number' | 'wide')?][] = [
-  ['bl_or_awb_no', 'BL / AWB number'], ['shipping_line_or_airline', 'Shipping line / airline'], ['vessel_or_flight', 'Vessel / flight'], ['voyage', 'Voyage'],
-  ['port_of_loading', 'Port of loading'], ['port_of_discharge', 'Port of discharge'], ['etd', 'ETD', 'date'], ['eta', 'ETA', 'date'], ['ata', 'Arrived (ATA)', 'date'],
-  ['shipper', 'Shipper'], ['cargo_description', 'Cargo', 'wide'], ['packages', 'Packages', 'number'], ['weight_kg', 'Weight (kg)', 'number'], ['hs_codes', 'HS codes'], ['declaration_no', 'Declaration no.'],
-  ['pre_alert_on', 'Pre-alert received', 'date'], ['permits_approved_on', 'Permits approved', 'date'], ['boe_submitted_on', 'BOE submitted', 'date'], ['boe_assessed_on', 'BOE assessed', 'date'], ['duty_paid_on', 'Duty paid', 'date'], ['cleared_on', 'Customs cleared', 'date'], ['delivered_at', 'Delivered', 'date'],
-];
 const ALWAYS = new Set(FIELDS.slice(0, 15).map(([k]) => k));
 const same = (k: string, a: string, b: string) => (k === 'packages' || k === 'weight_kg' ? Number(a) === Number(b) : k === 'shipper' ? nameScore(a, b) === 1 : a.toUpperCase().replace(/[^A-Z0-9]/g, '') === b.toUpperCase().replace(/[^A-Z0-9]/g, ''));
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
@@ -59,7 +54,7 @@ function leadOf(g: Group, service: string, leads: Lead[]): string {
   return own.length === 1 ? own[0]!.value : leads.length === 1 ? leads[0]!.value : '';
 }
 
-export function Intake({ customers, staff, leads, me, fixed }: { customers: CustomerName[]; staff: Opt[]; leads: Lead[]; me: string; fixed?: { id: string; file_ref: string } }) {
+export function Intake({ customers, staff, leads, me, fixed, canPay, locked }: { canPay: boolean; locked: string[]; customers: CustomerName[]; staff: Opt[]; leads: Lead[]; me: string; fixed?: { id: string; file_ref: string } }) {
   const [items, setItems] = useState<Record<string, Item>>({});
   const [groups, setGroups] = useState<Group[]>([]);
   const [work, setWork] = useState<{ text: string; done: number; all: number } | null>(null);
@@ -179,7 +174,7 @@ export function Intake({ customers, staff, leads, me, fixed }: { customers: Cust
       <p className="small muted">The papers are read on your own computer and kept only in your company’s private store.</p>
       {note && <div className="callout orange" role="status">{note}</div>}
       {open.length > 1 && <div className="row between"><b>{plural(open.length, 'shipment')} to check</b><button type="button" className="btn acc" onClick={saveAll} disabled={open.some((g) => g.state === 'saving')}>Save all {open.length}</button></div>}
-      {groups.map((g, i) => <Card key={g.id} n={i + 1} g={g} items={items} others={groups.filter((x) => x.id !== g.id && x.state === 'open')} customers={customers} staff={staff} leads={leads} fixed={!!fixed} patch={patch} move={move} setType={setType} save={save} groups={groups} />)}
+      {groups.map((g, i) => <Card key={g.id} n={i + 1} g={g} items={items} others={groups.filter((x) => x.id !== g.id && x.state === 'open')} customers={customers} staff={staff} leads={leads} fixed={!!fixed} canPay={canPay} locked={locked} patch={patch} move={move} setType={setType} save={save} groups={groups} />)}
     </>
   );
 }
@@ -205,7 +200,7 @@ function problem(g: Group, v: ReturnType<typeof view>, leads: Lead[]): string {
   return '';
 }
 
-function Card({ n, g, items, others, groups, customers, staff, leads, fixed, patch, move, setType, save }: {
+function Card({ n, g, items, others, groups, customers, staff, leads, fixed, canPay, locked, patch, move, setType, save }: { canPay: boolean; locked: string[];
   n: number; g: Group; items: Record<string, Item>; others: Group[]; groups: Group[]; customers: CustomerName[]; staff: Opt[]; leads: Lead[]; fixed: boolean;
   patch: (id: string, p: Partial<Group>) => void; move: (paper: string, from: string, to: string) => void; setType: (id: string, t: DocType) => void; save: (g: Group) => void;
 }) {
@@ -238,20 +233,20 @@ function Card({ n, g, items, others, groups, customers, staff, leads, fixed, pat
           {!match && !g.customer && <label className="fld">New customer’s name<input value={g.newCustomer} onChange={(e) => patch(g.id, { newCustomer: e.target.value, msg: '' })} /></label>}
           {!match && <label className="fld">Service<select value={g.service ?? data.service} onChange={(e) => patch(g.id, { service: e.target.value })}>{ENUMS.service.map((s) => <option key={s}>{s}</option>)}</select></label>}
           {!match && <label className="fld">Mode<select value={g.mode ?? data.mode} onChange={(e) => patch(g.id, { mode: e.target.value })}>{ENUMS.mode.map((s) => <option key={s}>{s}</option>)}</select></label>}
-          <label className="fld">Officer<select value={g.officer} onChange={(e) => patch(g.id, { officer: e.target.value })}><option value="">{match ? 'Nobody yet' : 'Choose…'}</option>{staff.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</select></label>
+          <label className="fld">Officer<select value={g.officer} disabled={!!match?.officer && locked.includes('assigned_officer_id')} onChange={(e) => patch(g.id, { officer: e.target.value })}><option value="">{match ? 'Nobody yet' : 'Choose…'}</option>{staff.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</select></label>
           {!match && <label className="fld">Desk lead<select value={leadOf(g, data.service, leads)} onChange={(e) => patch(g.id, { lead: e.target.value, msg: '' })}><option value="">Choose…</option>{leads.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</select></label>}
         </div>
         <div className="form-grid">
           {shown.map(([k, label, kind]) => {
-            const was = match?.values[k], read = data.found[k], differs = was !== undefined && read && !same(k, was, read.value) && v.value(k) !== read.value;
+            const was = match?.values[k], shut = was !== undefined && locked.includes(k), read = data.found[k], differs = !shut && was !== undefined && read && !same(k, was, read.value) && v.value(k) !== read.value;
             return <label key={k} className={`fld ${kind === 'wide' ? 'two-wide' : ''}`}>{label}
-              {kind === 'date' ? <DateBox data-field={k} defaultValue={v.value(k)} onIso={(d) => { if (d !== v.value(k)) patch(g.id, { edits: { ...g.edits, [k]: d } }); }} className={read && was === undefined && g.edits[k] === undefined ? 'from-paper' : undefined} />
-                : <input data-field={k} type="text" inputMode={kind === 'number' ? 'decimal' : undefined} value={v.value(k)} onChange={(e) => patch(g.id, { edits: { ...g.edits, [k]: e.target.value } })} className={read && was === undefined && g.edits[k] === undefined ? 'from-paper' : undefined} />}
+              {kind === 'date' ? <DateBox data-field={k} disabled={shut} defaultValue={v.value(k)} onIso={(d) => { if (d !== v.value(k)) patch(g.id, { edits: { ...g.edits, [k]: d } }); }} className={read && was === undefined && g.edits[k] === undefined ? 'from-paper' : undefined} />
+                : <input data-field={k} disabled={shut} type="text" inputMode={kind === 'number' ? 'decimal' : undefined} value={v.value(k)} onChange={(e) => patch(g.id, { edits: { ...g.edits, [k]: e.target.value } })} className={read && was === undefined && g.edits[k] === undefined ? 'from-paper' : undefined} />}
               {differs ? <span className="xs late">{read.from} says {kind === 'date' ? fmtDate(read.value) : read.value} <button type="button" className="linkish" onClick={() => patch(g.id, { edits: { ...g.edits, [k]: read.value } })}>Use it</button></span> : was !== undefined ? <span className="stamp">On file</span> : read ? <span className="stamp">From {read.from}</span> : null}</label>;
           })}
           <label className="fld">Containers<textarea data-field="containers" className="mono" value={v.text} rows={Math.min(8, Math.max(2, v.boxes.length))} onChange={(e) => patch(g.id, { boxes: e.target.value })} />{badBoxes.length > 0 ? <span className="xs late">Check digit wrong: {badBoxes.join(', ')}</span> : v.boxes.length > 0 && <span className="stamp">{plural(v.boxes.length, 'container')}{data.containers.some((c) => c.size) && `, ${[...new Set(data.containers.map((c) => c.size).filter(Boolean))].join(', ')}`}</span>}</label>
         </div>
-        {data.duty && <label className="fld tick"><input type="checkbox" checked={g.pay} onChange={(e) => patch(g.id, { pay: e.target.checked })} /><span>Prepare a draft payment request to Customs for <b>{data.duty.currency} {data.duty.amount.toLocaleString('en-GB', { minimumFractionDigits: 2 })}</b> (nobody is asked to pay until it is submitted)</span></label>}
+        {data.duty && canPay && <label className="fld tick"><input type="checkbox" checked={g.pay} onChange={(e) => patch(g.id, { pay: e.target.checked })} /><span>Prepare a draft payment request to Customs for <b>{data.duty.currency} {data.duty.amount.toLocaleString('en-GB', { minimumFractionDigits: 2 })}</b> (nobody is asked to pay until it is submitted)</span></label>}
         <div className="row save-bar"><button type="button" className="btn acc" onClick={() => save(g)}>{busy ? g.msg : match ? `Save into ${match.file_ref}` : 'Open the file and save'}</button>{!busy && g.msg && <span className="late" role="alert">{g.msg}</span>}</div>
       </fieldset>
     </section>

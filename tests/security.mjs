@@ -652,4 +652,36 @@ allowed('invoicing confirms a handover to them', await upd(inv, 'handovers', han
   check('six at the same moment get six numbers', new Set(many.map((m) => m.data?.waybill_no)).size === 6 && many.every((m) => !m.error), JSON.stringify(many.map((m) => m.error?.message)));
   denied('officer cannot change the company numbers', await off.from('settings').update({ value: {} }).eq('key', 'waybill').select());
 }
+
+// ── Drop a folder is for everybody who works in the app ───────────────────
+{
+  const paper = (n = crypto.randomUUID()) => ({ doc_type: 'Bill of Lading', file_path: `intake/${crypto.randomUUID()}-bl.pdf`, file_name: 'bl.pdf', file_size: 10, sha256: n, extracted: {} });
+  const drop = (c, p) => c.rpc('intake_save', { p: { service_type: 'Import', containers: [], documents: [paper()], ...p } });
+  const types = await mgr.from('documents').select('doc_type').limit(1); const kind = (await mgr.from('documents').select('doc_type').ilike('doc_type::text', '%B%L%').limit(1)).data?.[0]?.doc_type ?? types.data[0].doc_type;
+  const doc1 = () => ({ ...paper(), doc_type: kind });
+  const see = async (id) => (await mgr.from('shipments').select('*').eq('id', id).single()).data;
+  const base = (await off.from('shipments').insert({ customer_id: ship.customer_id, service_type: 'Import', file_ref: '', ...crew, vessel_or_flight: 'OLD SHIP' }).select().single()).data;
+  for (const [n, c] of Object.entries({ officer: off, ...team })) {
+    const bl = `DROP${Date.now()}${n.length}`;
+    let x = await drop(c, { customer_id: ship.customer_id, file: { ...crew, bl_or_awb_no: bl, vessel_or_flight: 'NEW SHIP', packages: 5, duty_paid_on: '2026-12-01' }, documents: [doc1()], containers: [{ container_no: 'MSKU1234565', size_type: '40HC', seal_no: 'S1' }],
+      payment: { payee: 'Customs', payee_type: 'Customs', amount: 10, currency: 'GHS', document: 0 } });
+    const f = x.data && await see(x.data.id);
+    check(`${n} drops a folder for a new file`, f?.bl_or_awb_no === bl && f.vessel_or_flight === 'NEW SHIP' && f.packages === 5 && f.duty_paid_on === '2026-12-01' && x.data.documents === 1 && x.data.containers === 1, x.error?.message);
+    check(`${n}: the payment draft follows the role`, !!x.data?.payment === [off, stl].includes(c), JSON.stringify(x.data));
+    x = await drop(c, { new_customer: `Dropped ${n} ${Date.now()}`, file: crew, documents: [doc1()] });
+    check(`${n} drops a folder for a new customer`, !x.error && !!x.data?.id, x.error?.message);
+    x = await drop(c, { shipment_id: base.id, file: { vessel_or_flight: `BY ${n}`, assigned_officer_id: nid('export.officer') }, documents: [doc1()] });
+    const g = await see(base.id), part = ![off, stl].includes(c);
+    check(`${n} drops papers for a file that is there`, x.data?.documents === 1, x.error?.message);
+    if (part) check(`${n} does not replace the officer`, g.assigned_officer_id === crew.assigned_officer_id);
+    if (part && c !== doc) check(`${n} does not replace what others wrote`, g.vessel_or_flight === 'OLD SHIP', g.vessel_or_flight);
+    await mgr.from('shipments').update({ vessel_or_flight: 'OLD SHIP', assigned_officer_id: crew.assigned_officer_id }).eq('id', base.id);
+  }
+  for (const [n, c] of [['viewer', view], ['stranger', stranger], ['anonymous', nobody]]) check(`${n} cannot drop a folder`, !!(await drop(c, { customer_id: ship.customer_id, file: crew, documents: [doc1()] })).error);
+  for (const [n, c] of [['documentation', doc], ['customer service', cs], ['field clerk', clerk], ['invoicing', inv]]) {
+    check(`${n} still cannot open a file by hand`, !!(await c.from('shipments').insert({ customer_id: ship.customer_id, service_type: 'Import', file_ref: '', ...crew }).select()).error);
+    check(`${n} needs at least one paper`, !!(await drop(c, { shipment_id: base.id, file: { voyage: 'X1' }, documents: [] })).error);
+  }
+  refused('after a drop the role rules still count', await upd(cs, 'shipments', base.id, { vessel_or_flight: 'X' }), /cannot change this/);
+}
 console.log(bad ? `${bad} FAILED` : 'all passed'); process.exit(bad ? 1 : 0);

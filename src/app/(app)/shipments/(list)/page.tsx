@@ -59,7 +59,7 @@ export default async function ShipmentsPage(props: { searchParams: Promise<SP> }
           <a href={`/shipments/export?${query()}`} className="btn"><Icon name="download" size={18} /> Excel</a>
           <a href={`/shipments/export?${query({ format: 'csv' })}`} className="btn">CSV</a>
           {write && <Link href="/shipments/new" className="btn"><Icon name="plus" size={18} /> Open new file</Link>}
-          {write && <Link href="/intake" className="btn acc"><Icon name="upload" size={18} /> Drop a folder</Link>}
+          {canWork(me.profile.role, 'drop') && <Link href="/intake" className="btn acc"><Icon name="upload" size={18} /> Drop a folder</Link>}
         </>} />
       <Tabs className="views" label="Views" open={view}>
         {VIEWS.map((v) => <Link key={v.k} href={`/shipments?${query({ view: v.k })}`} className={v.k === view ? 'on' : ''}>{v.label}<span className="n">{all.filter((s) => inView(s, v.k, cfg, me.profile.id)).length}</span></Link>)}
