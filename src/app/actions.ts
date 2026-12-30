@@ -9,8 +9,9 @@ import { requireMe } from '@/lib/auth';
 import { approves, canPay, canSeePrices, homeOf, canSetLimits, isManager } from '@/lib/roles';
 import { act, backPath, bool, date, dateTime, file, files, friendly, go, num, oneOf, str, type Err, type SB } from '@/lib/action';
 import type { Uploaded } from '@/lib/upload';
-import { isId, loadSettings } from '@/lib/data';
+import { every, isId, loadSettings } from '@/lib/data';
 import { BOE_STATUSES, ENUMS, PERMIT_STATUSES, CURRENCIES, STAGES, WAITING_ON, type Stage } from '@/lib/constants';
+import { sameCustomer } from '@/lib/intake/match';
 import type { Json, TablesInsert, TablesUpdate } from '@/lib/database.types';
 
 const stored = (u: Uploaded) => ({ file_path: u.path, file_name: u.name, file_size: u.size, sha256: u.sha256 || null });
@@ -617,9 +618,16 @@ function customerFields(fd: FormData): TablesUpdate<'customers'> {
   };
 }
 
+/** Another customer with this name: two records would split one customer's files. */
+const twin = async (sb: SB, name: string, self?: string) =>
+  sameCustomer(name, await every((a, b) => sb.from('customers').select('id, name, aliases').eq('archived', false).order('id').range(a, b)).then((l) => l.filter((c) => c.id !== self)));
+
 export async function createCustomer(fd: FormData) {
   await requireMe();
-  if (!str(fd, 'name')) go('/customers', 'err', 'Enter the customer name.');
+  const name = str(fd, 'name');
+  if (!name) go('/customers', 'err', 'Enter the customer name.');
+  const same = await twin(db(), name);
+  if (same) go(`/customers/${same.id}`, 'err', `Not added: “${name}” is already here as “${same.name}”. This is that customer.`);
   const { data, error } = await db().from('customers').insert(customerFields(fd) as TablesInsert<'customers'>).select('id').single();
   if (error) go('/customers', 'err', friendly(error));
   go(`/customers/${data.id}`, 'ok', 'Customer added.');
@@ -627,7 +635,13 @@ export async function createCustomer(fd: FormData) {
 
 export async function updateCustomer(fd: FormData) {
   const id = str(fd, 'id')!;
-  await act(fd, `/customers/${id}`, 'Customer saved.', async (sb) => (await sb.from('customers').update(customerFields(fd)).eq('id', id)).error);
+  await act(fd, `/customers/${id}`, 'Customer saved.', async (sb) => {
+    // Only a new name is checked, so a customer who is in the list twice can still be edited.
+    const name = str(fd, 'name'), { data: old } = await sb.from('customers').select('name').eq('id', id).single();
+    const same = name && name !== old?.name ? await twin(sb, name, id) : undefined;
+    if (same) return { message: `Not saved: there is already a customer named “${same.name}”.` };
+    return (await sb.from('customers').update(customerFields(fd)).eq('id', id)).error;
+  });
 }
 
 /** The customer's price list: it prices new files by itself. */

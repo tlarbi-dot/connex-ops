@@ -5,6 +5,8 @@ import { canWork } from '@/lib/roles';
 import { db } from '@/lib/supabase/server';
 import type { Json } from '@/lib/database.types';
 import { ENUMS } from '@/lib/constants';
+import { every } from '@/lib/data';
+import { sameCustomer } from '@/lib/intake/match';
 
 /** The fields a folder can fill, with the name shown to the employee. */
 export interface Existing { id: string; file_ref: string; customer_id: string; customer: string; service: string; status: string; officer: string | null; values: Record<string, string>; containers: string[]; how: string }
@@ -88,7 +90,11 @@ export async function saveIntake(p: SavePayload): Promise<{ saved?: Saved; error
   const today = new Date().toISOString().slice(0, 10);
   const wrong = ['ata', 'pre_alert_on', 'permits_applied_on', 'permits_approved_on', 'boe_submitted_on', 'boe_assessed_on', 'duty_paid_on', 'cleared_on', 'delivered_at'].find((k) => typeof file[k] === 'string' && (file[k] as string).slice(0, 10) > today);
   if (wrong) return { error: `“${wrong.replace(/_(on|at)$/, '').replace(/_/g, ' ')}” is in the future. Check the date on the paper.` };
-  const { data, error } = await db().rpc('intake_save', { p: { ...p, file } as unknown as Json });
+  const sb = db();
+  // Two shipments of one new customer in the same folder: the first save adds the customer, the second uses it.
+  const same = !p.shipment_id && !p.customer_id && p.new_customer
+    ? sameCustomer(p.new_customer, await every((a, b) => sb.from('customers').select('id, name, aliases').eq('archived', false).order('id').range(a, b))) : undefined;
+  const { data, error } = await sb.rpc('intake_save', { p: { ...p, ...(same ? { customer_id: same.id, new_customer: undefined } : {}), file } as unknown as Json });
   if (error) return { error: friendly(error) };
   return { saved: data as unknown as Saved };
 }

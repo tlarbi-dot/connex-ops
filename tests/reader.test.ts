@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { extract, findDate, toNumber, toPage, validAwb, validContainer, type Page } from '../src/lib/intake/extract.ts';
-import { combine, groupPapers, matchCustomer, nameScore, type Paper } from '../src/lib/intake/match.ts';
+import { combine, groupPapers, matchCustomer, sameCustomer, nameScore, type Paper } from '../src/lib/intake/match.ts';
 import { readXlsx, writeXlsx, excelDate } from '../src/lib/xlsx.ts';
 import { fmtDate, fmtDateTime, showDateTime, toIsoDate, toIsoDateTime } from '../src/lib/format.ts';
 import { converter } from '../src/lib/metrics.ts';
@@ -98,6 +98,12 @@ test('customer names', () => {
   const list = [{ id: 'a', name: 'Sample Foods Ltd', aliases: [] }, { id: 'b', name: 'Sample Agro Ltd', aliases: ['AGRO SAMPLE TRADING'] }];
   assert.deepEqual(matchCustomer('SAMPLE FOODS GHANA LIMITED', list), { id: 'a', sure: true }); assert.deepEqual(matchCustomer('Agro Sample Trading', list), { id: 'b', sure: true });
   assert.equal(matchCustomer('Sample', list), null); assert.equal(matchCustomer('Other Company', list), null); assert.ok(nameScore('Total', 'TotalSample') < 0.6);
+});
+test('the same customer is found again', () => {
+  const list = [{ id: 'a', name: 'Sample Foods Ltd', aliases: ['SF TRADING'] }, { id: 'g', name: 'Ghana Enterprise', aliases: [] }];
+  for (const n of ['sample foods', ' SAMPLE  FOODS Limited.', 'sf trading']) assert.equal(sameCustomer(n, list)?.id, 'a');
+  assert.equal(sameCustomer('ghana enterprise', list)?.id, 'g');
+  for (const n of ['Sample Foods Kumasi', 'Sample', 'Ghana Company']) assert.equal(sameCustomer(n, list), undefined);
 });
 test('Excel files written here can be read back', () => {
   const [s] = readXlsx(writeXlsx('Files', ['File', 'ETA', 'TEU'], [['CNX & <1>', '2026-11-12', 2.5], ['=1+1', null, 0]]));

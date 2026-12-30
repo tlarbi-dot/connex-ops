@@ -18,6 +18,11 @@ export function nameScore(a: string, b: string): number {
 }
 
 export interface CustomerName { id: string; name: string; aliases: string[] }
+/** The customer who already has this name, or was learnt under it. "Ltd", "Ghana", dots and capitals make no difference. */
+export const sameCustomer = <C extends { name: string; aliases: string[] }>(name: string, customers: C[]): C | undefined => {
+  const plain = (s: string) => s.trim().replace(/\s+/g, ' ').toUpperCase();
+  return customers.find((c) => [c.name, ...c.aliases].some((n) => plain(n) === plain(name) || nameScore(n, name) === 1));
+};
 /** Best customer for a name on a document; `sure` only when the name is the same or was learnt before. */
 export function matchCustomer(name: string | undefined, customers: CustomerName[]): { id: string; sure: boolean } | null {
   if (!name) return null;

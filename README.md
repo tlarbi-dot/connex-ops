@@ -63,6 +63,8 @@ Papers may be PDF, scans, photos, Word, Excel, emails (.eml) or zip files. For e
 
 Nothing is saved until an employee has checked it, and what is already on a file is never overwritten by itself. Papers are read in the employee's browser; no outside reading service is used. Clear PDFs read well. Poor scans need more typing, and handwriting is not read.
 
+A customer is added only once. "Ltd", "Ghana", dots and capitals make no difference: adding a name that is already here opens that customer, and a folder or the Excel register uses the customer it finds.
+
 ## Who can do what
 
 | Role | Can |

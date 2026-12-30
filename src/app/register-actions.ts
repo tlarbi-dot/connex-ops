@@ -6,7 +6,7 @@ import { isManager } from '@/lib/roles';
 import { every } from '@/lib/data';
 import { db } from '@/lib/supabase/server';
 import type { Json, Tables, TablesInsert, TablesUpdate } from '@/lib/database.types';
-import { nameScore } from '@/lib/intake/match';
+import { sameCustomer } from '@/lib/intake/match';
 import type { RegisterRow } from '@/lib/register';
 
 /** Columns an import may fill. Everything else in the request is ignored. */
@@ -48,7 +48,7 @@ export async function importRows(rows: (RegisterRow & { card: Json | null })[]):
   if (failed) return { ...out, error: friendly(failed) };
 
   const custId = async (name: string, card: Json | null) => {
-    const hit = customers.find((c) => [c.name, ...c.aliases].some((n) => nameScore(n, name) === 1));
+    const hit = sameCustomer(name, customers);
     if (hit) return hit.id;
     const { data, error } = await sb.from('customers').insert({ name, ...(card ? { rate_card: card } : {}) }).select('id, name, aliases').single();
     if (error) throw error;

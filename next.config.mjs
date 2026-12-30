@@ -4,5 +4,11 @@ const nextConfig = {
   experimental: { serverActions: { bodySizeLimit: '22mb' }, proxyClientMaxBodySize: '22mb' },
   turbopack: { root: import.meta.dirname },
   poweredByHeader: false,
+  // No other website may show the app inside its own page, and browsers must not guess file types.
+  headers: async () => [{ source: '/:path*', headers: [
+    { key: 'Content-Security-Policy', value: "frame-ancestors 'none'" },
+    { key: 'X-Frame-Options', value: 'DENY' },
+    { key: 'X-Content-Type-Options', value: 'nosniff' },
+  ] }],
 };
 export default nextConfig;
