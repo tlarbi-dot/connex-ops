@@ -603,4 +603,53 @@ allowed('invoicing confirms a handover to them', await upd(inv, 'handovers', han
   check('a new number in Settings works at once', (await see('shipments', s.id)).quoted_amount === 800);
   await md.from('settings').update({ value: lim.value }).eq('key', 'authority.quote_discount');
 }
+
+// ── Waybill (CMR) ─────────────────────────────────────────────────────────
+{
+  const { data: cu } = await mgr.from('customers').select('id').limit(1).single();
+  const { data: s } = await off.from('shipments').insert({ customer_id: cu.id, service_type: 'Import', file_ref: '', ...crew, bl_or_awb_no: 'WAYBL1', cargo_description: 'Rice' }).select().single();
+  const { data: other } = await off.from('shipments').insert({ customer_id: cu.id, service_type: 'Import', file_ref: '', ...crew }).select().single();
+  const of = async (job) => (await mgr.from('waybills').select('*').eq('transport_job_id', job).order('created_at')).data;
+  const truck = async (v) => (await off.from('transport_jobs').insert({ shipment_id: s.id, transporter: 'Way Haulage', truck_no: 'WB 1-20', driver_name: 'Kofi', ...v }).select().single()).data;
+  const j = await truck({}); let [w] = await of(j.id);
+  check('a booked truck has one waybill, filled in', w?.bl_no === 'WAYBL1' && w.driver_name === 'Kofi' && w.status === 'Draft' && w.items[0]?.goods === 'Rice', JSON.stringify(w));
+  check('a second one for the same truck is refused', !!(await off.from('waybills').insert({ shipment_id: s.id, transport_job_id: j.id, waybill_no: 'x' }).select()).error);
+  check('the truck must be on the file', !!(await off.from('waybills').insert({ shipment_id: other.id, transport_job_id: j.id, waybill_no: 'x' }).select()).error);
+  const own = (await off.from('waybills').insert({ shipment_id: s.id, waybill_no: 'MY-OWN', status: 'Signed' }).select().single()).data;
+  check('number and status are not chosen by hand', own?.waybill_no !== 'MY-OWN' && own?.status === 'Draft', JSON.stringify(own));
+  allowed('officer fills it in', await upd(off, 'waybills', w.id, { terminal: 'MPS' }));
+  allowed('documentation fills it in', await upd(doc, 'waybills', w.id, { client_ref: 'PO-1' }));
+  allowed('field clerk reads it', await clerk.from('waybills').select('id').eq('id', w.id));
+  check('it holds no prices', !Object.keys(w).some((k) => /rate|price|amount|cost/.test(k)));
+  allowed('viewer reads it', await view.from('waybills').select('id').eq('id', w.id));
+  denied('viewer cannot change it', await upd(view, 'waybills', w.id, { terminal: 'X' }));
+  denied('invoicing cannot change it', await upd(inv, 'waybills', w.id, { terminal: 'X' }));
+  denied('stranger sees no waybills', await stranger.from('waybills').select('id'));
+  denied('anonymous sees no waybills', await nobody.from('waybills').select('id'));
+  denied('nobody deletes a waybill', await mgr.from('waybills').delete().eq('id', w.id).select());
+  for (const [n, c] of [['viewer', view], ['invoicing', inv], ['stranger', stranger], ['anonymous', nobody]]) check(`${n} cannot fill a waybill again`, !!(await c.rpc('refill_waybill', { p_id: w.id })).error);
+  check('signed needs a signed copy', !!(await upd(off, 'waybills', w.id, { status: 'Signed' })).error);
+  const paper = async (sid) => (await off.from('documents').insert({ shipment_id: sid, doc_type: 'POD', file_path: 'x/way.jpg', file_name: 'way.jpg', status: 'Received' }).select().single()).data;
+  check('a paper of another file is not a signed copy', !!(await upd(off, 'waybills', w.id, { status: 'Signed', signed_doc_id: (await paper(other.id)).id })).error);
+  await upd(off, 'transport_jobs', j.id, { truck_no: 'WB 2-20' }); [w] = await of(j.id);
+  check('the waybill follows its truck', w.truck_no === 'WB 2-20' && w.terminal === 'MPS');
+  await upd(off, 'waybills', w.id, { status: 'Printed' }); const no = w.waybill_no;
+  await upd(off, 'waybills', w.id, { delivery_date: '2026-01-02', waybill_no: 'OTHER' }); [w] = await of(j.id);
+  check('a printed number does not change', w.waybill_no === no && w.delivery_date === '2026-01-02');
+  await upd(off, 'transport_jobs', j.id, { status: 'Delivered', delivered_at: new Date().toISOString() });
+  check('delivered without a photo is not signed', (await of(j.id))[0].status === 'Printed');
+  await upd(off, 'transport_jobs', j.id, { pod_doc_id: (await paper(s.id)).id }); [w] = await of(j.id);
+  check('the delivery photo completes the waybill', w.status === 'Signed' && !!w.signed_doc_id);
+  denied('a signed waybill is locked', await upd(off, 'waybills', w.id, { truck_no: 'X' }));
+  await upd(off, 'waybills', w.id, { status: 'Draft' });
+  check('and cannot be opened again', (await of(j.id))[0].status === 'Signed' && (await of(j.id))[0].truck_no === w.truck_no);
+  allowed('a manager can correct it', await upd(mgr, 'waybills', w.id, { remarks: 'Corrected' }));
+  const j2 = await truck({ truck_no: 'wb 2-20', driver_name: null }); [w] = await of(j2.id);
+  check('a known truck brings its driver', w.driver_name === 'Kofi', w.driver_name);
+  await upd(off, 'transport_jobs', j2.id, { status: 'Cancelled' });
+  check('a cancelled truck cancels its waybill', (await of(j2.id))[0].status === 'Cancelled');
+  const many = await Promise.all(Array.from({ length: 6 }, () => off.from('waybills').insert({ shipment_id: other.id, waybill_no: '' }).select('waybill_no').single()));
+  check('six at the same moment get six numbers', new Set(many.map((m) => m.data?.waybill_no)).size === 6 && many.every((m) => !m.error), JSON.stringify(many.map((m) => m.error?.message)));
+  denied('officer cannot change the company numbers', await off.from('settings').update({ value: {} }).eq('key', 'waybill').select());
+}
 console.log(bad ? `${bad} FAILED` : 'all passed'); process.exit(bad ? 1 : 0);

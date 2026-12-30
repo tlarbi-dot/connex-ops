@@ -40,6 +40,7 @@ export function Sidebar({ me, counts }: { me: Profile; counts: NavCounts }) {
           {canSeePrices(me.role) && item('/payments', 'pay', 'Payments', counts.toApprove, true)}
           {item('/cash', 'cash', 'Cash advances')}
           {item('/exceptions', 'alert', 'Exceptions & actions', counts.exceptions)}
+          {item('/waybills', 'waybill', 'Waybill (CMR)')}
           {item('/warehouse', 'warehouse', 'Warehouse')}
           {canSeePrices(me.role) && item('/customers', 'clients', 'Customers')}
           {item('/reports/weekly', 'report', 'Weekly report')}

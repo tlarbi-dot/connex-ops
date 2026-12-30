@@ -9,7 +9,7 @@ const HIDE = new Set(['id', 'created_at', 'created_by', 'updated_at', 'updated_b
 
 export async function HistoryTab({ me, file, names }: Ctx) {
   const manager = isManager(me.profile.role);
-  const ids = [file.s.id, ...[file.containers, file.docs, file.custody, file.handovers, file.pays, file.cash, file.costs, file.invoices, file.jobs, file.moves, file.excs].flatMap((l) => l.map((r) => r.id!))];
+  const ids = [file.s.id, ...[file.containers, file.docs, file.custody, file.handovers, file.pays, file.cash, file.costs, file.invoices, file.jobs, file.moves, file.excs, file.waybills].flatMap((l) => l.map((r) => r.id!))];
   const audit = manager ? await every((a, b) => db().from('audit_log').select('*').in('record_id', ids).order('at', { ascending: false }).order('id').range(a, b)) : [];
   const val = (v: unknown): string => {
     if (v == null || v === '') return 'empty';

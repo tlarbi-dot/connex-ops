@@ -1,6 +1,9 @@
-import { addTransportJob, transportStep, addMovement } from '@/app/actions';
+import Link from 'next/link';
+import { addTransportJob, transportStep, addMovement, createWaybills } from '@/app/actions';
+import { WaybillButtons } from '@/components/WaybillButtons';
+import { WAYBILL_CLS } from '../../waybills/status';
 import { ENUMS } from '@/lib/constants';
-import { fmtDateTime, money } from '@/lib/format';
+import { fmtDate, fmtDateTime, money } from '@/lib/format';
 import { Field, Select, Popover, Back } from '@/components/form';
 import { FileField } from '@/components/FileField';
 import { Empty, Pill } from '@/components/ui';
@@ -58,6 +61,19 @@ export function FieldTab({ me, file, names, here }: Ctx) {
             <div><SubmitButton className="btn pri">Book truck</SubmitButton></div>
           </form>
         </details>
+      </section>
+      <section className="stack">
+        <h2>Waybills (CMR)</h2>
+        {file.waybills.length === 0 ? <p className="small muted">No waybills yet. Booking a truck makes one.</p> : (
+          <Table excel={`Waybills ${file.s.file_ref}`}>
+            <thead><tr><th>Waybill</th><th>Container</th><th>Truck and driver</th><th>Delivery</th><th>Status</th><th /></tr></thead>
+            <tbody>{file.waybills.map((w) => (
+              <tr key={w.id}><td><Link href={`/waybills/${w.id}`} className="mono go">{w.waybill_no}</Link></td><td className="mono small">{w.container_no ?? '—'}</td>
+                <td className="small" {...x(w.truck_no, { Driver: w.driver_name })}>{w.truck_no ?? '—'}<div className="xs muted">{w.driver_name}</div></td><td>{fmtDate(w.delivery_date)}</td>
+                <td><Pill cls={WAYBILL_CLS[w.status]}>{w.status}</Pill></td>
+                <td>{w.status !== 'Cancelled' && <div className="actions-cell"><WaybillButtons ids={[w.id]} small name={w.waybill_no} /></div>}</td></tr>))}</tbody>
+          </Table>)}
+        {canWork(me.profile.role, 'papers') && <form action={createWaybills} className="own row"><input type="hidden" name="shipment_id" value={file.s.id} /><Back to={here} /><SubmitButton className="btn">Make waybills for this file</SubmitButton></form>}
       </section>
       <section className="stack">
         <h2>Warehouse movements</h2>

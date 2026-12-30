@@ -138,6 +138,18 @@ The database enforces these rules, not only the screens:
 - When the internet drops, photos and typed text stay on the screen and can be sent again. Pages do not open without internet.
 - A truck delivered without a photo stays on the list until the photo is in. The time of the delivery does not change.
 
+## Waybill (CMR)
+
+The page **Waybill (CMR)** holds the proof of delivery of every truck, in the layout of the WAYBILL-CMR sheet of the register.
+
+- Booking a truck prepares its waybill. The file, the container, the truck and the last delivery to the same customer fill it in. For files without trucks, press New waybill: one for each container, or as many as you type.
+- A truck number that was used before brings its driver, phone, licence and transporter. Weight and packages are filled in only when the whole file goes on one truck.
+- The number is date-file-last 5 of the container, e.g. 20260115-200123-45678. It follows the date and container until the first print or download, then it stays.
+- Print opens the PDF with the print window. Download saves it. Tick several to print them together.
+- The signed copy: add the photo on the waybill, or with **Delivered** on the phone. The truck is then delivered and the waybill is complete and locked. Only a manager can still correct it.
+- Statuses: Draft, Printed, Signed, Cancelled. Nothing is deleted. A cancelled truck cancels its waybill.
+- Everyone reads and prints waybills (they hold no prices). Whoever may change papers fills them in. Managers set the company numbers and the days for claims.
+
 ## Dates and Excel
 
 - Dates read DD/MM/YYYY everywhere, whatever the language of the computer or phone. Type them (05/01/2027 or 5/1/27, day first) or use the calendar button. Times are Ghana time (GMT).

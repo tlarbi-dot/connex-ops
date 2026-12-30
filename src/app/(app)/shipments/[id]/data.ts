@@ -17,7 +17,7 @@ const withPrices = (id: string) => db().from('shipments').select('*, customers(i
 
 export async function loadFile(id: string) {
   const sb = db(), hide = await noPrices();
-  const [s, containers, docs, custody, handovers, pays, cash, costs, invoices, jobs, moves, excs, ms, steps, comments, workSteps, limits] = ok(await Promise.all([
+  const [s, containers, docs, custody, handovers, pays, cash, costs, invoices, jobs, moves, excs, ms, steps, comments, workSteps, limits, waybills] = ok(await Promise.all([
     hide ? withoutPrices(id) : withPrices(id),
     sb.from('container_status').select('*').eq('shipment_id', id).order('container_no'),
     sb.from('documents').select('*').eq('shipment_id', id).eq('archived', false).order('created_at'),
@@ -35,11 +35,12 @@ export async function loadFile(id: string) {
     sb.from('comments').select('*').eq('shipment_id', id).eq('archived', false).order('created_at', { ascending: false }),
     loadSteps(),
     sb.from('limit_requests').select(LIMIT_REQUEST).eq('shipment_id', id).in('status', ['Waiting', 'Approved', 'Rejected']).order('created_at', { ascending: false }),
+    sb.from('waybills').select('*').eq('shipment_id', id).eq('archived', false).order('created_at'),
   ]));
   return {
     s: s.data, containers: containers.data ?? [], docs: docs.data ?? [], custody: custody.data ?? [], handovers: handovers.data ?? [],
     pays: pays.data ?? [], cash: (cash.data ?? []).map((c) => ({ ...c, status: cashStatus(c) })), costs: costs.data ?? [], invoices: (invoices.data ?? []).map((i) => ({ ...i, status: invoiceStatus(i) })), jobs: jobs.data ?? [],
-    moves: moves.data ?? [], excs: excs.data ?? [], ms: ms.data ?? [], steps: steps.data ?? [], comments: comments.data ?? [], workSteps, limits: limits.data ?? [],
+    moves: moves.data ?? [], excs: excs.data ?? [], ms: ms.data ?? [], steps: steps.data ?? [], comments: comments.data ?? [], workSteps, limits: limits.data ?? [], waybills: waybills.data ?? [],
     // Without a list price there is nothing to measure a discount against.
     unpriced: hide ? null : !Object.keys((s.data?.customers as { rate_card?: object } | null)?.rate_card ?? {}).length ? 'No price list'
       : !containers.data?.length && !/\d\s*[xX×]\s*(20|40|45)/.test(s.data?.container_spec ?? '') ? 'No containers yet' : null,

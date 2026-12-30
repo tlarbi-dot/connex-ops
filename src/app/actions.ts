@@ -6,12 +6,13 @@ import { randomBytes } from 'crypto';
 import { db } from '@/lib/supabase/server';
 import { adminDb } from '@/lib/supabase/admin';
 import { requireMe } from '@/lib/auth';
-import { approves, canPay, canSeePrices, homeOf, canSetLimits, isManager } from '@/lib/roles';
+import { approves, canPay, canSeePrices, canWork, homeOf, canSetLimits, isManager } from '@/lib/roles';
 import { act, backPath, bool, date, dateTime, file, files, friendly, go, num, oneOf, str, type Err, type SB } from '@/lib/action';
 import type { Uploaded } from '@/lib/upload';
 import { every, isId, loadSettings } from '@/lib/data';
 import { BOE_STATUSES, ENUMS, PERMIT_STATUSES, CURRENCIES, STAGES, WAITING_ON, type Stage } from '@/lib/constants';
 import { sameCustomer } from '@/lib/intake/match';
+import { CONDITIONS, MAX_ITEMS, MAX_PRINT, type Item } from '@/lib/waybill/parts';
 import type { Json, TablesInsert, TablesUpdate } from '@/lib/database.types';
 
 const stored = (u: Uploaded) => ({ file_path: u.path, file_name: u.name, file_size: u.size, sha256: u.sha256 || null });
@@ -577,6 +578,99 @@ export async function transportStep(fd: FormData) {
     if (clerk) return (await sb.rpc('field_truck_step', { p_id: id, p_status: status, p_at: at ?? undefined, p_pod_doc_id: patch.pod_doc_id ?? undefined })).error;
     return (await sb.from('transport_jobs').update(patch).eq('id', id)).error;
   });
+}
+
+// ── Waybill (CMR) ─────────────────────────────────────────────────────────
+/** Prepares waybills for a file: one for each truck and container that has none yet, or as many as were asked for. The database fills them in. */
+export async function createWaybills(fd: FormData) {
+  const me = await requireMe(), back = backPath(fd, '/waybills');
+  if (!canWork(me.profile.role, 'papers')) go(back, 'err', 'Your role cannot make waybills.');
+  const sb = db(), asked = str(fd, 'file'), given = str(fd, 'shipment_id');
+  // The choice reads "CNX-IMP-2026-0001 · 200123 · customer · BL". A register or BL number typed by hand works too.
+  const key = asked?.split(' · ')[0]!.trim().replace(/["\\]/g, '') ?? '';
+  const facts = sb.from('shipment_facts').select('id, file_ref');
+  const { data: found, error: e1 } = given ? await facts.eq('id', given) : key ? await facts.or(`file_ref.eq."${key}",register_no.eq."${key}",bl_or_awb_no.eq."${key}"`).limit(2) : { data: [], error: null };
+  if (e1) go(back, 'err', friendly(e1));
+  if (found?.length !== 1) go(back, 'err', found?.length ? 'More than one file has that number. Choose the file from the list.' : 'Choose the file from the list, or type its file, register or BL number.');
+  const sid = found[0]!.id!, ref = found[0]!.file_ref!;
+  const clerk = !canSeePrices(me.profile.role);
+  const [boxes, trucks, had] = await Promise.all([
+    sb.from('containers').select('id').eq('shipment_id', sid).eq('archived', false).order('container_no'),
+    (clerk ? sb.rpc('field_trucks', { p_shipment_id: sid }) : sb.from('transport_jobs').select('*').eq('shipment_id', sid)).eq('archived', false).neq('status', 'Cancelled').order('created_at'),
+    sb.from('waybills').select('container_id, transport_job_id').eq('shipment_id', sid).eq('archived', false).neq('status', 'Cancelled'),
+  ]);
+  const failed = boxes.error ?? trucks.error ?? had.error;
+  if (failed) go(back, 'err', friendly(failed));
+  const doneBox = new Set(had.data!.map((w) => w.container_id)), doneJob = new Set(had.data!.map((w) => w.transport_job_id));
+  const jobs = trucks.data!.filter((j) => !doneJob.has(j.id));
+  jobs.forEach((j) => doneBox.add(j.container_id));
+  const list: { transport_job_id?: string; container_id?: string }[] = [...jobs.map((j) => ({ transport_job_id: j.id })), ...boxes.data!.filter((c) => !doneBox.has(c.id)).map((c) => ({ container_id: c.id }))];
+  const n = num(fd, 'how_many');
+  if (n != null && (n < 1 || n > MAX_PRINT || !Number.isInteger(n))) go(back, 'err', `Make 1 to ${MAX_PRINT} waybills at a time.`);
+  if (n == null && !list.length && had.data!.length) go(back, 'err', `Every truck and container of ${ref} already has a waybill. Type how many more you need.`);
+  const want = Array.from({ length: n ?? Math.max(1, Math.min(list.length, MAX_PRINT)) }, (_, i) => ({ shipment_id: sid, waybill_no: '', ...list[i] }));
+  const { data: made, error } = await sb.from('waybills').insert(want).select('id');
+  if (error) go(back, 'err', friendly(error));
+  if (made.length === 1) go(`/waybills/${made[0]!.id}`, 'ok', 'Waybill ready. Check it, then print.');
+  go(`/waybills?view=all&q=${encodeURIComponent(ref)}`, 'ok', `${made.length} waybills ready.`);
+}
+
+const WAYBILL_TEXT = ['client', 'client_ref', 'declaration_no', 'bl_no', 'vessel', 'discharge_point', 'terminal', 'shipper', 'receiver', 'receiver_phone', 'receiver_contact', 'delivery_address', 'transporter',
+  'truck_no', 'driver_name', 'driver_id_no', 'driver_phone', 'container_size', 'container_no', 'container_no_2', 'seal_departure', 'seal_arrival', 'remarks', 'officer_name', 'received_by'] as const;
+const conditionsOf = (fd: FormData) => fd.getAll('conditions').filter((c): c is string => (CONDITIONS as readonly unknown[]).includes(c));
+
+export async function saveWaybill(fd: FormData) {
+  const id = str(fd, 'id')!;
+  const items: Item[] = [];
+  for (let i = 0; i < MAX_ITEMS; i++) {
+    const n = (k: string) => { const t = str(fd, `${k}_${i}`), v = num(fd, `${k}_${i}`); if (t && (v == null || v < 0)) go(backPath(fd), 'err', `“${t.slice(0, 20)}” is not a number. Nothing was changed.`); return v ?? undefined; };
+    const it = { marks: str(fd, `marks_${i}`) ?? undefined, goods: str(fd, `goods_${i}`) ?? undefined, pkgs: n('pkgs'), type: str(fd, `type_${i}`) ?? undefined, kg: n('kg'), cbm: n('cbm') };
+    if (Object.values(it).some((v) => v !== undefined)) items.push(it);
+  }
+  await act(fd, `/waybills/${id}`, 'Waybill saved.', async (sb) => {
+    const { data, error } = await sb.from('waybills').update({
+      ...(Object.fromEntries(WAYBILL_TEXT.map((k) => [k, str(fd, k)])) as TablesUpdate<'waybills'>),
+      delivery_date: date(fd, 'delivery_date') ?? undefined, release_date: date(fd, 'release_date'), conditions: conditionsOf(fd), items: items as unknown as NonNullable<Json>,
+    }).eq('id', id).select('id').maybeSingle();
+    return error ?? (data ? null : { message: 'You do not have permission to do that.' });
+  });
+}
+
+export async function waybillStep(fd: FormData) {
+  const me = await requireMe(), id = str(fd, 'id')!, step = str(fd, 'step');
+  const at = step === 'sign' ? past(fd, 'at') : null;
+  await act(fd, `/waybills/${id}`, step === 'sign' ? 'Signed copy saved. The delivery is complete.' : step === 'cancel' ? 'Waybill cancelled.' : 'Empty boxes filled in from the file.', async (sb) => {
+    if (step === 'refill') return (await sb.rpc('refill_waybill', { p_id: id })).error;
+    if (step === 'cancel') return (await sb.from('waybills').update({ status: 'Cancelled' }).eq('id', id)).error;
+    if (step !== 'sign') return { message: 'Unknown step.' };
+    const { data: w, error } = await sb.from('waybills').select('shipment_id, transport_job_id, waybill_no, status, remarks').eq('id', id).single();
+    if (error) return error;
+    if (w.status === 'Signed' || w.status === 'Cancelled') return { message: `This waybill is already ${w.status.toLowerCase()}.` };
+    if (w.transport_job_id && !canWork(me.profile.role, 'field')) return { message: 'Your role cannot update trucks. Ask the field team to add the photo.' };
+    const photos = files(fd, 'pod');
+    if (!photos.length) return { message: 'Add a photo or scan of the signed waybill.' };
+    const patch: TablesUpdate<'waybills'> = { received_by: str(fd, 'received_by') ?? undefined, remarks: str(fd, 'remarks') ?? w.remarks, conditions: conditionsOf(fd) };
+    const first = await sb.from('waybills').update(patch).eq('id', id);
+    if (first.error) return first.error;
+    const saved = await savePhotos(sb, w.shipment_id, photos, 'POD', `Waybill ${w.waybill_no}`, me.profile.id);
+    if (saved.error) return saved.error;
+    const when = at ?? new Date().toISOString();
+    // With a truck, the truck is delivered and the database completes its waybill.
+    if (w.transport_job_id && !canSeePrices(me.profile.role)) return (await sb.rpc('field_truck_step', { p_id: w.transport_job_id, p_status: 'Delivered', p_at: at ?? undefined, p_pod_doc_id: saved.ids[0]! })).error;
+    if (w.transport_job_id) {
+      const { data: j } = await sb.from('transport_jobs').select('delivered_at').eq('id', w.transport_job_id).single();
+      return (await sb.from('transport_jobs').update({ status: 'Delivered', delivered_at: at ?? j?.delivered_at ?? when, pod_doc_id: saved.ids[0]! }).eq('id', w.transport_job_id)).error;
+    }
+    return (await sb.from('waybills').update({ status: 'Signed', signed_doc_id: saved.ids[0]!, delivery_date: when.slice(0, 10) }).eq('id', id)).error;
+  });
+}
+
+/** The company numbers and the claim days that are printed on every waybill. */
+export async function saveWaybillCompany(fd: FormData) {
+  await requireManager('/waybills');
+  const days = num(fd, 'claim_days');
+  if (!days || days < 1 || !Number.isInteger(days)) go('/waybills', 'err', 'Enter the number of days for a claim.');
+  await act(fd, '/waybills', 'Saved. It is on every waybill from now on.', async (sb) => (await sb.from('settings').update({ value: { reg_no: str(fd, 'reg_no') ?? '', tin: str(fd, 'tin') ?? '', claim_days: days } }).eq('key', 'waybill')).error);
 }
 
 export async function addMovement(fd: FormData) {

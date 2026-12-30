@@ -3,6 +3,8 @@
 const nextConfig = {
   experimental: { serverActions: { bodySizeLimit: '22mb' }, proxyClientMaxBodySize: '22mb' },
   turbopack: { root: import.meta.dirname },
+  // The fonts of the printed waybill are read from disk.
+  outputFileTracingIncludes: { '/waybill-pdf': ['./node_modules/pdfjs-dist/standard_fonts/LiberationSans-{Regular,Bold,Italic}.ttf', './node_modules/dejavu-fonts-ttf/ttf/DejaVuSansCondensed{,-Bold}.ttf'] },
   poweredByHeader: false,
   // No other website may show the app inside its own page, and browsers must not guess file types.
   headers: async () => [{ source: '/:path*', headers: [

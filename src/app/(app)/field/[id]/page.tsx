@@ -13,6 +13,7 @@ import { Icon } from '@/components/Icon';
 import { PageHead, Pill } from '@/components/ui';
 import { SendForm } from '@/components/SendForm';
 import { SubmitButton } from '@/components/SubmitButton';
+import { WaybillButtons } from '@/components/WaybillButtons';
 import { loadFile } from '../../shipments/[id]/data';
 import { CashOut, ContainerOut, TruckActions } from '../parts';
 import { freeTime } from '../free-time';
@@ -107,7 +108,8 @@ export default async function FieldFilePage(props: { params: Promise<{ id: strin
         {jobs.length === 0 && <p className="small muted">No trucks booked on this file.</p>}
         {jobs.map((j) => <article className="card fcard" key={j.id}>{j.status === 'Delivered' && j.pod_doc_id
           ? <><div className="row between"><b className="big-n">{j.truck_no ?? j.transporter}</b><Pill v="Delivered" /></div><p className="small">{fmtDateTime(j.delivered_at)} · <a href={`/files/${j.pod_doc_id}`} target="_blank" rel="noreferrer">Proof of delivery</a></p></>
-          : <TruckActions j={j} container={j.container_id ? no.get(j.container_id) ?? 'Container' : 'Loose cargo'} back={here} />}</article>)}
+          : <TruckActions j={j} container={j.container_id ? no.get(j.container_id) ?? 'Container' : 'Loose cargo'} back={here} />}
+          {file.waybills.filter((w) => w.transport_job_id === j.id && (w.status === 'Draft' || w.status === 'Printed')).map((w) => <div className="row" key={w.id}><Link href={`/waybills/${w.id}`}>Waybill</Link><WaybillButtons ids={[w.id]} small name={w.waybill_no} /></div>)}</article>)}
       </section>
 
       {sent.length > 0 && <section className="fsec"><h2>Sent by me</h2><ul className="card fsent">{sent.map((d) => (

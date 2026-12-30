@@ -951,6 +951,62 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"waybills": {
+                  Row: {
+                    "archived": boolean,"bl_no": string | null,"client": string | null,"client_ref": string | null,"conditions": (string)[],"container_id": string | null,"container_no": string | null,"container_no_2": string | null,"container_size": string | null,"created_at": string,"created_by": string | null,"declaration_no": string | null,"delivery_address": string | null,"delivery_date": string,"discharge_point": string | null,"driver_id_no": string | null,"driver_name": string | null,"driver_phone": string | null,"id": string,"items": NonNullable<Json>,"job_ref": string | null,"officer_name": string | null,"received_by": string | null,"receiver": string | null,"receiver_contact": string | null,"receiver_phone": string | null,"release_date": string | null,"remarks": string | null,"seal_arrival": string | null,"seal_departure": string | null,"shipment_id": string,"shipper": string | null,"signed_doc_id": string | null,"status": string,"terminal": string | null,"transport_job_id": string | null,"transporter": string | null,"truck_no": string | null,"updated_at": string,"updated_by": string | null,"vessel": string | null,"waybill_no": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "archived"?: boolean,"bl_no"?: string | null,"client"?: string | null,"client_ref"?: string | null,"conditions"?: (string)[],"container_id"?: string | null,"container_no"?: string | null,"container_no_2"?: string | null,"container_size"?: string | null,"created_at"?: string,"created_by"?: string | null,"declaration_no"?: string | null,"delivery_address"?: string | null,"delivery_date"?: string,"discharge_point"?: string | null,"driver_id_no"?: string | null,"driver_name"?: string | null,"driver_phone"?: string | null,"id"?: string,"items"?: NonNullable<Json>,"job_ref"?: string | null,"officer_name"?: string | null,"received_by"?: string | null,"receiver"?: string | null,"receiver_contact"?: string | null,"receiver_phone"?: string | null,"release_date"?: string | null,"remarks"?: string | null,"seal_arrival"?: string | null,"seal_departure"?: string | null,"shipment_id": string,"shipper"?: string | null,"signed_doc_id"?: string | null,"status"?: string,"terminal"?: string | null,"transport_job_id"?: string | null,"transporter"?: string | null,"truck_no"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"vessel"?: string | null,"waybill_no": string
+                  }
+                  Update: {
+                    "archived"?: boolean,"bl_no"?: string | null,"client"?: string | null,"client_ref"?: string | null,"conditions"?: (string)[],"container_id"?: string | null,"container_no"?: string | null,"container_no_2"?: string | null,"container_size"?: string | null,"created_at"?: string,"created_by"?: string | null,"declaration_no"?: string | null,"delivery_address"?: string | null,"delivery_date"?: string,"discharge_point"?: string | null,"driver_id_no"?: string | null,"driver_name"?: string | null,"driver_phone"?: string | null,"id"?: string,"items"?: NonNullable<Json>,"job_ref"?: string | null,"officer_name"?: string | null,"received_by"?: string | null,"receiver"?: string | null,"receiver_contact"?: string | null,"receiver_phone"?: string | null,"release_date"?: string | null,"remarks"?: string | null,"seal_arrival"?: string | null,"seal_departure"?: string | null,"shipment_id"?: string,"shipper"?: string | null,"signed_doc_id"?: string | null,"status"?: string,"terminal"?: string | null,"transport_job_id"?: string | null,"transporter"?: string | null,"truck_no"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"vessel"?: string | null,"waybill_no"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "waybills_container_id_fkey"
+      columns: ["container_id"]
+isOneToOne: false
+      referencedRelation: "container_status"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "waybills_container_id_fkey"
+      columns: ["container_id"]
+isOneToOne: false
+      referencedRelation: "containers"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "waybills_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "waybills_shipment_id_fkey"
+      columns: ["shipment_id"]
+isOneToOne: false
+      referencedRelation: "shipments"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "waybills_signed_doc_id_fkey"
+      columns: ["signed_doc_id"]
+isOneToOne: false
+      referencedRelation: "documents"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "waybills_transport_job_id_fkey"
+      columns: ["transport_job_id"]
+isOneToOne: false
+      referencedRelation: "transport_jobs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "waybills_updated_by_fkey"
+      columns: ["updated_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"work_steps": {
                   Row: {
                     "action": string,"archived": boolean,"created_at": string,"created_by": string | null,"date_column": string,"done_by": string,"due_hours": number,"id": string,"key": string,"label": string,"moves_to": Database["public"]['Enums']["shipment_status"] | null,"optional": boolean,"position": number,"services": (Database["public"]['Enums']["service_type"])[],"updated_at": string,"updated_by": string | null
@@ -1224,6 +1280,9 @@ isOneToOne: false
                            },
 "log_password_reset":
 { Args: { "p_profile_id": string }; Returns: undefined
+                           },
+"refill_waybill":
+{ Args: { "p_id": string }; Returns: undefined
                            },
 "refresh_overdue":
 { Args: Record<PropertyKey, never>; Returns: undefined
