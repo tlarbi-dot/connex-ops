@@ -3,6 +3,7 @@ import { isManager } from '@/lib/roles';
 import { every } from '@/lib/data';
 import { ExcelButton } from '@/components/ExcelButton';
 import { fmtDate, fmtDateTime } from '@/lib/format';
+import type { Permit } from '@/lib/permits';
 import type { Ctx } from './data';
 
 const HIDE = new Set(['id', 'created_at', 'created_by', 'updated_at', 'updated_by', 'shipment_id']);
@@ -14,6 +15,7 @@ export async function HistoryTab({ me, file, names }: Ctx) {
   const val = (v: unknown): string => {
     if (v == null || v === '') return 'empty';
     if (typeof v === 'string') return names.get(v) ?? (/^\d{4}-\d\d-\d\dT/.test(v) ? fmtDateTime(v) : /^\d{4}-\d\d-\d\d$/.test(v) ? fmtDate(v) : /^[0-9a-f]{8}-[0-9a-f]{4}-/.test(v) ? 'linked record' : v);
+    if (Array.isArray(v) && v[0]?.name && 'submitted_on' in v[0]) return (v as Permit[]).map((p) => `${p.name} (submitted ${val(p.submitted_on)}, approved ${val(p.approved_on)})`).join('; ');
     return typeof v === 'object' ? JSON.stringify(v) : String(v);
   };
   const min = (v: string) => new Date(v).toISOString().slice(0, 16);

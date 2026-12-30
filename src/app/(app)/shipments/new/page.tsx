@@ -1,3 +1,4 @@
+import { PermitNames } from '@/components/Permits';
 import { CurrencyRate } from '@/components/CurrencyRate';
 import { ratesOf } from '@/lib/metrics';
 import Link from 'next/link';
@@ -52,7 +53,7 @@ export default async function NewShipmentPage() {
             <Field label="Pre-alert received" name="pre_alert_on" type="date" defaultValue={new Date().toISOString().slice(0, 10)} />
             <Field label="Shipper" name="shipper" />
             <Field label="Containers" name="container_spec" placeholder="2 x 40, 1 x 20" hint="Until you have the container numbers" />
-            <Field label="Permits needed" name="permit_agencies" placeholder="FDA, GSA" />
+            <PermitNames />
             <Field label="Cargo description" name="cargo_description" />
             <Field label="HS codes" name="hs_codes" placeholder="e.g. 2309.90, 3004.90" />
             <Field label="Packages" name="packages" type="number" min="0" />

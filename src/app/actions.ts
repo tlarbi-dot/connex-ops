@@ -121,10 +121,11 @@ export async function updateMyProfile(fd: FormData) {
 
 // ── Shipments ─────────────────────────────────────────────────────────────
 const TEXT = ['bl_or_awb_no', 'shipping_line_or_airline', 'vessel_or_flight', 'voyage', 'port_of_loading', 'port_of_discharge', 'cargo_description', 'declaration_no',
-  'assigned_officer_id', 'desk_lead_id', 'shipper', 'container_spec', 'permit_agencies', 'regime', 'register_remarks'] as const;
+  'assigned_officer_id', 'desk_lead_id', 'shipper', 'container_spec', 'permit_agencies', 'regime', 'register_remarks',
+  'delay_cargo', 'delay_permits', 'delay_customs', 'delay_line', 'delay_terminal', 'delay_clearance', 'delay_money'] as const;
 const NUMBERS = ['packages', 'weight_kg', 'quoted_amount', 'estimated_cost', 'free_days', 'truck_delay_days'] as const;
 const DATES = ['eta', 'ata', 'etd', 'pre_alert_on', 'opened_on', 'permits_applied_on', 'permits_approved_on', 'exemption_applied_on', 'exemption_approved_on', 'boe_submitted_on', 'boe_assessed_on',
-  'duty_paid_on', 'line_requested_on', 'line_paid_on', 'trucks_requested_on', 'trucks_received_on', 'cleared_on', 'delivered_at', 'invoiced_at', 'invoice_sent_on', 'closed_at'] as const;
+  'duty_paid_on', 'line_requested_on', 'line_paid_on', 'do_requested_on', 'terminal_requested_on', 'terminal_paid_on', 'trucks_requested_on', 'trucks_received_on', 'cleared_on', 'delivered_at', 'invoiced_at', 'invoice_sent_on', 'closed_at'] as const;
 const STAMPS = new Set(['delivered_at', 'invoiced_at', 'closed_at']);
 
 /** The note and the file that explain a status change. The database keeps them in the status history. */
@@ -149,6 +150,8 @@ function shipmentFields(fd: FormData): TablesUpdate<'shipments'> {
   if (fd.has('mode')) out.mode = oneOf(fd, 'mode', ENUMS.mode);
   if (fd.has('currency')) Object.assign(out, inCurrency(fd));
   if (fd.has('hs_codes')) out.hs_codes = (str(fd, 'hs_codes') ?? '').split(/[\s,;]+/).filter(Boolean);
+  // Only there when somebody changed a permit. The database checks it and sets the dates of the file.
+  if (fd.has('permits')) try { out.permits = JSON.parse(str(fd, 'permits') ?? '[]'); } catch { /* not from the form: leave the permits as they are */ }
   if (fd.has('permit_status')) out.permit_status = oneOf(fd, 'permit_status', PERMIT_STATUSES);
   if (fd.has('exemption_status')) out.exemption_status = oneOf(fd, 'exemption_status', PERMIT_STATUSES);
   if (fd.has('boe_status')) out.boe_status = oneOf(fd, 'boe_status', BOE_STATUSES);

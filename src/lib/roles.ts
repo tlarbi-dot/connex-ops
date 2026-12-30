@@ -38,10 +38,12 @@ export const approves = (r: Role) => r !== 'Support Team Leader' && !(r in AREAS
 
 const DOC_PARTS = ['mode', 'bl_or_awb_no', 'shipping_line_or_airline', 'vessel_or_flight', 'voyage', 'port_of_loading', 'port_of_discharge', 'eta', 'etd',
   'cargo_description', 'hs_codes', 'packages', 'weight_kg', 'shipper', 'container_spec', 'regime',
-  'permit_agencies', 'permits_applied_on', 'permits_approved_on', 'permit_status', 'exemption_applied_on', 'exemption_approved_on', 'exemption_status',
+  'permits', 'permit_agencies', 'permits_applied_on', 'permits_approved_on', 'permit_status', 'exemption_applied_on', 'exemption_approved_on', 'exemption_status',
   'declaration_no', 'boe_submitted_on', 'boe_assessed_on', 'boe_status'];
+/** The reasons of a delay, one for each part of a file. Everybody who works on files may fill them in. */
+const DELAYS = ['delay_cargo', 'delay_permits', 'delay_customs', 'delay_line', 'delay_terminal', 'delay_clearance', 'delay_money'];
 const PARTS: Partial<Record<Role, string[]>> = {
-  'Documentation Officer': DOC_PARTS, 'Customer Service Officer': [], 'Field Clerk': [], 'Invoicing Officer': ['invoiced_at', 'invoice_sent_on'],
+  'Documentation Officer': [...DOC_PARTS, ...DELAYS], 'Customer Service Officer': DELAYS, 'Field Clerk': DELAYS, 'Invoicing Officer': ['invoiced_at', 'invoice_sent_on', ...DELAYS],
 };
 /** May this role fill in this box of a file? The same list as private.file_parts() in the database. */
 export const canFill = (r: Role | null | undefined, column: string) => canWrite(r) && (PARTS[r!]?.includes(column) ?? true);

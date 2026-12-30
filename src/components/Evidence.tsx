@@ -15,7 +15,7 @@ export function Evidence({ folder, needed = false, watch, placeholder = 'e.g. Du
   useEffect(() => {
     const form = note.current?.form;
     if (!form || !watch) return;
-    const look = () => setTouched(watch.some((n) => { const el = form.elements.namedItem(n); return el instanceof HTMLInputElement && el.value !== el.defaultValue; }));
+    const look = () => setTouched(watch.some((n) => { const el = form.elements.namedItem(n); return el instanceof HTMLInputElement && (el.value !== el.defaultValue || el.dataset.moved === 'yes'); }));
     form.addEventListener('input', look); form.addEventListener('change', look);
     return () => { form.removeEventListener('input', look); form.removeEventListener('change', look); };
   }, [watch]);

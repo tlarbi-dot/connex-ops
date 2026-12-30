@@ -142,6 +142,15 @@ The database enforces these rules, not only the screens:
 - When the internet drops, photos and typed text stay on the screen and can be sent again. Pages do not open without internet.
 - A truck delivered without a photo stays on the list until the photo is in. The time of the delivery does not change.
 
+## Permits, port payments and delays on a file
+
+Under **Details** of a shipment:
+
+- **Permits needed** is a list with ticks; another name can be typed. Each permit has its own date submitted and date approved. The boxes for the whole file follow: applied is the first submission, approved is the last approval once every permit is approved, and the status says Submitted, Partially Approved or Approved.
+- A file from before this list shows its one pair of dates for each permit. Nothing is stored until somebody changes a permit. If only a part was approved, the approval dates stay empty, because nobody recorded which part.
+- **Shipping line and terminal payments**: payment requested, payment done and DO requested for the line; charges requested and paid for the terminal. A payment request with payee type Shipping Line or Terminal fills an empty "requested" when it is submitted and an empty "paid" when it is paid. GPHA does not count as Terminal.
+- Every part has its own **reason for delay**. Everybody who works on files may fill it in. They are in the Excel of Shipments and in the change log.
+
 ## Waybill (CMR)
 
 The page **Waybill (CMR)** holds the proof of delivery of every truck, in the layout of the WAYBILL-CMR sheet of the register.

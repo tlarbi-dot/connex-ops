@@ -581,6 +581,31 @@ form.stack > button.btn { align-self: stretch; }
 @media (max-width: 520px) { .two-wide { grid-column: auto; } }
 .fld input.from-paper { background: var(--info-bg); border-color: var(--info); }
 .gap-top { margin-top: 12px; }
+
+/* ---------- Permits, port payments and reasons of a delay on a file ---------- */
+.delay { margin-top: 12px; padding-left: 10px; border-left: 3px solid var(--warn-solid); }
+.delay .fld { flex-direction: row; align-items: center; gap: 12px; } .delay .fld > span { flex: none; } .delay .fld input:not([type=checkbox]) { min-height: 36px; }
+@media (max-width: 699px) { .delay .fld { flex-direction: column; align-items: stretch; gap: 4px; } .delay .fld input:not([type=checkbox]) { min-height: 44px; } }
+.pay-parts { display: grid; grid-template-columns: 3fr 2fr; gap: 16px 28px; }
+.pay-parts > .stack { min-width: 0; } .pay-parts .delay { margin-top: auto; }
+@media (max-width: 1099px) { .pay-parts { grid-template-columns: 1fr; } }
+.pick { position: relative; }
+.pick-key { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-width: 0; min-height: 40px; padding: 0 10px; font: 400 15px/22px var(--sans); color: var(--ink); text-align: left; background: var(--surface); border: 1px solid var(--control); border-radius: 10px; cursor: pointer; }
+.pick-arrow { flex: none; width: 8px; height: 8px; margin: -4px 3px 0 0; border: solid var(--ink); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.pick-key > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pick-key:hover { border-color: var(--ink-soft); } .pick-key:disabled { background: var(--ground); color: var(--mute); cursor: default; }
+.pick-list { position: absolute; z-index: 30; top: 100%; left: 0; margin-top: 4px; width: 280px; max-width: calc(100vw - 48px); display: flex; flex-direction: column; gap: 10px; padding: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--lift-2); }
+.pick-ticks { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+.pick-ticks label { display: flex; align-items: center; gap: 10px; min-height: 36px; font-weight: 400; cursor: pointer; overflow-wrap: anywhere; }
+.pick-other { display: flex; gap: 8px; align-items: center; }
+.permit-rows { grid-column: 1 / -1; width: 100%; max-width: 560px; border-collapse: collapse; font-size: 14px; }
+.permit-rows th { background: none; border: 0; color: var(--ink); text-align: left; font-weight: 500; padding: 3px 12px 3px 0; overflow-wrap: anywhere; } .permit-rows tbody th { font-weight: 600; }
+.permit-rows td { display: table-cell; border: 0; padding: 3px 0 3px 8px; width: 40%; } .permit-rows thead th + th { padding-left: 8px; }
+.permit-rows .fld input:not([type=checkbox]), .permit-rows td.fld input { min-height: 34px; }
+@media (max-width: 699px) { .pick-key, .permit-rows td.fld input { min-height: 44px; font-size: 16px; } .pick-ticks label { min-height: 44px; }
+  /* The name above its two dates, so a whole date fits. */
+  .permit-rows tr { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; } .permit-rows tbody th { grid-column: 1 / -1; padding: 6px 0 0; }
+  .permit-rows thead th:first-child { display: none; } .permit-rows thead th { padding: 0; } .permit-rows thead th + th { padding: 0; } .permit-rows td { padding: 2px 0; width: auto; } }
 .contents { display: contents; }
 .talk { list-style: none; margin: 0; padding: 0; gap: 16px; }
 .talk li { flex-wrap: nowrap; gap: 12px; }

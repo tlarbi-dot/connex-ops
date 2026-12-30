@@ -684,4 +684,54 @@ allowed('invoicing confirms a handover to them', await upd(inv, 'handovers', han
   }
   refused('after a drop the role rules still count', await upd(cs, 'shipments', base.id, { vessel_or_flight: 'X' }), /cannot change this/);
 }
+// ── Permits one by one, delay reasons per part, shipping line and terminal ──
+{
+  const make = async () => (await off.from('shipments').insert({ customer_id: ship.customer_id, service_type: 'Import', file_ref: '', ...crew }).select().single()).data.id;
+  const see = async (id) => (await mgr.from('shipments').select('*').eq('id', id).single()).data;
+  const P = (name, submitted_on = null, approved_on = null) => ({ name, submitted_on, approved_on });
+  const id = await make();
+  refused('the first submitted permit moves the file, so it needs a note', await upd(off, 'shipments', id, { permits: [P('GSA', '2026-12-02')] }), /Say why the status changes/);
+  allowed('permits are saved one by one', await upd(off, 'shipments', id, { permits: [P('gsa ', '2026-12-02'), P('IDF', '2026-12-01', '2026-12-04'), P('GSA', '2026-01-01'), P(' ')], status_note: 'Sent' }));
+  let f = await see(id);
+  check('names, first date and status follow', f.permit_agencies === 'GSA, IDF' && f.permits_applied_on === '2026-12-01' && f.permits_approved_on === null && f.permit_status === 'Partially Approved' && f.status === 'Documentation in Progress' && f.permits.length === 2, JSON.stringify(f.permits));
+  await upd(off, 'shipments', id, { permits: [P('GSA', '2026-12-02', '2026-12-06'), P('IDF', '2026-12-01', '2026-12-04')] }); f = await see(id);
+  check('all approved: the last approval counts for the file', f.permits_approved_on === '2026-12-06' && f.permit_status === 'Approved');
+  await upd(off, 'shipments', id, { permits: [...f.permits, P('FDA')] }); f = await see(id);
+  check('one more permit: not all approved any more', f.permits_approved_on === null && f.permit_status === 'Partially Approved' && f.permits_applied_on === '2026-12-01');
+  await upd(off, 'shipments', id, { permits_approved_on: '2026-12-09' }); f = await see(id);
+  check('a date for all fills only the empty ones', f.permits.map((p) => p.approved_on).join() === '2026-12-06,2026-12-04,2026-12-09' && f.permits_approved_on === '2026-12-09', JSON.stringify(f.permits));
+  await upd(off, 'shipments', id, { permit_agencies: 'IDF, EPA' }); f = await see(id);
+  check('changed names keep the dates that are known', f.permits.length === 2 && f.permits[0].approved_on === '2026-12-04' && f.permits[1].name === 'EPA' && f.permits[1].approved_on === null, JSON.stringify(f.permits));
+  allowed('the file goes back to New', await upd(mgr, 'shipments', id, { status: 'New', status_note: 'Start again' })); f = await see(id);
+  check('going back empties the permit dates', f.permits.every((p) => !p.submitted_on && !p.approved_on) && f.permits_applied_on === null, JSON.stringify(f.permits));
+  await upd(off, 'shipments', id, { permits: [] }); f = await see(id); check('no permits at all', f.permits === null && f.permit_agencies === null);
+  denied('a wrong date is refused', await upd(off, 'shipments', id, { permits: [P('GSA', 'soon')] }));
+  denied('a wrong list is refused', await upd(off, 'shipments', id, { permits: { a: 1 } }));
+
+  const old = await make();
+  await upd(off, 'shipments', old, { permit_agencies: 'GSA, IDF', permits_applied_on: '2026-12-01', permits_approved_on: '2026-12-02', status_note: 'x' }); f = await see(old);
+  check('the way it was still works', f.permits === null && f.permit_agencies === 'GSA, IDF' && f.permit_status === 'Approved');
+
+  const late = { delay_cargo: 'a', delay_permits: 'b', delay_customs: 'c', delay_line: 'd', delay_terminal: 'e', delay_clearance: 'f', delay_money: 'g' };
+  for (const [n, c] of [['officer', off], ['documentation', doc], ['customer service', cs], ['invoicing', inv]]) allowed(`${n} may say why a part is late`, await upd(c, 'shipments', id, late));
+  denied('viewer cannot', await upd(view, 'shipments', id, late));
+  allowed('documentation fills in permits', await upd(doc, 'shipments', id, { permits: [P('LOC', '2026-12-03')], status_note: 'Sent' }));
+  refused('customer service cannot fill in permits', await upd(cs, 'shipments', id, { permits: [P('LOC', '2026-12-04')] }), /cannot change this/);
+  refused('documentation cannot fill in the terminal payment', await upd(doc, 'shipments', id, { terminal_paid_on: '2026-12-04' }), /cannot change this/);
+  allowed('officer fills in DO and terminal dates', await upd(off, 'shipments', old, { do_requested_on: '2026-12-04' }));
+
+  const pay = async (type) => (await off.from('payment_requests').insert({ shipment_id: id, payee: 'Port', payee_type: type, amount: 5, status: 'Draft' }).select().single()).data.id;
+  const today = (await see(old)).created_at.slice(0, 10), was = (await see(id)).status;
+  const t = await pay('Terminal'), l = await pay('Shipping Line'); f = await see(id);
+  check('a draft does not fill the dates', !f.terminal_requested_on && !f.line_requested_on);
+  for (const p of [t, l]) await upd(off, 'payment_requests', p, { status: 'Submitted' }); f = await see(id);
+  check('asking for the money fills "requested"', f.terminal_requested_on === today && f.line_requested_on === today && !f.terminal_paid_on, JSON.stringify([f.terminal_requested_on, f.line_requested_on]));
+  await upd(mgr, 'payment_requests', t, { status: 'Approved' });
+  const rcpt = (await off.from('documents').insert({ shipment_id: id, doc_type: 'Receipt', file_path: `${id}/r.pdf`, file_name: 'r.pdf', status: 'Received' }).select().single()).data?.id;
+  allowed('finance pays the terminal', await upd(fin, 'payment_requests', t, { status: 'Paid', receipt_doc_id: rcpt })); f = await see(id);
+  check('paying the terminal fills "paid" and does not move the file', f.terminal_paid_on === today && f.status === was, f.status);
+  const fact = (await off.from('shipment_facts').select('*').eq('id', id).single()).data;
+  check('the lists carry the new boxes', fact.terminal_paid_on === today && fact.delay_line === 'd' && fact.permits.length === 1);
+  check('the clerk’s list still hides prices', (await clerk.from('shipment_facts').select('*').eq('id', id).single()).data?.revenue === null);
+}
 console.log(bad ? `${bad} FAILED` : 'all passed'); process.exit(bad ? 1 : 0);

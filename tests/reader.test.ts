@@ -6,6 +6,7 @@ import { readXlsx, writeXlsx, excelDate } from '../src/lib/xlsx.ts';
 import { fmtDate, fmtDateTime, showDateTime, toIsoDate, toIsoDateTime } from '../src/lib/format.ts';
 import { converter } from '../src/lib/metrics.ts';
 import { x, xMoney } from '../src/lib/cells.ts';
+import { permitsOf } from '../src/lib/permits.ts';
 import { specTeu, lineName } from '../src/lib/register.ts';
 
 const read = (text: string, name = 'file.pdf') => extract([toPage(text)], name);
@@ -143,4 +144,12 @@ test('a record is converted at its own exchange rate', () => {
   assert.equal(usd(100, 'GHS', 1), 5);
   assert.deepEqual(JSON.parse(xMoney(100, 'USD', 15.5)['data-more']!), { Currency: 'USD', 'Exchange rate': 15.5, 'Amount in GHS': 1550 });
   assert.equal(x('2027-01-05T09:30:00+00:00')['data-x'], '"2027-01-05T09:30"');
+});
+
+test('a file from before the permit list shows its dates for every permit', () => {
+  const f = { permits: null, permit_agencies: 'GSA, idf / GSA', permits_applied_on: '2026-11-30', permits_approved_on: '2026-12-01', permit_status: 'Approved' };
+  assert.deepEqual(permitsOf(f), [{ name: 'GSA', submitted_on: '2026-11-30', approved_on: '2026-12-01' }, { name: 'IDF', submitted_on: '2026-11-30', approved_on: '2026-12-01' }]);
+  assert.equal(permitsOf({ ...f, permit_status: 'Partially Approved' })[0]!.approved_on, null);
+  assert.deepEqual(permitsOf({ ...f, permits: [{ name: 'EPA', submitted_on: null, approved_on: null }] }).map((p) => p.name), ['EPA']);
+  assert.deepEqual(permitsOf({ ...f, permit_agencies: null }), []);
 });
