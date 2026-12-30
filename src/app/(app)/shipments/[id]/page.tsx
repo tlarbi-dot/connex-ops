@@ -1,3 +1,5 @@
+import { completedOn } from '@/lib/metrics';
+import { monthName, shiftMonth } from '@/lib/monthly';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { requireMe } from '@/lib/auth';
@@ -63,6 +65,7 @@ export default async function ShipmentFilePage(props: { params: Promise<{ id: st
   const missingDocs = file.docs.filter((d) => d.status === 'Missing' || d.status === 'Rejected');
   const openExc = file.excs.filter((e) => !e.resolved_at);
   const leads = staff.filter((p) => p.id === s.desk_lead_id || (p.active && canLead(p.role))).map((p) => ({ value: p.id, label: `${p.full_name}${p.desk ? ` · ${p.desk}` : ''}` }));
+  const done = completedOn(s), thisMonth = new Date().toISOString().slice(0, 7);
   const ctx = { me, file, names, people, leads, here, settings };
 
   return (
@@ -107,6 +110,7 @@ export default async function ShipmentFilePage(props: { params: Promise<{ id: st
           <div><dt>Officer · desk lead</dt><dd><span className={s.assigned_officer_id ? '' : 'late'}>{names.get(s.assigned_officer_id ?? '') ?? 'No officer'}</span> · <span className={s.desk_lead_id ? '' : 'late'}>{names.get(s.desk_lead_id ?? '') ?? 'No desk lead'}</span></dd></div>
           <div><dt>Free time</dt><dd className={firstEnd === undefined ? '' : firstEnd <= (ft.red_days ?? 3) ? 'bad' : firstEnd <= (ft.amber_days ?? 5) ? 'warn' : ''}>{firstEnd === undefined ? (file.containers.length ? 'All out of port' : 'No containers') : firstEnd < 0 ? `${-firstEnd} days on demurrage` : `${firstEnd} ${firstEnd === 1 ? 'day' : 'days'} left · ${inPort.length} in port`}</dd></div>
           {prices && <div><dt>Open payments</dt><dd>{openPays.length ? `${openPays.length} · ${openPays.map((p) => money(p.amount, p.currency)).join(' + ')}` : 'None'}</dd></div>}
+          <div><dt>Operation month</dt><dd>{done ? monthName(done) : <>{monthName(thisMonth)} <span className="small muted">if cleared by then, else {monthName(shiftMonth(thisMonth, 1), false)}</span></>}</dd></div>
           <div><dt>Documents missing</dt><dd className={missingDocs.length ? 'bad' : ''}>{missingDocs.length ? missingDocs.map((d) => d.doc_type).join(', ') : 'None'}</dd></div>
           <div><dt>Open exceptions</dt><dd className={openExc.length ? 'bad' : ''}>{openExc.length || 'None'}</dd></div>
           {prices && <div><dt>Margin</dt><dd>{money(s.margin, s.currency)}</dd></div>}

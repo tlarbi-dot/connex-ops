@@ -6,7 +6,7 @@ import { Icon } from '@/components/Icon';
 import { Toast } from '@/components/Toast';
 import { ok, loadWorkingFacts, loadSettings } from '@/lib/data';
 import { evaluate, targets } from '@/lib/sla';
-import { canDecide, canWrite } from '@/lib/roles';
+import { canDecide, canSeeMonthly, canWrite } from '@/lib/roles';
 import { db } from '@/lib/supabase/server';
 
 export const dynamic = 'force-dynamic';
@@ -32,7 +32,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <div className="shell">
       <a href="#main" className="skip-link">Skip to content</a>
-      <Sidebar me={me.profile} counts={counts} />
+      <Sidebar me={me.profile} counts={counts} monthly={canSeeMonthly(me.profile, settings)} />
       <main className={`main ${canWrite(me.profile.role) ? '' : 'readonly'}`} id="main" tabIndex={-1}>
         {me.mustChangePassword && (
           <div className="callout orange no-print">

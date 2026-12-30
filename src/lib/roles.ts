@@ -43,10 +43,15 @@ const DOC_PARTS = ['mode', 'bl_or_awb_no', 'shipping_line_or_airline', 'vessel_o
 /** The reasons of a delay, one for each part of a file. Everybody who works on files may fill them in. */
 const DELAYS = ['delay_cargo', 'delay_permits', 'delay_customs', 'delay_line', 'delay_terminal', 'delay_clearance', 'delay_money'];
 const PARTS: Partial<Record<Role, string[]>> = {
-  'Documentation Officer': [...DOC_PARTS, ...DELAYS], 'Customer Service Officer': DELAYS, 'Field Clerk': DELAYS, 'Invoicing Officer': ['invoiced_at', 'invoice_sent_on', ...DELAYS],
+  'Documentation Officer': [...DOC_PARTS, ...DELAYS], 'Customer Service Officer': DELAYS, 'Field Clerk': DELAYS, 'Invoicing Officer': ['invoiced_at', 'invoice_sent_on', 'operation_date', ...DELAYS],
 };
 /** May this role fill in this box of a file? The same list as private.file_parts() in the database. */
 export const canFill = (r: Role | null | undefined, column: string) => canWrite(r) && (PARTS[r!]?.includes(column) ?? true);
+
+/** The Monthly dashboard: the Managing Director, and who they chose. Never a Field Clerk, who sees no prices. */
+export const monthlyPeople = (settings: Record<string, unknown>) => (settings['access.monthly'] as { people?: string[] } | undefined)?.people ?? [];
+export const canSeeMonthly = (p: { id: string; role: Role }, settings: Record<string, unknown>) =>
+  p.role === 'Managing Director' || (canSeePrices(p.role) && monthlyPeople(settings).includes(p.id));
 
 /** Which limit in Settings a request falls under. */
 export const LIMIT_KEYS: Record<string, string> = {

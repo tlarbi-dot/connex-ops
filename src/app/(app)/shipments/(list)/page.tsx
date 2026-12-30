@@ -5,6 +5,8 @@ import { ENUMS, STAGES } from '@/lib/constants';
 import { VIEWS, applyFilters, inView, type ListParams } from '@/lib/filters';
 import { evaluate, freeDaysLeft, targets } from '@/lib/sla';
 import { canLead, canSeePrices, canWork } from '@/lib/roles';
+import { completedOn } from '@/lib/metrics';
+import { monthName } from '@/lib/monthly';
 import { fmtDate, money, relTime } from '@/lib/format';
 import { bulkUpdate } from '@/app/actions';
 import { AutoRefresh } from '@/components/AutoRefresh';
@@ -20,7 +22,7 @@ import { SubmitButton } from '@/components/SubmitButton';
 
 export const metadata = { title: 'Shipments' };
 const SIZE = 100;
-const KEYS = ['view', 'q', 'status', 'service', 'customer', 'line', 'officer', 'next', 'sla'] as const;
+const KEYS = ['view', 'q', 'status', 'service', 'customer', 'line', 'officer', 'next', 'sla', 'month'] as const;
 
 export default async function ShipmentsPage(props: { searchParams: Promise<SP> }) {
   const searchParams = await props.searchParams;
@@ -36,16 +38,19 @@ export default async function ShipmentsPage(props: { searchParams: Promise<SP> }
   const write = canWork(me.profile.role, 'open_file'), prices = canSeePrices(me.profile.role);
   const customers = [...new Map(all.map((s) => [s.customer_id, s.customer_name]))].sort((a, b) => a[1].localeCompare(b[1]));
   const lines = [...new Set(all.map((s) => s.shipping_line_or_airline).filter((x): x is string => !!x))].sort();
+  const months = [...new Set(all.map((s) => completedOn(s)?.slice(0, 7)).filter((x): x is string => !!x))].sort().reverse();
+  if (p.month && p.month !== 'open' && !/^\d{4}-(0[1-9]|1[0-2])$/.test(p.month)) p.month = '';
   const query = (patch: Record<string, string> = {}) => {
     const sp = new URLSearchParams({ ...p, view, ...patch });
     [...sp.keys()].forEach((k) => { if (!sp.get(k)) sp.delete(k); });
     return sp.toString();
   };
-  const filtered = p.q || p.status || p.service || p.officer || p.customer || p.line || p.next || p.sla;
+  const filtered = p.q || p.status || p.service || p.officer || p.customer || p.line || p.next || p.sla || p.month;
   const here = `/shipments?${query({ page: page > 1 ? String(page) : '' })}`;
   const word: Partial<Record<keyof ListParams, string | undefined>> = {
     q: `“${p.q}”`, customer: customers.find(([id]) => id === p.customer)?.[1], officer: p.officer === 'none' ? 'No officer' : staff.find((s) => s.id === p.officer)?.full_name,
-    next: p.next && `Next action: ${staff.find((s) => s.id === p.next)?.full_name}`, sla: { bad: 'Late', warn: 'At risk', ok: 'On track' }[p.sla] };
+    next: p.next && `Next action: ${staff.find((s) => s.id === p.next)?.full_name}`, sla: { bad: 'Late', warn: 'At risk', ok: 'On track' }[p.sla],
+    month: p.month && (p.month === 'open' ? 'Not cleared, moves on' : `Operation month: ${monthName(p.month)}`) };
   const chips = KEYS.filter((k) => k !== 'view' && p[k]).map((k) => [k, word[k] ?? p[k]] as const);
   const pick = (name: keyof ListParams, label: string, options: (string | [string, string])[]) => (
     <select name={name} defaultValue={p[name]} className="input" aria-label={label}><option value="">{label}</option>{options.map((o) => { const [v, t] = Array.isArray(o) ? o : [o, o]; return <option key={v} value={v}>{t}</option>; })}</select>
@@ -75,6 +80,7 @@ export default async function ShipmentsPage(props: { searchParams: Promise<SP> }
         {pick('officer', 'Any officer', [['none', 'No officer'], ...staff.filter((s) => s.active).map((s): [string, string] => [s.id, s.full_name])])}
         {pick('next', 'Next action with anyone', staff.filter((s) => s.active).map((s): [string, string] => [s.id, s.full_name]))}
         {pick('sla', 'Late or not', [['bad', 'Late'], ['warn', 'At risk'], ['ok', 'On track']])}
+        {pick('month', 'Any operation month', [['open', 'Not cleared, moves on'], ...months.map((k): [string, string] => [k, monthName(k)])])}
         <button className="btn pri">Filter</button>
         {filtered && <Link href={`/shipments?view=${view}`} className="btn">Clear</Link>}
       </form>
@@ -83,9 +89,9 @@ export default async function ShipmentsPage(props: { searchParams: Promise<SP> }
         <Back to={here} />
         {shown.length === 0 ? all.length ? <Empty icon="search" action={<Link href={`/shipments?view=all`} className="btn">Show everything</Link>}>No files match. Remove a filter or choose another view.</Empty> : <Empty icon="ship" action={<Link href="/intake" className="btn acc">Drop a folder</Link>}>No files yet. Drop a folder of papers, import your Excel register, or open a file by hand.</Empty> : (
           <Table excel={false}>
-            <thead><tr>{write && <th><CheckAll /></th>}<th className="pin">File</th><th>Customer</th><th>Stage</th><th>Late or at risk</th><th>BL / AWB · declaration</th><th>Vessel · ETA / ATA</th><th>Boxes</th><th>Free time</th>{prices && <th>Payments</th>}<th>Next action</th><th>Officer</th>{prices && <th className="r">Margin</th>}</tr></thead>
+            <thead><tr>{write && <th><CheckAll /></th>}<th className="pin">File</th><th>Customer</th><th>Stage</th><th>Late or at risk</th><th>BL / AWB · declaration</th><th>Vessel · ETA / ATA</th><th>Boxes</th><th>Free time</th>{prices && <th>Payments</th>}<th>Operation month</th><th>Next action</th><th>Officer</th>{prices && <th className="r">Margin</th>}</tr></thead>
             <tbody>{shown.map((o) => {
-              const left = freeDaysLeft(o, cfg), overdue = !!o.next_action_due && Date.parse(o.next_action_due) < Date.now();
+              const left = freeDaysLeft(o, cfg), done = completedOn(o), overdue = !!o.next_action_due && Date.parse(o.next_action_due) < Date.now();
               return (
                 <tr key={o.id} className="hover">
                   {write && <td><input type="checkbox" name="ids" value={o.id} aria-label={`Tick ${o.file_ref}`} /></td>}
@@ -98,6 +104,7 @@ export default async function ShipmentsPage(props: { searchParams: Promise<SP> }
                   <td>{o.containers || o.container_spec || '—'}{o.teu > 0 && <div className="xs muted">{o.teu} TEU</div>}</td>
                   <td>{left === null ? <span className="xs muted">—</span> : <Pill cls={left <= cfg.freeRed ? 'bad' : left <= cfg.freeAmber ? 'warn' : 'ok'}>{left < 0 ? `${-left} d over` : `${left} d left`}</Pill>}</td>
                   {prices && <td>{o.open_payments ? <Pill cls={o.payments_to_approve ? 'warn' : 'info'}>{o.open_payments} open</Pill> : <span className="xs muted">—</span>}</td>}
+                  <td>{done ? monthName(done) : <span className="muted">Moves on</span>}{o.operation_date && <div className="xs muted">{fmtDate(o.operation_date)}</div>}</td>
                   <td className="wrap">{o.next_action ?? <span className="muted">—</span>}{o.next_action_due && <div className={`xs ${overdue ? 'late' : 'muted'}`}>{relTime(o.next_action_due)}</div>}</td>
                   <td><Person name={o.assigned_officer_name} /></td>
                   {prices && <td className="r">{money(o.margin, o.currency)}</td>}
@@ -111,7 +118,7 @@ export default async function ShipmentsPage(props: { searchParams: Promise<SP> }
             <select name="bulk_officer" className="input auto" aria-label="Give to officer"><option value="">Give to officer…</option>{staff.filter((s) => s.active).map((s) => <option key={s.id} value={s.id}>{s.full_name}</option>)}</select>
             <select name="bulk_lead" className="input auto" aria-label="Set the desk lead"><option value="">Set the desk lead…</option>{staff.filter((s) => s.active && canLead(s.role)).map((s) => <option key={s.id} value={s.id}>{s.full_name}</option>)}</select>
             <select name="bulk_next" className="input auto" aria-label="Give the next action to"><option value="">Give the next action to…</option>{staff.filter((s) => s.active).map((s) => <option key={s.id} value={s.id}>{s.full_name}{s.desk === 'Support' ? ` · ${s.role}` : ''}</option>)}</select>
-            <select name="bulk_field" className="input auto" aria-label="Which date"><option value="">Set a date…</option><option value="ata">Arrived (ATA)</option><option value="eta">ETA</option><option value="trucks_requested_on">Trucks requested</option><option value="trucks_received_on">Trucks received</option></select>
+            <select name="bulk_field" className="input auto" aria-label="Which date"><option value="">Set a date…</option><option value="ata">Arrived (ATA)</option><option value="eta">ETA</option><option value="trucks_requested_on">Trucks requested</option><option value="trucks_received_on">Trucks received</option><option value="operation_date">Operation date</option></select>
             <DateBox name="bulk_date" className="auto" aria-label="Date" />
             <SubmitButton className="btn pri">Apply</SubmitButton>
           </div> : <span />}

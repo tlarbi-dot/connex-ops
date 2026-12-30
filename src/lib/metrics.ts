@@ -6,6 +6,16 @@ type DateKey = { [K in keyof Facts]: Facts[K] extends string | null ? K : never 
 
 /** The date a file belongs to in the reports: pre-alert, else opened. */
 export const fileDate = (s: Facts) => s.pre_alert_on ?? s.opened_on ?? s.created_at.slice(0, 10);
+type Dated = Pick<Facts, 'operation_date' | 'cleared_on' | 'delivered_at' | 'invoiced_at' | 'invoice_sent_on' | 'closed_at' | 'status' | 'pre_alert_on' | 'opened_on' | 'created_at'>;
+/**
+ * The day a file is counted as finished: its operation date, else the day it was cleared (files without
+ * customs clearance: delivered, else invoiced). Never before the file came in. Null = not finished: the file moves on to the next month.
+ */
+export function completedOn(s: Dated): string | null {
+  const d = s.operation_date ?? s.cleared_on ?? s.delivered_at ?? (s.status === 'Invoiced' || s.status === 'Closed' ? s.invoiced_at ?? s.invoice_sent_on ?? s.closed_at : null);
+  const from = s.pre_alert_on ?? s.opened_on ?? s.created_at.slice(0, 10);
+  return d === null ? null : d.slice(0, 10) < from ? from : d.slice(0, 10);
+}
 const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
 
 /** Average days between two dates across files. Impossible gaps (negative or over 120 days) are left out. */

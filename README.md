@@ -144,10 +144,14 @@ The database enforces these rules, not only the screens:
 
 ## Monthly dashboard
 
-**Monthly dashboard** (`/reports/monthly`, for managers, finance and viewers, like Finance) shows one month next to the month before: volume, revenue, cost, net profit, margin, statistics, every customer, and up to twelve months of history.
+**Monthly dashboard** (`/reports/monthly`, for the Managing Director only, and the people they choose with the lock button on the page) shows one month next to the month before: volume, revenue, cost, net profit, margin, statistics, every customer, and up to twelve months of history.
 
 - Choose a customer, or click a name, to see the same page for that customer alone.
-- Files in, TEU and money: files that came in that month (pre-alert date, else opened), as on Finance. Cleared, delivered, invoiced and days: what was done in that month.
+- A file counts in the month it was finished: its **operation date**, else the day it was cleared (without customs clearance: delivered, else invoiced). A file that is not cleared moves on to the next month by itself. **Came in** shows the months as Finance does, by pre-alert date.
+- **Files worked on**: open from before + came in = finished + moved on. **Expected**: files that move on, new files as in the last three full months, and finished files still to be invoiced.
+- The operation date is under File details, Trucks and clearance, or for many files at once under Shipments. The database refuses it before a file is cleared, before the cleared date and more than a month ahead, and takes it out when the file is opened again.
+- Who may open the page is the setting `access.monthly`. The database lets only the Managing Director change it. It protects this page; managers, finance and viewers still see prices on Finance.
+- Cleared, delivered, invoiced and days: what was done in that month.
 - A month that is not over is compared with the same days of the month before.
 - Cost is the actual cost where known, else the estimate. The page says how many files have actual costs, no price or no cost.
 

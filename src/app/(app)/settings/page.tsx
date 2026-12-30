@@ -46,7 +46,7 @@ export default async function SettingsPage() {
   const md = canSetLimits(me.profile.role);
   const { data } = await db().from('settings').select('*').eq('archived', false).order('key');
   const limits = (data ?? []).filter((s) => s.key.startsWith('authority.'));
-  const rest = (data ?? []).filter((s) => !s.key.startsWith('authority.') && !['expected_documents', 'form_defaults'].includes(s.key));
+  const rest = (data ?? []).filter((s) => !s.key.startsWith('authority.') && !s.key.startsWith('access.') && !['expected_documents', 'form_defaults'].includes(s.key));
   const expected = ((data ?? []).find((s) => s.key === 'expected_documents')?.value ?? {}) as Record<string, string[]>;
   const start = formDefaults(Object.fromEntries((data ?? []).map((s) => [s.key, s.value])));
   const [steps, staff] = await Promise.all([loadSteps(), loadStaff()]);

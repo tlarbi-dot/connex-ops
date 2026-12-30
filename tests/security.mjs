@@ -733,5 +733,25 @@ allowed('invoicing confirms a handover to them', await upd(inv, 'handovers', han
   const fact = (await off.from('shipment_facts').select('*').eq('id', id).single()).data;
   check('the lists carry the new boxes', fact.terminal_paid_on === today && fact.delay_line === 'd' && fact.permits.length === 1);
   check('the clerk’s list still hides prices', (await clerk.from('shipment_facts').select('*').eq('id', id).single()).data?.revenue === null);
+
+  // The operation date closes a file for a month.
+  const day = (n) => new Date(Date.parse(today) + n * 864e5).toISOString().slice(0, 10), oid = await make();
+  refused('a file that is not cleared cannot be closed for a month', await upd(off, 'shipments', oid, { operation_date: today }), /not cleared yet/);
+  allowed('cleared and closed in one go', await upd(off, 'shipments', oid, { cleared_on: today, operation_date: day(3), status_note: 'x' }));
+  refused('not before it was cleared', await upd(md, 'shipments', oid, { operation_date: day(-1) }), /cannot be before/);
+  refused('not far ahead', await upd(md, 'shipments', oid, { operation_date: day(40) }), /one month ahead/);
+  allowed('invoicing may fill it in', await upd(inv, 'shipments', oid, { operation_date: day(1) }));
+  refused('documentation may not', await upd(doc, 'shipments', oid, { operation_date: day(2) }), /cannot change this/);
+  denied('viewer may not', await upd(view, 'shipments', oid, { operation_date: day(2) }));
+  check('the lists carry it', (await off.from('shipment_facts').select('operation_date').eq('id', oid).single()).data.operation_date === day(1));
+  await upd(off, 'shipments', oid, { cleared_on: null, status: 'Released', status_note: 'Opened again' });
+  check('a file that is opened again has no operation date', (await see(oid)).operation_date === null, JSON.stringify([(await see(oid)).operation_date, (await see(oid)).status]));
+
+  // Only the Managing Director chooses who opens the Monthly dashboard.
+  const seen = { value: { people: [pid('ops.manager')] } };
+  for (const [n, c] of [['manager', mgr], ['finance', fin], ['officer', off]]) denied(`${n} cannot let themselves in`, await c.from('settings').update(seen).eq('key', 'access.monthly').select());
+  denied('manager cannot rename the list', await mgr.from('settings').update({ key: 'x' }).eq('key', 'access.monthly').select());
+  denied('manager cannot archive the list', await mgr.from('settings').update({ archived: true }).eq('key', 'access.monthly').select());
+  allowed('the MD chooses', await md.from('settings').update({ value: { people: [] } }).eq('key', 'access.monthly').select());
 }
 console.log(bad ? `${bad} FAILED` : 'all passed'); process.exit(bad ? 1 : 0);

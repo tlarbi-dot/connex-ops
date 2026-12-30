@@ -1,5 +1,6 @@
 import { CurrencyRate } from '@/components/CurrencyRate';
-import { ratesOf } from '@/lib/metrics';
+import { completedOn, ratesOf } from '@/lib/metrics';
+import { monthName } from '@/lib/monthly';
 import { updateShipment } from '@/app/actions';
 import { BOE_STATUSES, ENUMS, PERMIT_STATUSES } from '@/lib/constants';
 import { formDefaults } from '@/lib/data';
@@ -21,6 +22,7 @@ export function DetailsTab({ me, file, people, leads, here, names, settings }: C
   const asked = file.limits.find((q) => q.kind === 'Quote' && q.status === 'Waiting');
   /** Boxes that belong to another role can be read but not changed. */
   const off = (column: string) => !canFill(role, column) || undefined;
+  const done = completedOn(s);
   const mine = canFill(role, 'boe_submitted_on') || canFill(role, 'invoice_sent_on');
   /** Everybody who works on files may say why a part is late. */
   const late = canFill(role, 'delay_cargo');
@@ -119,6 +121,9 @@ export function DetailsTab({ me, file, people, leads, here, names, settings }: C
           <Field label="Customs cleared" name="cleared_on" disabled={off('cleared_on')} type="date" defaultValue={s.cleared_on} />
           {(['delivered_at', 'invoiced_at', 'closed_at'] as const).map((k) => <span key={k} className="contents"><input type="hidden" name={`was_${k}`} value={toInputDate(s[k])} /><Field label={k === 'delivered_at' ? 'Delivered' : k === 'invoiced_at' ? 'Invoiced' : 'File closed'} name={k} disabled={off(k)} type="date" defaultValue={toInputDate(s[k])} /></span>)}
           <Field label="Invoice sent" name="invoice_sent_on" disabled={off('invoice_sent_on')} type="date" defaultValue={s.invoice_sent_on} />
+        </div>
+        <div className="form-grid gap-top">
+          <Field label="Operation date" name="operation_date" disabled={off('operation_date')} type="date" defaultValue={s.operation_date} hint={done ? `Counted in ${monthName(done)}. Empty: the day it was cleared` : 'Not cleared yet: this file moves to the next month by itself'} />
         </div>
         {delay('delay_clearance')}
         {mine && <p className="small muted gap-top">Filling a date completes its step and moves the file to the right stage by itself. When you change one of those dates, say why below.</p>}

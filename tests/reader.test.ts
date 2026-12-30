@@ -170,3 +170,19 @@ test('a month counts what came in and what was done, and compares the same days'
   assert.deepEqual(monthsOf(rows, '2026-12-30'), ['2026-12', '2026-11']);
   assert.equal(shiftMonth('2026-01', -1), '2025-12'); assert.equal(growth(5, 0), null); assert.equal(shortMoney(-1_250_000, 'USD'), '−$1.3M');
 });
+
+test('a file that is not cleared moves to the next month, and the two sides add up', async () => {
+  const { movement, outlook, monthStats } = await import('../src/lib/monthly.ts');
+  const { completedOn } = await import('../src/lib/metrics.ts');
+  const { targets } = await import('../src/lib/sla.ts');
+  const f = (o: object) => ({ customer_id: 'a', customer_name: 'A', status: 'New', operation_date: null, pre_alert_on: null, opened_on: null, created_at: '2026-12-01T00:00:00Z', cleared_on: null, invoiced_at: null, invoice_sent_on: null, closed_at: null, delivered_at: null, ata: null, eta: null, trucks_received_on: null, trucks_requested_on: null, teu: 2, revenue: 100, cost: 40, currency: 'USD', fx_rate: 10, ...o }) as never;
+  const inDec = f({ pre_alert_on: '2026-11-05', cleared_on: '2026-12-05', status: 'Released' }), late = f({ pre_alert_on: '2026-12-20', cleared_on: '2026-12-31', operation_date: '2027-01-02' });
+  const open = f({ pre_alert_on: '2026-12-02', eta: '2027-01-09', revenue: null }), byInvoice = f({ pre_alert_on: '2026-11-01', status: 'Invoiced', invoiced_at: '2026-11-20T10:00:00Z' });
+  const typo = f({ pre_alert_on: '2026-11-10', cleared_on: '2025-10-01' }), rows = [inDec, late, open, byInvoice, typo];
+  assert.deepEqual(rows.map(completedOn), ['2026-12-05', '2027-01-02', null, '2026-11-20', '2026-11-10']);
+  const n = (k: string) => { const m = movement(rows, k); assert.equal(m.worked.length, m.done.length + m.movesOn.length); return [m.forward, m.cameIn, m.done, m.movesOn, m.invoiced].map((x) => x.length); };
+  assert.deepEqual([n('2026-11'), n('2026-12'), n('2027-01')], [[0, 3, 2, 1, 1], [1, 2, 1, 2, 0], [2, 0, 1, 1, 0]]);
+  const conv = converter({ fx_to_ghs: { USD: 10 } }, 'USD'), o = outlook(rows, '2026-12', '2026-12-30', conv);
+  assert.deepEqual([o.moving, o.fresh.files, o.months, o.total.files, o.arriving.length, o.noPrice, o.toInvoice.length], [{ files: 2, teu: 4, revenue: 100 }, 3, 1, 5, 1, 1, 2]);
+  assert.equal(monthStats(rows, '2026-12', conv, targets({}), undefined, 31, 'done').revenue, 100);
+});

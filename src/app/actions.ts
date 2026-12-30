@@ -125,7 +125,7 @@ const TEXT = ['bl_or_awb_no', 'shipping_line_or_airline', 'vessel_or_flight', 'v
   'delay_cargo', 'delay_permits', 'delay_customs', 'delay_line', 'delay_terminal', 'delay_clearance', 'delay_money'] as const;
 const NUMBERS = ['packages', 'weight_kg', 'quoted_amount', 'estimated_cost', 'free_days', 'truck_delay_days'] as const;
 const DATES = ['eta', 'ata', 'etd', 'pre_alert_on', 'opened_on', 'permits_applied_on', 'permits_approved_on', 'exemption_applied_on', 'exemption_approved_on', 'boe_submitted_on', 'boe_assessed_on',
-  'duty_paid_on', 'line_requested_on', 'line_paid_on', 'do_requested_on', 'terminal_requested_on', 'terminal_paid_on', 'trucks_requested_on', 'trucks_received_on', 'cleared_on', 'delivered_at', 'invoiced_at', 'invoice_sent_on', 'closed_at'] as const;
+  'duty_paid_on', 'line_requested_on', 'line_paid_on', 'do_requested_on', 'terminal_requested_on', 'terminal_paid_on', 'trucks_requested_on', 'trucks_received_on', 'cleared_on', 'delivered_at', 'invoiced_at', 'invoice_sent_on', 'operation_date', 'closed_at'] as const;
 const STAMPS = new Set(['delivered_at', 'invoiced_at', 'closed_at']);
 
 /** The note and the file that explain a status change. The database keeps them in the status history. */
@@ -243,7 +243,7 @@ export async function bulkUpdate(fd: FormData) {
   if (lead) patch.desk_lead_id = lead;
   const next = str(fd, 'bulk_next');
   if (next) patch.next_action_owner_id = next;
-  for (const k of ['eta', 'ata', 'trucks_requested_on', 'trucks_received_on'] as const) if (str(fd, 'bulk_field') === k && date(fd, 'bulk_date')) patch[k] = date(fd, 'bulk_date');
+  for (const k of ['eta', 'ata', 'trucks_requested_on', 'trucks_received_on', 'operation_date'] as const) if (str(fd, 'bulk_field') === k && date(fd, 'bulk_date')) patch[k] = date(fd, 'bulk_date');
   if (!Object.keys(patch).length) go(backPath(fd, '/shipments'), 'err', 'Choose an officer, a desk lead, a person for the next action or a date to set.');
   await act(fd, '/shipments', `${ids.length} file${ids.length > 1 ? 's' : ''} updated.`, async (sb) => (await sb.from('shipments').update(patch).in('id', ids)).error);
 }
@@ -825,6 +825,17 @@ export async function updateLimits(fd: FormData) {
       limits[r] = bool(fd, `nolimit_${r}`) ? null : n;
     }
     return (await sb.from('settings').update({ value: { ...(s.value as Record<string, Json>), limits } }).eq('key', key)).error;
+  });
+}
+
+/** Who may open the Monthly dashboard. The database refuses this from anybody but the Managing Director. */
+export async function updateMonthlyAccess(fd: FormData) {
+  const me = await requireMe();
+  if (!canSetLimits(me.profile.role)) go('/dashboard', 'err', 'Only the Managing Director can choose who sees this page.');
+  const people = [...new Set(fd.getAll('people').map(String).filter(isId))].slice(0, 200);
+  await act(fd, '/reports/monthly', people.length ? `Saved. ${people.length} other ${people.length === 1 ? 'person' : 'people'} can open this page.` : 'Saved. Only you can open this page.', async (sb) => {
+    const { data, error } = await sb.from('settings').update({ value: { people } }).eq('key', 'access.monthly').select('key');
+    return error ?? (data.length ? null : { message: 'Nothing was saved. Please try again.' });
   });
 }
 

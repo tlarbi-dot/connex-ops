@@ -1,8 +1,9 @@
 import { stageNo } from './constants';
+import { completedOn } from './metrics';
 import { isWorking, type Facts } from './facts';
 import { days, evaluate, type Targets } from './sla';
 
-export interface ListParams { view?: string; q?: string; status?: string; service?: string; customer?: string; line?: string; officer?: string; next?: string; sla?: string }
+export interface ListParams { view?: string; q?: string; status?: string; service?: string; customer?: string; line?: string; officer?: string; next?: string; sla?: string; month?: string }
 
 export const VIEWS = [
   { k: 'mine', label: 'My files' },
@@ -58,6 +59,7 @@ export function applyFilters(rows: Facts[], p: ListParams, cfg: Targets, me: str
     && (!p.status || s.status === p.status) && (!p.service || s.service_type === p.service)
     && (!p.customer || s.customer_id === p.customer) && (!p.line || s.shipping_line_or_airline === p.line)
     && (!p.officer || (p.officer === 'none' ? !s.assigned_officer_id : s.assigned_officer_id === p.officer))
+    && (!p.month || (p.month === 'open' ? !completedOn(s) : completedOn(s)?.slice(0, 7) === p.month))
     && (!p.next || s.next_action_owner_id === p.next));
   const scored = out.map((s) => ({ s, f: evaluate(s, cfg, now) })).filter(({ f }) =>
     !p.sla || (p.sla === 'bad' ? f.some((x) => x.severity === 'bad') : p.sla === 'warn' ? f.length > 0 && f.every((x) => x.severity === 'warn') : f.length === 0));
