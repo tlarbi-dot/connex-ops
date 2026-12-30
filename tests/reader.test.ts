@@ -153,3 +153,20 @@ test('a file from before the permit list shows its dates for every permit', () =
   assert.deepEqual(permitsOf({ ...f, permits: [{ name: 'EPA', submitted_on: null, approved_on: null }] }).map((p) => p.name), ['EPA']);
   assert.deepEqual(permitsOf({ ...f, permit_agencies: null }), []);
 });
+
+test('a month counts what came in and what was done, and compares the same days', async () => {
+  const { monthStats, monthsOf, byCustomer, shiftMonth, growth, shortMoney } = await import('../src/lib/monthly.ts');
+  const { targets } = await import('../src/lib/sla.ts');
+  const f = (o: object) => ({ customer_id: 'a', customer_name: 'A', pre_alert_on: null, opened_on: null, created_at: '2026-12-01T00:00:00Z', cleared_on: null, invoiced_at: null, delivered_at: null, ata: null, trucks_received_on: null, trucks_requested_on: null, teu: 1, revenue: null, cost: null, currency: 'USD', fx_rate: 10, ...o }) as never;
+  const rows = [
+    f({ pre_alert_on: '2026-11-05', revenue: 100, cost: 60, ata: '2026-12-01', cleared_on: '2026-12-05' }), f({ pre_alert_on: '2026-11-28', revenue: 300, cost: 90 }),
+    f({ pre_alert_on: '2026-12-02', revenue: 1000, cost: 400, currency: 'GHS', fx_rate: 1, customer_id: 'b', customer_name: 'B' }), f({ pre_alert_on: '2026-12-03', revenue: 50 }), f({ pre_alert_on: '2027-02-01' })];
+  const conv = converter({ fx_to_ghs: { USD: 10 } }, 'USD'), cfg = targets({}), at = (r: never[], k: string, d?: number) => monthStats(r, k, conv, cfg, undefined, d);
+  const dec = at(rows, '2026-12'), nov = at(rows, '2026-11');
+  assert.deepEqual([dec.files.length, dec.revenue, dec.cost, dec.profit, dec.noCost, dec.cleared.length, dec.arrivalToClear.avg, dec.customers], [2, 150, 40, 110, 1, 1, 4, 2]);
+  assert.deepEqual([nov.revenue, Math.round(nov.margin! * 10) / 10, nov.cleared.length], [400, 62.5, 0]);
+  assert.equal(at(rows, '2026-11', 10).revenue, 100);
+  assert.deepEqual(byCustomer(rows, (r) => at(r as never[], '2026-12')).map((c) => [c.name, c.files.length, c.cleared.length]), [['B', 1, 0], ['A', 1, 1]]);
+  assert.deepEqual(monthsOf(rows, '2026-12-30'), ['2026-12', '2026-11']);
+  assert.equal(shiftMonth('2026-01', -1), '2025-12'); assert.equal(growth(5, 0), null); assert.equal(shortMoney(-1_250_000, 'USD'), '−$1.3M');
+});

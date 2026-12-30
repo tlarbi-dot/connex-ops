@@ -28,6 +28,7 @@ export function Sidebar({ me, counts }: { me: Profile; counts: NavCounts }) {
           <span className="nav-label">Overview</span>
           {item('/dashboard', 'dash', 'Command Center', counts.red, true)}
           {canSeeFinance(me.role) && item('/finance', 'fin', 'Finance')}
+          {canSeeFinance(me.role) && item('/reports/monthly', 'month', 'Monthly dashboard')}
           {item('/performance', 'perf', 'Performance')}
           {item('/board', 'board', 'Status board')}
         </div>

@@ -361,7 +361,15 @@ a.hbar:hover > :first-child { text-decoration: underline; text-underline-offset:
 .cols i > i { position: absolute; bottom: 0; left: 0; max-width: none; }
 .cols i > i::before, .cols i:is([style="height:0px"], [style="height:0%"], [style="height: 0px;"], [style="height: 0%;"])::before, .cols i:is([style="height:0px"], [style="height:0%"], [style="height: 0px;"], [style="height: 0%;"])::after { content: none; }
 .cols > div:has(> i:is([style="height:0px"], [style="height:0%"], [style="height: 0px;"], [style="height: 0%;"])) { gap: 4px; font-weight: 400; color: var(--ink-soft); }
+.cols i.warn { --face: var(--warn-solid); }
 .col-labels { display: flex; gap: 10px; }
+/* Up to twelve months: on a phone the chart slides sideways instead of squeezing the numbers. */
+.months-wrap { overflow-x: auto; scrollbar-width: thin; } .months-wrap > div { padding-top: 4px; }
+@media (max-width: 699px) { .months-wrap { direction: rtl; } .months-wrap > div { direction: ltr; min-width: 560px; } } .months-wrap .col-labels { padding: 6px 8px 0 0; }
+.hbar.pair > :nth-child(2) { display: grid; gap: 2px; } .hbar.pair .bar { height: 10px; }
+.pad-x { padding: 0 20px 4px; }
+.short { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+.btn.prev .ic { transform: rotate(180deg); }
 .col-labels span { flex: 1; min-width: 0; text-align: center; font-size: 13px; line-height: 18px; color: var(--ink-soft); }
 .key { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
 .key::before { content: ''; width: 12px; height: 12px; border-radius: 2px; background: var(--series); }

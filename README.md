@@ -142,6 +142,15 @@ The database enforces these rules, not only the screens:
 - When the internet drops, photos and typed text stay on the screen and can be sent again. Pages do not open without internet.
 - A truck delivered without a photo stays on the list until the photo is in. The time of the delivery does not change.
 
+## Monthly dashboard
+
+**Monthly dashboard** (`/reports/monthly`, for managers, finance and viewers, like Finance) shows one month next to the month before: volume, revenue, cost, net profit, margin, statistics, every customer, and up to twelve months of history.
+
+- Choose a customer, or click a name, to see the same page for that customer alone.
+- Files in, TEU and money: files that came in that month (pre-alert date, else opened), as on Finance. Cleared, delivered, invoiced and days: what was done in that month.
+- A month that is not over is compared with the same days of the month before.
+- Cost is the actual cost where known, else the estimate. The page says how many files have actual costs, no price or no cost.
+
 ## Permits, port payments and delays on a file
 
 Under **Details** of a shipment:
