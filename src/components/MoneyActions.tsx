@@ -68,10 +68,20 @@ export function CashActions({ c, meId, role, settings, back }: { c: CA; meId: st
   );
 }
 
-export function InvoiceActions({ i, role, back }: { role: Role; i: Pick<Tables<'invoices'>, 'id' | 'status' | 'amount' | 'amount_paid'>; back: string }) {
+export function InvoiceActions({ i, role, back, waiting }: { role: Role; i: Pick<Tables<'invoices'>, 'id' | 'status' | 'amount' | 'amount_paid' | 'invoice_date' | 'due_date'>; back: string; waiting?: boolean }) {
   return (
     <div className="actions-cell">
-      {i.status === 'Draft' && canWork(role, 'invoices') && <form action={invoiceStep}><Hidden id={i.id} step="issue" back={back} /><SubmitButton className="btn sm pri">Issue</SubmitButton></form>}
+      {i.status === 'Draft' && waiting && <span className="xs muted">Waiting for approval</span>}
+      {i.status === 'Draft' && !waiting && canWork(role, 'invoices') && <form action={invoiceStep}><Hidden id={i.id} step="issue" back={back} /><SubmitButton className="btn sm pri">Issue</SubmitButton></form>}
+      {i.status === 'Draft' && canWork(role, 'invoices') && (
+        <Popover label="Edit">
+          <form action={invoiceStep} className="stack"><Hidden id={i.id} step="edit" back={back} />
+            <Field label="Amount" name="amount" type="number" min="0" defaultValue={i.amount} required />
+            <Field label="Date" name="invoice_date" type="date" defaultValue={i.invoice_date} />
+            <Field label="Due" name="due_date" type="date" defaultValue={i.due_date} />
+            {waiting && <p className="xs muted">A change takes back the request that is waiting.</p>}
+            <SubmitButton className="btn pri">Save draft</SubmitButton></form>
+        </Popover>)}
       {['Issued', 'Part-paid', 'Overdue'].includes(i.status) && canReceive(role) && (
         <Popover label="Payment received">
           <form action={invoiceStep} className="stack"><Hidden id={i.id} step="pay" back={back} />

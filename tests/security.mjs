@@ -12,7 +12,8 @@ const check = (name, pass, info = '') => { if (!pass) bad++; console.log(pass ? 
 const denied = (name, r) => check(name, !!r.error || (Array.isArray(r.data) && r.data.length === 0), r.error?.message ?? (r.data?.length ? JSON.stringify(r.data) : 'no rows'));
 const allowed = (name, r) => check(name, !r.error && (!Array.isArray(r.data) || r.data.length > 0), r.error?.message ?? 'no rows');
 
-const { data: ship } = await mgr.from('shipments').select('id, customer_id').eq('service_type', 'Import').limit(1).single();
+// A customer without a price list, so the discount limit does not hold back the invoices of the other checks.
+const { data: ship } = await mgr.from('shipments').select('id, customer_id, customers!inner(rate_card)').eq('service_type', 'Import').eq('archived', false).eq('customers.rate_card', '{}').order('created_at').order('id').limit(1).single();
 const { data: people } = await mgr.from('profiles').select('id, email, role');
 const pid = (e) => people.find((p) => p.email === e + '@example.com').id;
 const crew = { assigned_officer_id: pid('import.officer'), desk_lead_id: pid('import.lead') };
@@ -362,7 +363,7 @@ denied('customer service cannot add a truck', await cs.from('transport_jobs').in
 for (const t of ['shipments', 'customers', 'transport_jobs', 'cost_lines', 'invoices', 'payment_requests']) denied(`field clerk cannot read ${t}`, await clerk.from(t).select('*').limit(1));
 const blind = (await clerk.rpc('field_files', { p_id: fid })).data?.[0], seen = JSON.stringify([blind, (await clerk.rpc('field_trucks', { p_shipment_id: fid })).data, (await clerk.rpc('field_customers')).data, (await clerk.from('open_shipments_overview').select('*').eq('id', fid)).data, (await clerk.from('shipment_facts').select('*').eq('id', fid)).data]);
 check('field clerk reads the file', blind?.file_ref === withPrice.file_ref);
-check('without any amount', !/9000|6000|4321|3000|"per20":/.test(seen) && ['quoted_amount', 'estimated_cost', 'actual_cost', 'invoiced_amount', 'margin'].every((k) => blind[k] === null), seen.slice(0, 200));
+check('without any amount', !/9000|6000|4321|3000|"per20":/.test(seen.replace(/[0-9a-f]{8}(-[0-9a-f]{4,12}){4}|\d{4}-\d\d-\d\dT[^"]*/g, '')) && ['quoted_amount', 'estimated_cost', 'actual_cost', 'invoiced_amount', 'margin'].every((k) => blind[k] === null), seen.slice(0, 200));
 for (const [n, c] of [['viewer', view], ['officer', off], ['nobody', nobody]]) denied(`${n} gets nothing from the clerk's list`, await c.rpc('field_files'));
 r = await clerk.from('containers').insert({ shipment_id: fid, container_no: 'MSKU1234565', discharge_date: '2026-12-01', free_days: 7 }).select().single(); allowed('field clerk adds a container', r);
 allowed('field clerk records it out of the port', await upd(clerk, 'containers', r.data.id, { gated_out_at: new Date().toISOString() }));
@@ -458,5 +459,148 @@ allowed('invoicing confirms a handover to them', await upd(inv, 'handovers', han
   check('and keeps the time of the delivery and the rate', j.delivered_at.startsWith('2026-12-20T10:00') && j.pod_doc_id === late && j.rate === 4321, JSON.stringify(j));
   check('a delivered truck does not go back on the road', !!(await clerk.rpc('field_truck_step', { p_id: nopod, p_status: 'Dispatched' })).error);
   check('the finished truck leaves the list', !((await clerk.rpc('field_trucks')).data ?? []).some((x) => x.id === nopod));
+}
+// ── Discounts, write-offs and extra credit above a limit ──────────────────
+{
+  const tag = Date.now(), days = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+  const card = { currency: 'GHS', revenue: { perShipment: 1000 } };
+  const cust = async (c, extra = {}) => c.from('customers').insert({ name: `Limit test ${crypto.randomUUID().slice(0, 8)}`, ...extra }).select().single();
+  const id = (await cust(fin, { rate_card: card })).data.id;
+  const file = async (c = mgr, extra = {}) => (await open(c, { ...crew, customer_id: id, container_spec: '1x20GP', ...extra })).data;
+  const see = async (t, x) => (await mgr.from(t).select('*').eq('id', x).single()).data;
+  const asked = async (col, x, status = 'Waiting') => (await mgr.from('limit_requests').select('*').eq(col, x).eq('status', status).order('created_at')).data;
+  const yes = (c, q) => c.rpc('decide_limit', { p_id: q.id, p_approve: true }), no = (c, q, why) => c.rpc('decide_limit', { p_id: q.id, p_approve: false, p_reason: why });
+
+  // Quotes: desk lead 5 %, operations manager 10 %, managing director no limit.
+  let s = await file();
+  check('the price list fills the quote', s && (await see('shipments', s.id)).quoted_amount === 1000);
+  await upd(lead, 'shipments', s.id, { quoted_amount: 950 });
+  check('5 % off is inside the limit of a desk lead', (await see('shipments', s.id)).quoted_amount === 950 && !(await asked('shipment_id', s.id)).length);
+  allowed('6 % off is saved as a request', await upd(lead, 'shipments', s.id, { quoted_amount: 940, status_note: 'x' }));
+  let [q] = await asked('shipment_id', s.id);
+  check('the old quote stays while it waits', (await see('shipments', s.id)).quoted_amount === 950 && q?.kind === 'Quote' && q.measure === 6 && q.new_value.quoted_amount === 940 && q.requested_by === pid('import.lead'), JSON.stringify(q));
+  check('nobody approves their own request', !!(await yes(lead, q)).error);
+  for (const [n, c] of [['officer', off], ['viewer', view], ['documentation', doc], ['invoicing', inv], ['field clerk', clerk], ['stranger', stranger], ['anonymous', nobody]]) {
+    check(`${n} cannot approve a discount`, !!(await yes(c, q)).error); check(`${n} cannot reject a discount`, !!(await no(c, q, 'x')).error);
+  }
+  check('finance has no limit for discounts', !!(await yes(fin, q)).error);
+  for (const [n, c] of [['field clerk', clerk], ['stranger', stranger], ['anonymous', nobody]]) denied(`${n} sees no requests`, await c.from('limit_requests').select('*'));
+  for (const [n, c] of [['lead', lead], ['manager', mgr], ['managing director', md]]) {
+    denied(`${n} cannot write a request by hand`, await c.from('limit_requests').update({ status: 'Approved', measure: 0 }).eq('id', q.id).select());
+    denied(`${n} cannot add a request by hand`, await c.from('limit_requests').insert({ kind: 'Quote', measure: 1, shipment_id: s.id }).select());
+  }
+  denied('nobody deletes a request', await md.from('limit_requests').delete().eq('id', q.id).select());
+  check('a rejection needs a reason', !!(await no(mgr, q, ' ')).error);
+  check('the operations manager approves 6 %', !(await yes(mgr, q)).error);
+  let now = await see('shipments', s.id);
+  check('then the new quote counts', now.quoted_amount === 940 && now.quote_by === pid('ops.manager') && now.price_manual, JSON.stringify([now.quoted_amount, now.quote_by]));
+  check('a request is answered once', !!(await yes(md, q)).error);
+  check('the answer is in the audit log', (await mgr.from('audit_log').select('id').eq('table_name', 'limit_requests').eq('record_id', q.id)).data.length >= 2);
+  await upd(lead, 'shipments', s.id, { quoted_amount: 945 });
+  check('raising an agreed quote needs nobody', (await see('shipments', s.id)).quoted_amount === 945 && !(await asked('shipment_id', s.id)).length);
+  await upd(lead, 'shipments', s.id, { quoted_amount: 930 });
+  await upd(lead, 'shipments', s.id, { quoted_amount: 920 });
+  let qs = await asked('shipment_id', s.id);
+  check('a newer request replaces the one that waited', qs.length === 1 && qs[0].new_value.quoted_amount === 920, JSON.stringify(qs.map((x) => x.new_value)));
+  check('the desk lead rejects nothing of their own but takes it back', (await no(lead, qs[0])).data === 'Withdrawn' && (await see('shipments', s.id)).quoted_amount === 945);
+  await upd(mgr, 'shipments', s.id, { quoted_amount: 700 });
+  [q] = await asked('shipment_id', s.id);
+  check('the operations manager has a limit too', q?.measure === 30 && (await see('shipments', s.id)).quoted_amount === 945);
+  check('30 % is above every limit but the managing director', !!(await yes(lead, q)).error);
+  check('rejecting keeps the old quote', (await no(md, q, 'Too low')).data === 'Rejected' && (await see('shipments', s.id)).quoted_amount === 945 && (await asked('shipment_id', s.id, 'Rejected'))[0].reason === 'Too low');
+  await upd(md, 'shipments', s.id, { quoted_amount: 700 });
+  check('the managing director needs nobody', (await see('shipments', s.id)).quoted_amount === 700);
+
+  // Ways around it.
+  s = await file(lead, { quoted_amount: 500, quote_by: pid('managing.director'), price_manual: true });
+  check('a new file cannot start with a discount', (await see('shipments', s.id)).quoted_amount === 1000 && (await asked('shipment_id', s.id)).length === 1);
+  await upd(lead, 'shipments', s.id, { quoted_amount: 50, currency: 'USD', fx_rate: 500 });
+  check('a made up exchange rate does not hide a discount', (await see('shipments', s.id)).currency === 'GHS' && (await asked('shipment_id', s.id)).length === 1);
+  await upd(lead, 'shipments', s.id, { quote_by: pid('managing.director') });
+  check('nobody can say that somebody else agreed', (await see('shipments', s.id)).quote_by !== pid('managing.director'));
+  const cheap = (await cust(mgr)).data.id;
+  s = await file(lead, { customer_id: cheap, quoted_amount: 10 });
+  check('no price list: the quote is not stopped', (await see('shipments', s.id)).quoted_amount === 10);
+  await upd(lead, 'shipments', s.id, { customer_id: id });
+  now = await see('shipments', s.id);
+  check('moving it to a customer with a price list checks it', now.quoted_amount === 1000 && (await asked('shipment_id', s.id))[0]?.new_value.quoted_amount === 10, JSON.stringify(now.quoted_amount));
+  const box = (await cust(fin, { rate_card: { currency: 'GHS', revenue: { per20: 100 } } })).data.id;
+  s = await file(lead, { customer_id: box, container_spec: null });
+  const crate = (n) => mgr.from('containers').insert({ shipment_id: s.id, container_no: `LIMU${String(tag + n).slice(-7)}`, size_type: '20GP' }).select();
+  await crate(1); await upd(lead, 'shipments', s.id, { quoted_amount: 98 });
+  check('one container, 2 % off', (await see('shipments', s.id)).quoted_amount === 98 && !(await asked('shipment_id', s.id)).length);
+  allowed('a second container is added', await crate(2));
+  check('more containers for the same price is a discount', (await see('shipments', s.id)).quoted_amount === 200 && (await asked('shipment_id', s.id))[0]?.measure === 51, JSON.stringify([(await see('shipments', s.id)).quoted_amount, await asked('shipment_id', s.id)]));
+
+  // Invoices.
+  s = await file();
+  const bill = (c, x) => c.from('invoices').insert({ shipment_id: s.id, invoice_no: `LIM-${crypto.randomUUID().slice(0, 8)}`, amount: 1000, status: 'Issued', ...x }).select().single();
+  check('an invoice at the quote is issued by invoicing', (await bill(inv, {})).data?.status === 'Issued');
+  s = await file();
+  let i = (await bill(inv, { amount: 900 })).data; [q] = await asked('invoice_id', i.id);
+  check('a lower one stays a draft and waits', i.status === 'Draft' && q?.kind === 'Invoice' && q.measure === 10, JSON.stringify([i, q]));
+  check('a desk lead cannot approve 10 %', !!(await yes(lead, q)).error);
+  check('the manager approves and it is issued', !(await yes(mgr, q)).error && (await see('invoices', i.id)).status === 'Issued');
+  await upd(inv, 'invoices', i.id, { amount: 1 });
+  check('an issued invoice cannot be made smaller', (await see('invoices', i.id)).amount === 900 && (await asked('invoice_id', i.id)).length === 1);
+  s = await file();
+  i = (await bill(inv, { amount: 960 })).data; [q] = await asked('invoice_id', i.id);
+  check('a desk lead approves 4 % and it is issued', !(await yes(lead, q)).error && (await see('invoices', i.id)).status === 'Issued');
+  s = await file();
+  i = (await bill(inv, { amount: 950, due_date: days(20) })).data; qs = await asked('invoice_id', i.id);
+  check('low and late ask twice', i.status === 'Draft' && qs.length === 2, JSON.stringify(qs));
+  await yes(mgr, qs.find((x) => x.kind === 'Invoice'));
+  check('one answer is not enough', (await see('invoices', i.id)).status === 'Draft');
+  const late = qs.find((x) => x.kind === 'Due date');
+  check('20 days is above the limit of finance', late.measure === 20 && !!(await yes(fin, late)).error);
+  await yes(mgr, late);
+  check('both answers issue it', (await see('invoices', i.id)).status === 'Issued');
+  await upd(fin, 'invoices', i.id, { due_date: days(90), invoice_date: days(80) });
+  check('a new date does not give more credit', (await see('invoices', i.id)).due_date === days(20) && (await asked('invoice_id', i.id)).length === 1);
+  s = await file();
+  i = (await bill(inv, { amount: 800 })).data;
+  await upd(inv, 'invoices', i.id, { amount: 1000 });
+  check('changing the draft takes the request back', !(await asked('invoice_id', i.id)).length);
+  await upd(inv, 'invoices', i.id, { status: 'Issued' });
+  check('and the right amount is issued', (await see('invoices', i.id)).status === 'Issued');
+  check('money received still works', !(await upd(fin, 'invoices', i.id, { amount_paid: 1000 })).error && (await see('invoices', i.id)).status === 'Paid');
+
+  // Costs that the customer does not pay: finance 1,000, operations manager 5,000.
+  s = await file();
+  const cost = async (c, x) => (await c.from('cost_lines').insert({ shipment_id: s.id, category: 'Other', billable_to_customer: false, ...x }).select().single()).data;
+  check('finance writes off 600', (await cost(fin, { actual_amount: 600 }))?.billable_to_customer === false);
+  let l = await cost(fin, { actual_amount: 600 }); [q] = await asked('cost_line_id', l.id);
+  check('a second 600 is above 1,000 for the file', l.billable_to_customer && q?.measure === 1200, JSON.stringify([l, q]));
+  await upd(fin, 'cost_lines', l.id, { actual_amount: 9000 });
+  check('the amount is worked out again at the answer', !!(await yes(mgr, q)).error && (await see('cost_lines', l.id)).billable_to_customer);
+  await upd(fin, 'cost_lines', l.id, { actual_amount: 700 });
+  check('the manager approves 1,300', !(await yes(mgr, q)).error && !(await see('cost_lines', l.id)).billable_to_customer && (await asked('cost_line_id', l.id, 'Approved'))[0]?.measure === 1300);
+  await upd(fin, 'cost_lines', l.id, { actual_amount: 4000 });
+  check('making an approved write-off larger asks again', (await see('cost_lines', l.id)).billable_to_customer && (await asked('cost_line_id', l.id)).length === 1);
+  s = await file();
+  l = await cost(inv, { estimated_amount: 5 });
+  check('invoicing always asks', l?.billable_to_customer && (await asked('cost_line_id', l.id)).length === 1);
+  l = await cost(fin, { actual_amount: 100, currency: 'USD', fx_rate: 1 });
+  check('a made up rate does not hide a write-off', l?.billable_to_customer === true);
+  await upd(mgr, 'shipments', s.id, { archived: true });
+  check('an archived file has nothing waiting', !(await asked('shipment_id', s.id)).length);
+
+  // Credit days: finance 15, operations manager 30.
+  const c1 = (await cust(off, { credit_terms_days: 30 })).data; [q] = await asked('customer_id', c1.id);
+  check('a new customer starts at 0 days', c1.credit_terms_days === 0 && q?.kind === 'Credit terms' && q.measure === 30, JSON.stringify([c1, q]));
+  check('30 days is above finance, not above the manager', !!(await yes(fin, q)).error && !(await yes(mgr, q)).error && (await see('customers', c1.id)).credit_terms_days === 30);
+  await upd(fin, 'customers', c1.id, { credit_terms_days: 45 });
+  check('finance adds 15 days', (await see('customers', c1.id)).credit_terms_days === 45);
+  await upd(fin, 'customers', c1.id, { credit_terms_days: 46, credit_agreed_days: 45 });
+  check('but not one more after that', (await see('customers', c1.id)).credit_terms_days === 45 && (await asked('customer_id', c1.id))[0]?.measure === 16);
+  await upd(off, 'customers', c1.id, { credit_terms_days: 10 });
+  check('anyone may shorten the credit', (await see('customers', c1.id)).credit_terms_days === 10 && !(await asked('customer_id', c1.id)).length);
+
+  // The saved limit is the one that counts.
+  const { data: lim } = await md.from('settings').select('value').eq('key', 'authority.quote_discount').single();
+  await md.from('settings').update({ value: { ...lim.value, limits: { ...lim.value.limits, 'Desk Lead': 20 } } }).eq('key', 'authority.quote_discount');
+  s = await file(lead, { quoted_amount: 800 });
+  check('a new number in Settings works at once', (await see('shipments', s.id)).quoted_amount === 800);
+  await md.from('settings').update({ value: lim.value }).eq('key', 'authority.quote_discount');
 }
 console.log(bad ? `${bad} FAILED` : 'all passed'); process.exit(bad ? 1 : 0);

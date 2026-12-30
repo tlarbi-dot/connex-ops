@@ -74,6 +74,15 @@ async function syncTotals(sb: SB, shipmentId: string) {
   if (Object.keys(patch).length) await sb.from('shipments').update(patch).eq('id', shipmentId);
 }
 
+/** What to tell somebody whose change went to the waiting list instead of being used at once. */
+const waits = (what: string, until: string) => ({ ok: `${what} is above your limit, so it now waits for approval. ${until}` });
+/** A quote above the limit is kept as a request while the file keeps its old quote. */
+async function quoteWaits(sb: SB, id: string, quoted: number | null) {
+  if (quoted == null) return null;
+  const { data } = await sb.from('limit_requests').select('new_value').eq('shipment_id', id).eq('kind', 'Quote').eq('status', 'Waiting').maybeSingle();
+  return data && Number((data.new_value as { quoted_amount?: number }).quoted_amount) === quoted ? waits('File saved, but this discount', 'Until then the old quote stays.') : null;
+}
+
 // ── Auth ──────────────────────────────────────────────────────────────────
 export async function login(fd: FormData) {
   const email = str(fd, 'email')?.toLowerCase();
@@ -164,6 +173,7 @@ export async function createShipment(fd: FormData) {
     .insert({ ...shipmentFields(fd), customer_id: customer, service_type: service, file_ref: '' as string, next_action: str(fd, 'next_action'), next_action_due: dateTime(fd, 'next_action_due'), next_action_owner_id: str(fd, 'next_action') ? str(fd, 'assigned_officer_id') : null } as TablesInsert<'shipments'>)
     .select('id, file_ref').single();
   if (error) go('/shipments/new', 'err', friendly(error));
+  if (await quoteWaits(db(), data.id, num(fd, 'quoted_amount'))) go(`/shipments/${data.id}`, 'ok', `File ${data.file_ref} opened. The discount on the quote is above your limit, so the quote waits for approval.`);
   go(`/shipments/${data.id}`, 'ok', `File ${data.file_ref} opened.`);
 }
 
@@ -175,7 +185,7 @@ export async function updateShipment(fd: FormData) {
     if ('error' in why) return why.error;
     const e = (await sb.from('shipments').update({ ...shipmentFields(fd), ...why.patch }).eq('id', id)).error;
     if (!e && fd.has('currency') && (str(fd, 'currency') !== str(fd, 'was_currency') || num(fd, 'fx_rate') !== num(fd, 'was_rate'))) await syncTotals(sb, id);
-    return e;
+    return e ?? quoteWaits(sb, id, num(fd, 'quoted_amount'));
   });
 }
 
@@ -452,14 +462,16 @@ export async function cashStep(fd: FormData) {
 }
 
 // ── Costs and invoices ────────────────────────────────────────────────────
+const COST_WAITS = waits('Cost saved, but not billing it to the customer', 'Until then it is billed.');
+
 export async function addCostLine(fd: FormData) {
   const sid = str(fd, 'shipment_id')!;
   const category = oneOf(fd, 'category', ENUMS.cost);
   if (!category) go(backPath(fd), 'err', 'Choose the cost category.');
   await act(fd, `/shipments/${sid}?tab=money`, 'Cost line added.', async (sb) => {
-    const e = (await sb.from('cost_lines').insert({ shipment_id: sid, category, ...inCurrency(fd), estimated_amount: num(fd, 'estimated_amount'), actual_amount: num(fd, 'actual_amount'), billable_to_customer: bool(fd, 'billable_to_customer'), variance_note: str(fd, 'variance_note'), payment_request_id: str(fd, 'payment_request_id') })).error;
+    const { data, error: e } = await sb.from('cost_lines').insert({ shipment_id: sid, category, ...inCurrency(fd), estimated_amount: num(fd, 'estimated_amount'), actual_amount: num(fd, 'actual_amount'), billable_to_customer: bool(fd, 'billable_to_customer'), variance_note: str(fd, 'variance_note'), payment_request_id: str(fd, 'payment_request_id') }).select('billable_to_customer').single();
     if (!e) await syncTotals(sb, sid);
-    return e;
+    return e ?? (data?.billable_to_customer && !bool(fd, 'billable_to_customer') ? COST_WAITS : null);
   });
 }
 
@@ -467,9 +479,9 @@ export async function updateCostLine(fd: FormData) {
   const id = str(fd, 'id')!;
   const sid = str(fd, 'shipment_id')!;
   await act(fd, `/shipments/${sid}?tab=money`, 'Cost line updated.', async (sb) => {
-    const e = (await sb.from('cost_lines').update({ ...inCurrency(fd), estimated_amount: num(fd, 'estimated_amount'), actual_amount: num(fd, 'actual_amount'), variance_note: str(fd, 'variance_note') }).eq('id', id)).error;
+    const { data, error: e } = await sb.from('cost_lines').update({ ...inCurrency(fd), billable_to_customer: bool(fd, 'billable_to_customer'), estimated_amount: num(fd, 'estimated_amount'), actual_amount: num(fd, 'actual_amount'), variance_note: str(fd, 'variance_note') }).eq('id', id).select('billable_to_customer').maybeSingle();
     if (!e) await syncTotals(sb, sid);
-    return e;
+    return e ?? (data?.billable_to_customer && !bool(fd, 'billable_to_customer') ? COST_WAITS : null);
   });
 }
 
@@ -479,9 +491,24 @@ export async function addInvoice(fd: FormData) {
   const amount = num(fd, 'amount');
   if (!no || amount == null) go(backPath(fd), 'err', 'Invoice number and amount are needed.');
   await act(fd, `/shipments/${sid}?tab=money`, `Invoice ${no} saved.`, async (sb) => {
-    const e = (await sb.from('invoices').insert({ shipment_id: sid, invoice_no: no, amount, ...inCurrency(fd), invoice_date: date(fd, 'invoice_date') ?? undefined, due_date: date(fd, 'due_date'), status: fd.get('issue') === 'yes' ? 'Issued' : 'Draft' })).error;
+    const { data, error: e } = await sb.from('invoices').insert({ shipment_id: sid, invoice_no: no, amount, ...inCurrency(fd), invoice_date: date(fd, 'invoice_date') ?? undefined, due_date: date(fd, 'due_date'), status: fd.get('issue') === 'yes' ? 'Issued' : 'Draft' }).select('status').single();
     if (!e) await syncTotals(sb, sid);
-    return e;
+    return e ?? (data?.status === 'Draft' && fd.get('issue') === 'yes' ? INVOICE_WAITS : null);
+  });
+}
+
+const INVOICE_WAITS = waits('Invoice saved, but its discount or due date', 'Until then it stays a draft.');
+
+/** The answer to a discount, write-off or credit above somebody's limit. The database checks who may give it. */
+export async function decideLimit(fd: FormData) {
+  const yes = str(fd, 'step') === 'approve', mine = str(fd, 'step') === 'withdraw';
+  await act(fd, '/payments', yes ? 'Approved. The change is now used.' : mine ? 'Request withdrawn.' : 'Request rejected.', async (sb) => {
+    const { data: q } = await sb.from('limit_requests').select('kind, shipment_id').eq('id', str(fd, 'id')!).maybeSingle();
+    const { error } = await sb.rpc('decide_limit', { p_id: str(fd, 'id')!, p_approve: yes, p_reason: str(fd, 'reason') ?? undefined });
+    if (error) return error;
+    if (yes && q?.shipment_id) await syncTotals(sb, q.shipment_id);
+    if (yes && (q?.kind === 'Invoice' || q?.kind === 'Due date') && (await sb.from('limit_requests').select('id').eq('shipment_id', q.shipment_id!).eq('status', 'Waiting').in('kind', ['Invoice', 'Due date'])).data?.length) return { ok: 'Approved. The invoice still waits for another answer.' };
+    return null;
   });
 }
 
@@ -489,7 +516,20 @@ export async function invoiceStep(fd: FormData) {
   const id = str(fd, 'id')!;
   const step = str(fd, 'step');
   await act(fd, '/dashboard', 'Invoice updated.', async (sb) => {
-    if (step === 'issue') return (await sb.from('invoices').update({ status: 'Issued' }).eq('id', id)).error;
+    if (step === 'issue') {
+      const { data, error } = await sb.from('invoices').update({ status: 'Issued' }).eq('id', id).select('status').maybeSingle();
+      return error ?? (data?.status === 'Draft' ? INVOICE_WAITS : null);
+    }
+    if (step === 'edit') {
+      const amt = num(fd, 'amount');
+      if (amt == null) return { message: 'Enter the amount.' };
+      // Only a draft: what the customer already received is not rewritten here.
+      const { data, error } = await sb.from('invoices').update({ amount: amt, invoice_date: date(fd, 'invoice_date') ?? undefined, due_date: date(fd, 'due_date') }).eq('id', id).eq('status', 'Draft').select('shipment_id').maybeSingle();
+      if (error) return error;
+      if (!data) return { message: 'This invoice is already issued.' };
+      await syncTotals(sb, data.shipment_id);
+      return { ok: 'Draft invoice saved.' };
+    }
     if (step === 'pay') {
       const amt = num(fd, 'amount');
       if (!amt || amt <= 0) return { message: 'Enter the amount received.' };
@@ -628,9 +668,9 @@ export async function createCustomer(fd: FormData) {
   if (!name) go('/customers', 'err', 'Enter the customer name.');
   const same = await twin(db(), name);
   if (same) go(`/customers/${same.id}`, 'err', `Not added: “${name}” is already here as “${same.name}”. This is that customer.`);
-  const { data, error } = await db().from('customers').insert(customerFields(fd) as TablesInsert<'customers'>).select('id').single();
+  const { data, error } = await db().from('customers').insert(customerFields(fd) as TablesInsert<'customers'>).select('id, credit_terms_days').single();
   if (error) go('/customers', 'err', friendly(error));
-  go(`/customers/${data.id}`, 'ok', 'Customer added.');
+  go(`/customers/${data.id}`, 'ok', data.credit_terms_days < (num(fd, 'credit_terms_days') ?? 0) ? 'Customer added. The credit days are above your limit, so they wait for approval.' : 'Customer added.');
 }
 
 export async function updateCustomer(fd: FormData) {
@@ -640,7 +680,9 @@ export async function updateCustomer(fd: FormData) {
     const name = str(fd, 'name'), { data: old } = await sb.from('customers').select('name').eq('id', id).single();
     const same = name && name !== old?.name ? await twin(sb, name, id) : undefined;
     if (same) return { message: `Not saved: there is already a customer named “${same.name}”.` };
-    return (await sb.from('customers').update(customerFields(fd)).eq('id', id)).error;
+    const { data, error } = await sb.from('customers').update(customerFields(fd)).eq('id', id).select('credit_terms_days').maybeSingle();
+    if (error) return error;
+    return data && data.credit_terms_days < (num(fd, 'credit_terms_days') ?? 0) ? waits('Customer saved, but the extra credit', `Until then it stays ${data.credit_terms_days} days.`) : null;
   });
 }
 

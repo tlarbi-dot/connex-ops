@@ -1,10 +1,11 @@
 import Link from 'next/link';
 import { requireMe } from '@/lib/auth';
 import { db } from '@/lib/supabase/server';
-import { every, invoiceLate, invoiceStatus, ok, loadSettings, staffMap } from '@/lib/data';
+import { every, invoiceLate, invoiceStatus, ok, loadSettings, staffMap, LIMIT_REQUEST } from '@/lib/data';
 import { canSeePrices, limitFor } from '@/lib/roles';
 import { fmtDate, fmtDateTime, isPast, money, relTime } from '@/lib/format';
 import { InvoiceActions, PaymentActions } from '@/components/MoneyActions';
+import { LimitRequests } from '@/components/LimitRequests';
 import { InGhs, PageHead, Empty, Pill } from '@/components/ui';
 import { Table } from '@/components/Table';
 import { x, xMoney } from '@/lib/cells';
@@ -12,7 +13,7 @@ import { x, xMoney } from '@/lib/cells';
 export const metadata = { title: 'Payments' };
 
 const GROUPS = [
-  { s: 'Submitted', h: 'Waiting for approval' },
+  { s: 'Submitted', h: 'Payments waiting for approval' },
   { s: 'Approved', h: 'Approved, to be paid' },
   { s: 'Paid', h: 'Paid, receipt missing' },
   { s: 'Draft', h: 'Drafts' },
@@ -22,15 +23,23 @@ export default async function PaymentsPage() {
   const me = await requireMe();
   if (!canSeePrices(me.profile.role)) return <><PageHead art="pay" title="Payments" /><section className="card"><Empty icon="lock">Payments are for the office. Your own cash is under Cash advances.</Empty></section></>;
   const sb = db();
-  const [pays, invs, settings, names] = ok(await Promise.all([
+  const [pays, invs, settings, names, waiting, answered] = ok(await Promise.all([
     every((a, b) => sb.from('payment_requests').select('*, shipments(file_ref, customers(name))').eq('archived', false).in('status', ['Draft', 'Submitted', 'Approved', 'Paid']).order('deadline', { nullsFirst: false }).order('id').range(a, b)),
     every((a, b) => sb.from('invoices').select('*, shipments(file_ref, customers(name))').eq('archived', false).in('status', ['Issued', 'Part-paid', 'Overdue']).order('due_date', { nullsFirst: false }).order('id').range(a, b)),
     loadSettings(), staffMap(),
+    every((a, b) => sb.from('limit_requests').select(LIMIT_REQUEST).eq('status', 'Waiting').order('created_at').order('id').range(a, b)),
+    every((a, b) => sb.from('limit_requests').select(LIMIT_REQUEST).in('status', ['Approved', 'Rejected']).gte('decided_at', new Date(Date.now() - 7 * 864e5).toISOString()).order('decided_at', { ascending: false }).order('id').range(a, b)),
   ]));
   const limit = limitFor(settings, 'authority.payment_request', me.profile.role);
+  const show = { names, meId: me.profile.id, role: me.profile.role, settings, back: '/payments' };
   return (
     <>
-      <PageHead art="pay" title="Payments" sub={<>Your approval limit: {limit === null ? 'no limit' : limit > 0 ? money(limit) : 'you cannot approve payments'}</>} />
+      <PageHead art="pay" title="Payments" sub={<>Your limit for payments: {limit === null ? 'no limit' : limit > 0 ? money(limit) : 'you cannot approve payments'}</>} />
+      <section className="card" id="limits">
+        <div className="sec-head"><h2>Discounts, write-offs and credit waiting for approval</h2><span className={`pill ${waiting.length ? 'warn' : 'mute'}`}>{waiting.length}</span></div>
+        {!waiting.length ? <p className="pad small muted">Nothing here. A change above somebody’s limit waits here and does not count until it is approved.</p>
+          : <LimitRequests rows={waiting} {...show} excel="Discounts, write-offs and credit, waiting" />}
+      </section>
       {GROUPS.map((g) => {
         const list = pays.filter((p) => p.status === g.s);
         return (
@@ -52,6 +61,11 @@ export default async function PaymentsPage() {
               </Table>)}
           </section>);
       })}
+      {answered.length > 0 && (
+        <section className="card">
+          <div className="sec-head"><h2>Discounts, write-offs and credit answered in the last 7 days</h2><span className="pill mute">{answered.length}</span></div>
+          <LimitRequests rows={answered} {...show} excel="Discounts, write-offs and credit, answered" />
+        </section>)}
       <section className="card" id="invoices">
         <div className="sec-head"><h2>Customers owe us</h2><span className="pill mute">{invs.length ?? 0}</span></div>
         {!invs.length ? <Empty icon="report">No unpaid invoices.</Empty> : (

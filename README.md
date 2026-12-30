@@ -119,6 +119,12 @@ The database enforces these rules, not only the screens:
 - Containers are red from 3 days before the end of free time, amber from 5. Change this in Limits & thresholds.
 - Files, payment requests, cost lines and invoices keep their own exchange rate (GHS for 1 unit). It starts from Limits & thresholds and can be typed over on the record. A later change in the settings does not alter older records. Cash advances, truck rates, demurrage and detention are in GHS.
 - Approvals must be within the role's limit. For other currencies the higher of two rates counts: the one on the request and the one in the settings. So a low typed rate does not get a payment past the limit.
+- Discounts, write-offs and extra credit follow the limits too. Within your limit the change is saved. Above it the old value stays and a request waits under Payments (also on the file or the customer) until somebody with a high enough limit approves it, or rejects it with a reason. Nobody approves their own request, but they may withdraw it. Everything is in the audit log.
+  - **Discount on a quote (%)**: the quote against the customer's price list, and all issued invoices of a file together against its quote. An invoice above the limit stays a draft. So a part invoice also asks for approval.
+  - **Write off costs (GHS)**: all costs of one file together that are not billed to the customer. Until approved the cost is billed.
+  - **Extra credit (days)**: days added to a customer's credit terms, or an invoice due later than those terms. A new customer starts at 0 days. Several small steps count together.
+  - Without a price list or without containers there is no list price, so the quote is not stopped and the file says so.
+  - What was there before this rule, and the Excel register, is not checked.
 - Payee, amount and exchange rate are frozen once a request is submitted.
 - Nothing is deleted. Rows are archived, and every change is logged.
 

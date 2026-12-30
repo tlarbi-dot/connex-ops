@@ -18,6 +18,10 @@ export function ok<T>(result: T): T {
   return result;
 }
 
+/** A discount, write-off or credit above somebody's limit, with the names needed to show it. */
+export const LIMIT_REQUEST = '*, shipments(file_ref), customers(name), invoices(invoice_no)';
+export type LimitRequest = Tables<'limit_requests'> & { shipments: { file_ref: string } | null; customers: { name: string } | null; invoices: { invoice_no: string } | null };
+
 export const isId = (v: string) => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(v);
 
 /** Reads a list to the end. Supabase returns at most 1,000 rows at a time and says nothing about the rest. The query needs a fixed order. */

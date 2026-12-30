@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { createPaymentRequest, requestCash, addCostLine, updateCostLine, addInvoice } from '@/app/actions';
 import { ENUMS } from '@/lib/constants';
 import { fmtDate, fmtDateTime, money, relTime } from '@/lib/format';
@@ -9,6 +10,8 @@ import { Empty, InGhs, Pill } from '@/components/ui';
 import { PaymentActions, CashActions, InvoiceActions } from '@/components/MoneyActions';
 import { canSeePrices, canWork } from '@/lib/roles';
 import type { Ctx } from './data';
+import { LimitRequests } from '@/components/LimitRequests';
+import { Icon } from '@/components/Icon';
 import { Table } from '@/components/Table';
 import { x, xMoney } from '@/lib/cells';
 import { SubmitButton } from '@/components/SubmitButton';
@@ -19,8 +22,14 @@ export function MoneyTab({ me, file, names, people, here, settings }: Ctx) {
   const only = (area: 'payments' | 'costs' | 'invoices') => `stack ${canWork(role, area) ? '' : 'readonly'}`;
   const variance = Number(settings['cost_variance_pct'] ?? 10);
   const docs = file.docs.filter((d) => d.file_path).map((d) => ({ value: d.id, label: d.doc_type }));
+  const waiting = new Set(file.limits.filter((q) => q.status === 'Waiting').map((q) => q.invoice_id));
   return (
     <>
+      {!clerk && file.limits.length > 0 && <section className="stack">
+        <h2>Discounts, write-offs and credit above a limit</h2>
+        <LimitRequests rows={file.limits} names={names} meId={me.profile.id} role={role} settings={settings} back={here} excel={`Approvals ${s.file_ref}`} where={false} />
+      </section>}
+      {!clerk && file.unpriced && <p className="callout"><Icon name="info" /><span><b>{file.unpriced}.</b> {file.unpriced === 'No price list' ? <>A discount on the quote cannot be checked for this customer. Finance or a manager can add a price list on the <Link href={`/customers/${s.customer_id}`}>customer page</Link>.</> : 'The price list counts containers, so a discount on the quote cannot be checked until this file has some.'}</span></p>}
       {!clerk && <section className={only('payments')}>
         <h2>Payment requests</h2>
         {file.pays.length === 0 ? <Empty icon="pay">No payments requested on this file.</Empty> : (
@@ -101,6 +110,7 @@ export function MoneyTab({ me, file, names, people, here, settings }: Ctx) {
                     <CurrencyRate currency={c.currency} rate={c.fx_rate} rates={rates} />
                     <Field label="Estimate" name="estimated_amount" type="number" defaultValue={c.estimated_amount} />
                     <Field label="Actual" name="actual_amount" type="number" defaultValue={c.actual_amount} />
+                    <Check label="Bill to customer" name="billable_to_customer" defaultChecked={c.billable_to_customer} />
                     <Field label="Why it changed" name="variance_note" defaultValue={c.variance_note} />
                     <SubmitButton className="btn pri">Save</SubmitButton></form></Popover></td>
                 </tr>);
@@ -126,7 +136,7 @@ export function MoneyTab({ me, file, names, people, here, settings }: Ctx) {
               <tr key={i.id}>
                 <td className="mono">{i.invoice_no}</td><td>{fmtDate(i.invoice_date)}</td><td>{fmtDate(i.due_date)}</td>
                 <td className="r" {...xMoney(i.amount, i.currency, i.fx_rate)}>{money(i.amount, i.currency)}<InGhs v={i} /></td><td className="r" {...x(i.amount_paid)}>{money(i.amount_paid, i.currency)}</td>
-                <td><Pill v={i.status} /></td><td><InvoiceActions i={i} role={role} back={here} /></td>
+                <td><Pill v={i.status} /></td><td><InvoiceActions i={i} role={role} back={here} waiting={waiting.has(i.id)} /></td>
               </tr>))}</tbody>
           </Table>)}
         <form action={addInvoice} className="card sunk pad row end">

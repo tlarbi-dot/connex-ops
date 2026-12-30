@@ -9,7 +9,8 @@ import { PageHead, Empty, Pill, StageMini } from '@/components/ui';
 import { RateCard } from './RateCard';
 import { canPay, canSeePrices, canWork } from '@/lib/roles';
 import { CustomerFields } from '../CustomerFields';
-import { every, formDefaults, loadSettings, isId, ok } from '@/lib/data';
+import { every, formDefaults, loadSettings, isId, ok, staffMap, LIMIT_REQUEST } from '@/lib/data';
+import { LimitRequests } from '@/components/LimitRequests';
 import { Table } from '@/components/Table';
 import { xMoney } from '@/lib/cells';
 import { SubmitButton } from '@/components/SubmitButton';
@@ -22,15 +23,18 @@ export default async function CustomerPage(props: { params: Promise<{ id: string
   const me = await requireMe();
   if (!canSeePrices(me.profile.role)) redirect('/customers');
   const sb = db();
-  const [{ data: c }, files, settings] = ok(await Promise.all([
+  const [{ data: c }, files, settings, names, limits] = ok(await Promise.all([
     sb.from('customers').select('*').eq('id', params.id).maybeSingle(),
     every((a, b) => sb.from('shipments').select('id, file_ref, service_type, status, eta, margin, currency, fx_rate, cargo_description').eq('customer_id', params.id).eq('archived', false).order('created_at', { ascending: false }).order('id').range(a, b)),
-    loadSettings(),
+    loadSettings(), staffMap(),
+    sb.from('limit_requests').select(LIMIT_REQUEST).eq('customer_id', params.id).eq('kind', 'Credit terms').in('status', ['Waiting', 'Approved', 'Rejected']).order('created_at', { ascending: false }).limit(20),
   ]));
   if (!c) notFound();
   return (
     <>
       <PageHead art="customers" title={c.name} crumb={<Link href="/customers">Customers</Link>} sub={<span className="row"><Pill v={c.risk_rating}>{c.risk_rating} risk</Pill>{c.prepayment_required && <Pill cls="warn">Prepayment required</Pill>}</span>} />
+      {!!limits.data?.length && <section className="card"><div className="sec-head"><h2>Credit days above a limit</h2><span className="pill mute">{limits.data.length}</span></div>
+        <LimitRequests rows={limits.data} names={names} meId={me.profile.id} role={me.profile.role} settings={settings} back={`/customers/${c.id}`} excel={`Credit requests of ${c.name}`} where={false} /></section>}
       <section className="card"><div className="sec-head"><h2>Files</h2><span className="pill mute">{files.length}</span></div>
         {!files.length ? <Empty>No files yet.</Empty> : (
           <Table excel={`Files of ${c.name}`}><thead><tr><th>File</th><th>Cargo</th><th>Stage</th><th>ETA</th><th className="r">Margin</th></tr></thead>

@@ -46,6 +46,18 @@ const PARTS: Partial<Record<Role, string[]>> = {
 /** May this role fill in this box of a file? The same list as private.file_parts() in the database. */
 export const canFill = (r: Role | null | undefined, column: string) => canWrite(r) && (PARTS[r!]?.includes(column) ?? true);
 
+/** Which limit in Settings a request falls under. */
+export const LIMIT_KEYS: Record<string, string> = {
+  Quote: 'authority.quote_discount', Invoice: 'authority.quote_discount', 'Write-off': 'authority.cost_write_off',
+  'Credit terms': 'authority.credit_extension', 'Due date': 'authority.credit_extension',
+};
+/** May this person approve this request? The database works the figure out again and has the last word. */
+export function canDecide(q: { kind: string; measure: number; requested_by: string | null }, meId: string, role: Role, settings: Record<string, unknown>) {
+  if (q.requested_by === meId || !approves(role)) return false;
+  const limit = limitFor(settings, LIMIT_KEYS[q.kind], role);
+  return limit === null || (limit > 0 && q.measure <= limit);
+}
+
 /** Largest amount (GHS) a role may approve for a decision; null = no limit. */
 export function limitFor(settings: Record<string, unknown>, key: string, role: Role): number | null {
   const limits = (settings[key] as { limits?: Record<string, number | null> } | undefined)?.limits ?? {};

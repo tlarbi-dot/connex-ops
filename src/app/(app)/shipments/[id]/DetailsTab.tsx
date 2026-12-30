@@ -7,6 +7,7 @@ import { fmtDateTime, money, toInputDate } from '@/lib/format';
 import { Field, Select, Back } from '@/components/form';
 import { Evidence } from '@/components/Evidence';
 import { canFill } from '@/lib/roles';
+import { describe } from '@/components/LimitRequests';
 import type { Ctx } from './data';
 import { SubmitButton } from '@/components/SubmitButton';
 
@@ -15,6 +16,7 @@ const MOVES = ['permits_applied_on', 'boe_submitted_on', 'boe_assessed_on', 'dut
 
 export function DetailsTab({ me, file, people, leads, here, names, settings }: Ctx) {
   const s = file.s, { regimes } = formDefaults(settings), role = me.profile.role;
+  const asked = file.limits.find((q) => q.kind === 'Quote' && q.status === 'Waiting');
   /** Boxes that belong to another role can be read but not changed. */
   const off = (column: string) => !canFill(role, column) || undefined;
   const mine = canFill(role, 'boe_submitted_on') || canFill(role, 'invoice_sent_on');
@@ -95,7 +97,7 @@ export function DetailsTab({ me, file, people, leads, here, names, settings }: C
         <div className="form-grid">
           <input type="hidden" name="was_currency" value={s.currency} /><input type="hidden" name="was_rate" value={s.fx_rate} />
           <CurrencyRate currency={s.currency} rate={s.fx_rate} rates={ratesOf(settings)} disabled={off('currency')} />
-          <Field label="Quoted to customer" name="quoted_amount" disabled={off('quoted_amount')} type="number" defaultValue={s.quoted_amount} hint={s.price_manual ? 'Typed by hand. Clear it to use the price list' : s.quoted_amount ? 'From the customer’s price list' : undefined} />
+          <Field label="Quoted to customer" name="quoted_amount" disabled={off('quoted_amount')} type="number" defaultValue={s.quoted_amount} hint={asked ? `${describe(asked).to} waits for approval` : file.unpriced ? `${file.unpriced}: a discount cannot be checked` : s.price_manual ? 'Typed by hand. Clear it to use the price list' : s.quoted_amount ? 'From the customer’s price list' : undefined} />
           <Field label="Estimated cost" name="estimated_cost" disabled={off('estimated_cost')} type="number" defaultValue={s.estimated_cost} hint="Replaced by the cost lines total once you add cost lines" />
         </div>
         <dl className="kv gap-top">

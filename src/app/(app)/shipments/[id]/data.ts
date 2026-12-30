@@ -1,7 +1,7 @@
 import 'server-only';
 import { db } from '@/lib/supabase/server';
 import type { Me, Profile } from '@/lib/auth';
-import { invoiceStatus, cashStatus, loadSteps, noPrices, ok } from '@/lib/data';
+import { invoiceStatus, cashStatus, loadSteps, noPrices, ok, LIMIT_REQUEST } from '@/lib/data';
 
 const CUSTOMER = 'id, name, risk_rating, prepayment_required, credit_terms_days';
 
@@ -13,11 +13,11 @@ async function withoutPrices(id: string) {
   const c = await sb.rpc('field_customers', { p_id: s.data.customer_id }).select(CUSTOMER).maybeSingle();
   return { data: { ...s.data, customers: c.data }, error: c.error };
 }
-const withPrices = (id: string) => db().from('shipments').select('*, customers(id, name, risk_rating, prepayment_required, credit_terms_days)').eq('id', id).maybeSingle();
+const withPrices = (id: string) => db().from('shipments').select('*, customers(id, name, risk_rating, prepayment_required, credit_terms_days, rate_card)').eq('id', id).maybeSingle();
 
 export async function loadFile(id: string) {
   const sb = db(), hide = await noPrices();
-  const [s, containers, docs, custody, handovers, pays, cash, costs, invoices, jobs, moves, excs, ms, steps, comments, workSteps] = ok(await Promise.all([
+  const [s, containers, docs, custody, handovers, pays, cash, costs, invoices, jobs, moves, excs, ms, steps, comments, workSteps, limits] = ok(await Promise.all([
     hide ? withoutPrices(id) : withPrices(id),
     sb.from('container_status').select('*').eq('shipment_id', id).order('container_no'),
     sb.from('documents').select('*').eq('shipment_id', id).eq('archived', false).order('created_at'),
@@ -34,11 +34,15 @@ export async function loadFile(id: string) {
     sb.from('shipment_steps').select('*').eq('shipment_id', id).eq('archived', false),
     sb.from('comments').select('*').eq('shipment_id', id).eq('archived', false).order('created_at', { ascending: false }),
     loadSteps(),
+    sb.from('limit_requests').select(LIMIT_REQUEST).eq('shipment_id', id).in('status', ['Waiting', 'Approved', 'Rejected']).order('created_at', { ascending: false }),
   ]));
   return {
     s: s.data, containers: containers.data ?? [], docs: docs.data ?? [], custody: custody.data ?? [], handovers: handovers.data ?? [],
     pays: pays.data ?? [], cash: (cash.data ?? []).map((c) => ({ ...c, status: cashStatus(c) })), costs: costs.data ?? [], invoices: (invoices.data ?? []).map((i) => ({ ...i, status: invoiceStatus(i) })), jobs: jobs.data ?? [],
-    moves: moves.data ?? [], excs: excs.data ?? [], ms: ms.data ?? [], steps: steps.data ?? [], comments: comments.data ?? [], workSteps,
+    moves: moves.data ?? [], excs: excs.data ?? [], ms: ms.data ?? [], steps: steps.data ?? [], comments: comments.data ?? [], workSteps, limits: limits.data ?? [],
+    // Without a list price there is nothing to measure a discount against.
+    unpriced: hide ? null : !Object.keys((s.data?.customers as { rate_card?: object } | null)?.rate_card ?? {}).length ? 'No price list'
+      : !containers.data?.length && !/\d\s*[xX×]\s*(20|40|45)/.test(s.data?.container_spec ?? '') ? 'No containers yet' : null,
   };
 }
 export type FileData = Awaited<ReturnType<typeof loadFile>> & { s: NonNullable<Awaited<ReturnType<typeof loadFile>>['s']> };

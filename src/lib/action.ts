@@ -1,4 +1,5 @@
 import 'server-only';
+import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { db } from '@/lib/supabase/server';
 import { requireMe } from '@/lib/auth';
@@ -67,12 +68,13 @@ const FRIENDLY: [RegExp, string][] = [
 ];
 export const friendly = (e: { message: string }) => FRIENDLY.find(([re]) => re.test(e.message))?.[1] ?? e.message;
 
-/** Runs a database change and redirects back with a message. */
-export async function act(fd: FormData, fallback: string, okMsg: string, fn: (sb: SB) => Promise<Err | void>) {
+/** Runs a database change and redirects back with a message. The change may give its own message with { ok }. */
+export async function act(fd: FormData, fallback: string, okMsg: string, fn: (sb: SB) => Promise<Err | void | { ok: string }>) {
   const path = backPath(fd, fallback);
   const me = await requireMe();
   if (!canWrite(me.profile.role) && !path.startsWith('/account')) go(path, 'err', 'Your role can view but not change.');
   const e = await fn(db());
-  if (e) go(path, 'err', friendly(e));
-  go(path, 'ok', okMsg);
+  if (e && 'message' in e) go(path, 'err', friendly(e));
+  revalidatePath('/', 'layout');   // the numbers in the menu follow at once
+  go(path, 'ok', e?.ok ?? okMsg);
 }

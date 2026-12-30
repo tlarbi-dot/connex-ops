@@ -6,7 +6,7 @@ import { Icon } from '@/components/Icon';
 import { Toast } from '@/components/Toast';
 import { ok, loadWorkingFacts, loadSettings } from '@/lib/data';
 import { evaluate, targets } from '@/lib/sla';
-import { canWrite } from '@/lib/roles';
+import { canDecide, canWrite } from '@/lib/roles';
 import { db } from '@/lib/supabase/server';
 
 export const dynamic = 'force-dynamic';
@@ -14,10 +14,11 @@ export const dynamic = 'force-dynamic';
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const me = await requireMe();
   const sb = db();
-  const [rows, settings, pr, ex] = ok(await Promise.all([
+  const [rows, settings, pr, ex, lim] = ok(await Promise.all([
     loadWorkingFacts(), loadSettings(),
     sb.from('payment_requests').select('id', { count: 'exact', head: true }).eq('status', 'Submitted').eq('archived', false),
     sb.from('exceptions').select('id', { count: 'exact', head: true }).is('resolved_at', null).eq('archived', false),
+    sb.from('limit_requests').select('kind, measure, requested_by').eq('status', 'Waiting').limit(1000),
   ]));
   const cfg = targets(settings);
   const counts = {
@@ -25,7 +26,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     red: rows.filter((r) => evaluate(r, cfg).some((f) => f.severity === 'bad')).length,
     mine: rows.filter((r) => r.assigned_officer_id === me.profile.id || r.next_action_owner_id === me.profile.id).length,
     next: rows.filter((r) => r.next_action_owner_id === me.profile.id).length,
-    toApprove: pr.count ?? 0,
+    toApprove: (pr.count ?? 0) + (lim.data ?? []).filter((q) => canDecide(q, me.profile.id, me.profile.role, settings)).length,
     exceptions: ex.count ?? 0,
   };
   return (
