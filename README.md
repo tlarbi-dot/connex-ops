@@ -215,6 +215,10 @@ Under **Details** of a shipment:
 - A payment on an invoice stays on the invoice. A payment on a file without an invoice is a row in `customer_receipts`: only the Managing Director reads and adds them, never more than is owed, and a wrong one is taken back (archived), not changed.
 - The invoice list on Payments and the Money card on the Command Center hold only the invoices made in the app.
 
+## Main currency
+
+Cedis. New files, Finance, Customer SOA, the Monthly report and the Management report start in GHS, with a USD button. Every record keeps its own currency and exchange rate; other currencies are converted at the rate of the record. The rate for new records is in Limits & thresholds. A statement for a customer stays in the currency of the invoice.
+
 ## Waybill (CMR)
 
 The page **Waybill (CMR)** holds the proof of delivery of every truck, in the layout of the WAYBILL-CMR sheet of the register.

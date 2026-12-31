@@ -6,6 +6,7 @@ import { isId, loadSettings, ok } from '@/lib/data';
 import { BANDS } from '@/lib/aging';
 import { canSeeBooks } from '@/lib/roles';
 import { company } from '@/lib/waybill/parts';
+import { sum } from '@/lib/metrics';
 import { owedBy } from '@/lib/soa';
 import { loadSoa } from '@/lib/soa-data';
 import { count, exact, fmtDate } from '@/lib/format';
@@ -43,7 +44,8 @@ export default async function Statement(props: { params: Promise<{ id: string }>
       <PageHead art="invoice" title="Statement of account" crumb={<Link className="no-print" href="/statements">All customers</Link>}
         sub={<div className="stack xs-gap"><b className="strong">{c.name}</b>{(c.address || c.tin) && <span className="small">{[c.address, c.tin && `TIN ${c.tin}`].filter(Boolean).join(' · ')}</span>}<span className="small">As at {fmtDate(today)}</span></div>}
         actions={<><nav className="seg" aria-label="Which lines"><Link href={here} className={every ? '' : 'on'} aria-current={every ? undefined : 'true'}>Not paid</Link><Link href={`${here}?show=all`} className={every ? 'on' : ''} aria-current={every ? 'true' : undefined}>Everything</Link></nav><PrintButton /><Link className="btn" href={`/customers/${id}`}>Customer</Link></>}>
-        <div className="figs amounts">{owed.length ? owed.map((o) => <Fig key={o.currency} v={exact(o.total, o.currency)} n={<><b>Balance due in {o.currency}</b><br />{count(mine.filter((l) => l.left > 0 && l.currency === o.currency).length, 'unpaid line')}</>} />) : <Fig v={exact(0, 'USD')} n={<><b>Balance due</b><br />Paid up</>} />}</div>
+        <div className="figs amounts">{owed.length ? owed.map((o) => <Fig key={o.currency} v={exact(o.total, o.currency)} n={<><b>Balance due in {o.currency}</b><br />{count(mine.filter((l) => l.left > 0 && l.currency === o.currency).length, 'unpaid line')}</>} />) : <Fig v={exact(0, 'GHS')} n={<><b>Balance due</b><br />Paid up</>} />}
+          {owed.some((o) => o.currency !== 'GHS') && <div className="no-print stack"><Fig v={exact(sum(mine, (l) => l.left * l.fx_rate), 'GHS')} n={<><b>All of it in GHS</b><br />At the rate of each file</>} /></div>}</div>
       </PageHead>
       {noPrice.length > 0 && <div className="callout orange no-print"><div className="stack xs-gap"><strong>{count(noPrice.length, 'invoiced file')} without a price, so not on this statement</strong>
         <span className="row">{noPrice.map((f) => <Link key={f.id} className="mono" href={`/shipments/${f.id}?tab=money`}>{f.file_ref}</Link>)}</span></div></div>}

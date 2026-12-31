@@ -35,7 +35,7 @@ export default async function ManagementReports() {
               <label className="row">Period<select name="period" className="input auto" defaultValue={first}>
                 <optgroup label="Month">{months.map((k) => <option key={k} value={k}>{monthName(k)}{k === today.slice(0, 7) ? ', up to today' : ''}</option>)}</optgroup>
                 <optgroup label="Week">{weeksOf(today).map((k) => <option key={k} value={k}>Week to {fmtDate(k)}</option>)}</optgroup></select></label>
-              <label className="row">Money in<select name="currency" className="input auto" defaultValue="USD"><option>USD</option><option>GHS</option></select></label>
+              <label className="row">Money in<select name="currency" className="input auto" defaultValue="GHS"><option>GHS</option><option>USD</option></select></label>
               <SubmitButton className="btn acc" busy="Writing… about a minute">Write the report</SubmitButton>
             </form>
             <p className="small muted">Claude gets the figures of the period. Customers, staff and files go as “Customer A”, “Officer 1” and “File 1”; the app puts the names back. Anthropic, the maker of Claude, keeps what is sent for 30 days. Each report costs a little, and at most 10 can be written in 24 hours.</p>

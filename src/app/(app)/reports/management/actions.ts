@@ -26,7 +26,7 @@ async function allowed() {
 /** Works out the figures, lets the AI write the text and saves both. */
 export async function createReport(fd: FormData) {
   const { settings } = await allowed(), sb = db(), today = new Date().toISOString().slice(0, 10);
-  const span = spanOf(str(fd, 'period') ?? '', today), cur = oneOf(fd, 'currency', ['USD', 'GHS'] as const) ?? 'USD';
+  const span = spanOf(str(fd, 'period') ?? '', today), cur = oneOf(fd, 'currency', ['GHS', 'USD'] as const) ?? 'GHS';
   if (!span) go(HOME, 'err', 'Choose a month or a week.');
   if (!aiReady()) go(HOME, 'err', 'The AI is not switched on yet.');
   const { count, error: failed } = await sb.from('management_reports').select('id', { count: 'exact', head: true }).gte('created_at', new Date(Date.now() - 86_400_000).toISOString());

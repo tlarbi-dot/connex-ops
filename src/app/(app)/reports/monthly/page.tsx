@@ -32,7 +32,7 @@ export default async function MonthlyPage(props: { searchParams: Promise<SP> }) 
     every((a, b) => db().from('shipments').select('id').eq('archived', false).not('actual_cost', 'is', null).order('id').range(a, b))]);
   const cfg = targets(settings), good = { amber_pct: 80, red_pct: 65, ...(settings['thresholds.margin'] as { amber_pct?: number; red_pct?: number } | undefined) };
   const tone = (m: number) => (m >= good.amber_pct ? 'ok' : m >= good.red_pct ? 'warn' : 'bad');
-  const cur = one(searchParams.cur) === 'GHS' ? 'GHS' : 'USD', conv = converter(settings, cur), m = (v: number) => money(v, cur);
+  const cur = one(searchParams.cur) === 'USD' ? 'USD' : 'GHS', conv = converter(settings, cur), m = (v: number) => money(v, cur);
   const by: Basis = one(searchParams.by) === 'in' ? 'in' : 'done', done = by === 'done';
   const known = new Set(actual.map((s) => s.id));
 
@@ -106,13 +106,13 @@ export default async function MonthlyPage(props: { searchParams: Promise<SP> }) 
           <Pickers months={months.map((k) => ({ value: k, label: monthName(k) }))} customers={names} month={key} customer={customer?.value ?? ''} cur={cur} by={done ? '' : 'in'}>
             {key !== months[0] && <Link href={to({ m: shiftMonth(key, 1) })} className="btn icon" aria-label={`Show ${monthName(shiftMonth(key, 1))}`}><Icon name="right" /></Link>}
           </Pickers>
-          <nav className="seg" aria-label="Currency">{['USD', 'GHS'].map((c) => <Link key={c} href={to({ cur: c })} className={cur === c ? 'on' : ''} aria-current={cur === c ? 'true' : undefined}>{c}</Link>)}</nav>
+          <nav className="seg" aria-label="Currency">{['GHS', 'USD'].map((c) => <Link key={c} href={to({ cur: c })} className={cur === c ? 'on' : ''} aria-current={cur === c ? 'true' : undefined}>{c}</Link>)}</nav>
           <nav className="seg" aria-label="Count a file in the month it was">{([['done', 'Finished'], ['in', 'Came in']] as const).map(([k, t]) => <Link key={k} href={to({ by: k })} className={by === k ? 'on' : ''} aria-current={by === k ? 'true' : undefined}>{t}</Link>)}</nav><PrintButton />
           {canSetLimits(me.profile.role) && <Popover label={<><Icon name="lock" size={18} /> {guests.length ? `You and ${count(guests.length, 'other')}` : 'Only you'}</>} title="Who can open this page" cls="btn">
             <form action={updateMonthlyAccess} className="stack"><p className="small">You always can. Tick a person to let them in; take the tick away to stop it. They see all prices and margins on this page.</p>
               {others.length ? <div className="stack xs-gap">{others.map((p) => <label key={p.id} className="row"><input type="checkbox" name="people" value={p.id} defaultChecked={guests.includes(p)} />{p.full_name} <span className="xs muted">{p.role}</span></label>)}</div> : <p className="small muted">There is nobody else to choose yet.</p>}
               <SubmitButton className="btn acc">Save</SubmitButton></form></Popover>}</>}>
-        <div className="figs six">
+        <div className="figs six amounts">
           <Fig v={now.files.length} n={<><b>{done ? 'Files finished' : 'Files in'}</b><br />{change(now.files.length, then.files.length)}</>} />
           <Fig v={Math.round(now.teu).toLocaleString('en-GB')} n={<><b>TEU</b><br />{change(now.teu, then.teu)}</>} />
           <Fig v={m(now.revenue)} n={<><b>Revenue</b><br />{change(now.revenue, then.revenue)}</>} />

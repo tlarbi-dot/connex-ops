@@ -21,7 +21,7 @@ export default async function FinancePage(props: { searchParams: Promise<SP> }) 
   const [rows, settings, soa, inv] = ok(await Promise.all([loadFacts(), loadSettings(), loadSoa(),
     every((a, b) => db().from('invoices').select('id, invoice_no, amount, amount_paid, currency, fx_rate, due_date, status, shipment_id').eq('archived', false).in('status', ['Issued', 'Part-paid', 'Overdue']).order('due_date', { nullsFirst: false }).order('id').range(a, b))]));
   const good = { amber_pct: 80, red_pct: 65, ...(settings['thresholds.margin'] as { amber_pct?: number; red_pct?: number } | undefined) };
-  const cur = one(searchParams.cur) === 'GHS' ? 'GHS' : 'USD';
+  const cur = one(searchParams.cur) === 'USD' ? 'USD' : 'GHS';
   const conv = converter(settings, cur), m = (v: number) => money(v, cur);
   const rev = sum(rows, (s) => conv(s.revenue, s.currency, s.fx_rate)), cost = sum(rows, (s) => conv(s.cost, s.currency, s.fx_rate));
   const open = rows.filter(isWorking), done = rows.filter((s) => !isWorking(s));
@@ -43,8 +43,8 @@ export default async function FinancePage(props: { searchParams: Promise<SP> }) 
   return (
     <>
       <PageHead art="invoice" title="Finance" sub="From invoices and cost lines; where a file has none yet, from the customer’s price list or the register"
-        actions={<><nav className="seg" aria-label="Currency">{['USD', 'GHS'].map((c) => <Link key={c} href={`/finance?cur=${c}`} className={cur === c ? 'on' : ''} aria-current={cur === c ? 'true' : undefined}>{c}</Link>)}</nav><Link href="/customers" className="btn">Price lists</Link><a href="/shipments/export?view=all" className="btn">Excel</a></>}>
-        <div className="figs six">{kpis.map(([l, v, n, href]) => <Fig key={l} v={v} href={href} n={<><b>{l}</b><br />{n}</>} />)}</div>
+        actions={<><nav className="seg" aria-label="Currency">{['GHS', 'USD'].map((c) => <Link key={c} href={`/finance?cur=${c}`} className={cur === c ? 'on' : ''} aria-current={cur === c ? 'true' : undefined}>{c}</Link>)}</nav><Link href="/customers" className="btn">Price lists</Link><a href="/shipments/export?view=all" className="btn">Excel</a></>}>
+        <div className="figs six amounts">{kpis.map(([l, v, n, href]) => <Fig key={l} v={v} href={href} n={<><b>{l}</b><br />{n}</>} />)}</div>
       </PageHead>
       <section className="grid-2">
         <div className="card pad stack">

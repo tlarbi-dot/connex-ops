@@ -19,7 +19,7 @@ export default async function Statements(props: { searchParams: Promise<SP> }) {
   const sp = await props.searchParams, me = await requireMe();
   if (!canSeeBooks(me.profile.role)) return <><PageHead art="invoice" title="Customer SOA" /><section className="card"><Empty icon="lock">This page is only for the Managing Director.</Empty></section></>;
   const [{ lines, noPrice }, settings] = await Promise.all([loadSoa(), loadSettings()]);
-  const cur = one(sp.cur) === 'GHS' ? 'GHS' : 'USD', conv = converter(settings, cur), m = (v: number) => money(v, cur), left = (xs: SoaLine[]) => round(sum(xs, (l) => conv(l.left, l.currency, l.fx_rate)));
+  const cur = one(sp.cur) === 'USD' ? 'USD' : 'GHS', conv = converter(settings, cur), m = (v: number) => money(v, cur), left = (xs: SoaLine[]) => round(sum(xs, (l) => conv(l.left, l.currency, l.fx_rate)));
   const by = new Map<string, { name: string; lines: SoaLine[] }>();
   for (const l of lines) { const c = by.get(l.file.customer_id) ?? { name: l.file.customer_name, lines: [] }; c.lines.push(l); by.set(l.file.customer_id, c); }
   for (const f of noPrice) if (!by.has(f.customer_id)) by.set(f.customer_id, { name: f.customer_name, lines: [] });
@@ -28,7 +28,7 @@ export default async function Statements(props: { searchParams: Promise<SP> }) {
   return (
     <>
       <PageHead art="invoice" title="Customer SOA" sub="Statement of account: what each customer owes the company. Open a customer to see the statement, print it or record a payment."
-        actions={<nav className="seg" aria-label="Currency">{['USD', 'GHS'].map((c) => <Link key={c} href={`/statements?cur=${c}`} className={cur === c ? 'on' : ''} aria-current={cur === c ? 'true' : undefined}>{c}</Link>)}</nav>}>
+        actions={<nav className="seg" aria-label="Currency">{['GHS', 'USD'].map((c) => <Link key={c} href={`/statements?cur=${c}`} className={cur === c ? 'on' : ''} aria-current={cur === c ? 'true' : undefined}>{c}</Link>)}</nav>}>
         <div className="figs amounts">
           <Fig v={m(total)} n={<><b>Customers owe us</b><br />{count(list.filter((c) => c.owed > 0).length, 'customer')} · {count(open.length, 'unpaid line')}</>} />
           {BANDS.map((b) => <Fig key={b.key} v={m(band(lines, b.key))} n={<><b>{b.title}</b><br />{count(open.filter((l) => l.band === b.key).length, 'unpaid line')}</>} bad={b.key === '91' && band(lines, b.key) > 0} />)}
