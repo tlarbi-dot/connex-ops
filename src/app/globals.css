@@ -583,7 +583,10 @@ form.stack > button.btn { align-self: stretch; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 
 /* ---------- Paper: always light ---------- */
+.print-only { display: none !important; }
+.letterhead { align-items: center; gap: 12px; } .letterhead b { display: block; font-size: 20px; letter-spacing: .04em; }
 @media print {
+  .print-only { display: flex !important; }
   :root, .fig { color-scheme: light; --lift: none; --ground: #fff; --surface: #fff; --sunken: #eef2f7; --line: #cdd7e3; --ink: #0f1f35; --ink-soft: #4a5c74; --link: #0f1f35; --series: #17365d; --series-2: #86a3c6; --bad: #9b1c1c; --warn: #7a4300; --ok: #14532d; --bad-bg: #fff; --warn-bg: #fff; --ok-bg: #fff; --info-bg: #fff; --mute-bg: #fff; }
   .side, .topbar, .bottombar, .toasts, .skip-link, .no-print { display: none !important; }
   .shell { display: block; }

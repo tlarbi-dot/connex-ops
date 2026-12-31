@@ -3,7 +3,7 @@ import { Suspense } from 'react';
 import { Glyph, type GlyphName } from './Glyph';
 import { Icon, Logo } from './Icon';
 import { logout } from '@/app/actions';
-import { isManager, canSeeFinance, canSeePrices, canWork } from '@/lib/roles';
+import { isManager, canSeeBooks, canSeePrices, canWork } from '@/lib/roles';
 import type { Profile } from '@/lib/auth';
 import { GROUPS, type Group } from '@/lib/regime';
 import { Avatar } from './ui';
@@ -41,10 +41,11 @@ export function Sidebar({ me, counts, monthly, forecast }: { me: Profile; counts
           {prices && item('/customers', 'clients', 'Customers')}
           {canWork(me.role, 'field') && item('/field', 'truck', clerk ? 'My work' : 'Field work', clerk ? counts.next : undefined)}
         </NavGroup>
-        <NavGroup label="Finance & accounting" paths={['/payments', '/cash', '/reports/forecast', '/finance']} badge={prices ? counts.toApprove : 0} hot>
+        <NavGroup label="Finance & accounting" paths={['/payments', '/cash', '/reports/forecast', '/finance', '/statements']} badge={prices ? counts.toApprove : 0} hot>
           {prices ? item('/payments', 'pay', 'Payments & advances', counts.toApprove, true, '/cash') : item('/cash', 'cash', 'Cash advances')}
           {forecast && item('/reports/forecast', 'cash', 'Cash forecast')}
-          {canSeeFinance(me.role) && item('/finance', 'fin', 'Finance')}
+          {canSeeBooks(me.role) && item('/finance', 'fin', 'Finance')}
+          {canSeeBooks(me.role) && item('/statements', 'note', 'Customer SOA')}
         </NavGroup>
         <NavGroup label="Warehouse" paths={['/warehouse', '/waybills']}>
           {item('/warehouse', 'warehouse', 'Warehouse & waybill', undefined, false, '/waybills')}

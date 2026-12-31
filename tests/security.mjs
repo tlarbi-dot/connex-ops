@@ -810,6 +810,22 @@ allowed('invoicing confirms a handover to them', await upd(inv, 'handovers', han
   allowed('a chosen manager reads it', await readIt(mgr)); allowed('and in the log', await logged(mgr)); allowed('and may change it', await upd(mgr, 'management_reports', made.data.id, { report: { headline: 'y' } }));
   allowed('a chosen viewer reads it', await readIt(view)); denied('but cannot change it', await upd(view, 'management_reports', made.data.id, { archived: true })); denied('a field clerk never', await readIt(clerk));
   await access([]); denied('taken off the list: closed again', await readIt(mgr)); denied('nobody deletes a report', await md.from('management_reports').delete().eq('id', made.data.id).select());
+  // Customer receipts (SOA): the Managing Director only.
+  {
+    const rid = await make(); await upd(md, 'shipments', rid, { currency: 'USD', fx_rate: 10, quoted_amount: 500 });
+    const pays = (c, x = {}) => c.from('customer_receipts').insert({ shipment_id: rid, amount: 200, ...x }).select();
+    denied('no payment on a file that is not invoiced', await pays(md));
+    allowed('the test file is invoiced', await upd(md, 'shipments', rid, { status: 'Invoiced', status_note: 'Invoiced on paper' }));
+    for (const [n, c] of [['manager', mgr], ['finance', fin], ['officer', off], ['viewer', view], ['clerk', clerk]]) denied(`${n} cannot record a customer payment here`, await pays(c));
+    const r = await pays(md, { currency: 'GHS', fx_rate: 3 }); allowed('the MD records a payment', r); check('it takes the currency and rate of the file', r.data?.[0].currency.trim() === 'USD' && r.data[0].fx_rate === 10, JSON.stringify(r.data));
+    denied('never more than is owed', await pays(md, { amount: 301 })); denied('not in the future', await pays(md, { received_on: '2999-01-01' })); denied('not below zero', await pays(md, { amount: -5 }));
+    const both = await Promise.all([pays(md, { amount: 300 }), pays(md, { amount: 300 })]); check('pressed twice, saved once', both.filter((x) => !x.error).length === 1, JSON.stringify(both.map((x) => x.error?.message)));
+    const rec = r.data[0].id, seeR = (c) => c.from('customer_receipts').select('id').eq('id', rec), logR = (c) => c.from('audit_log').select('id').eq('record_id', rec);
+    for (const [n, c] of [['manager', mgr], ['finance', fin], ['viewer', view], ['clerk', clerk]]) { denied(`${n} cannot read customer payments`, await seeR(c)); denied(`${n} cannot take one back`, await c.from('customer_receipts').update({ archived: true }).eq('id', rec).select()); }
+    denied('manager cannot read them in the log', await logR(mgr)); allowed('the MD can', await logR(md));
+    denied('an amount is not rewritten', await md.from('customer_receipts').update({ amount: 1 }).eq('id', rec).select()); denied('nobody deletes one', await md.from('customer_receipts').delete().eq('id', rec).select());
+    allowed('the MD takes one back', await md.from('customer_receipts').update({ archived: true }).eq('id', rec).select()); denied('it does not come back', await md.from('customer_receipts').update({ archived: false }).eq('id', rec).select());
+  }
   // The Cash flow forecast: its own list of people, rates that a Field Clerk cannot read, and the CIF value of a file.
   for (const [n, c] of [['manager', mgr], ['finance', fin], ['officer', off]]) denied(`${n} cannot open the forecast for themselves`, await c.from('settings').update(seen).eq('key', 'access.forecast').select());
   allowed('the MD chooses who sees the forecast', await md.from('settings').update({ value: { people: [] } }).eq('key', 'access.forecast').select());

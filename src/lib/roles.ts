@@ -34,6 +34,8 @@ export const canSeePrices = (r?: Role | null) => !!r && r !== 'Field Clerk';
 /** The page that opens after signing in. */
 export const homeOf = (r?: Role | null) => (r === 'Field Clerk' ? '/field' : '/dashboard');
 /** Money received from customers is for finance and managers, not for the person who writes the invoice. */
+/** The Finance page and the customer statements (SOA): the Managing Director only. The amounts on a single file follow canSeePrices. */
+export const canSeeBooks = canSetLimits;
 export const canReceive = (r?: Role | null) => canWork(r, 'invoices') && r !== 'Invoicing Officer';
 /** Roles that never approve, so they have no limit to set. */
 export const approves = (r: Role) => r !== 'Support Team Leader' && !(r in AREAS);

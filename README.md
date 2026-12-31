@@ -208,6 +208,13 @@ Under **Details** of a shipment:
 - **Shipping line and terminal payments**: payment requested, payment done and DO requested for the line; charges requested and paid for the terminal. A payment request with payee type Shipping Line or Terminal fills an empty "requested" when it is submitted and an empty "paid" when it is paid. GPHA does not count as Terminal.
 - Every part has its own **reason for delay**. Everybody who works on files may fill it in. They are in the Excel of Shipments and in the change log.
 
+## Customer SOA (statement of account)
+
+- `/statements` lists what every customer owes and how old it is; `/statements/[id]` is the statement of one customer, to print, save as PDF or download as Excel. Managing Director only (`canSeeBooks`).
+- The rules are in `src/lib/soa.ts`. Every file that is Invoiced **or Closed** counts as owed until a payment is recorded. A file with issued invoices shows one line per invoice; a file without one (the register) shows its price. Files without a price are named, not counted.
+- A payment on an invoice stays on the invoice. A payment on a file without an invoice is a row in `customer_receipts`: only the Managing Director reads and adds them, never more than is owed, and a wrong one is taken back (archived), not changed.
+- The invoice list on Payments and the Money card on the Command Center hold only the invoices made in the app.
+
 ## Waybill (CMR)
 
 The page **Waybill (CMR)** holds the proof of delivery of every truck, in the layout of the WAYBILL-CMR sheet of the register.
@@ -241,4 +248,4 @@ The look of every screen follows `DESIGN.md`. `REVIEW.md` lists every feature an
 
 A nightly job in the database marks unpaid invoices and unretired cash as overdue, if the `pg_cron` extension is available. The screens work this out themselves, so nothing breaks without it.
 
-Finance figures are on the Finance page for finance, managers and viewers. Other active staff can still see the price and margin of a single file, except Field Clerks. Who works on what is in `can_work()`, `can_see_prices()` and `private.file_parts()` in the database; `src/lib/roles.ts` repeats it to choose which buttons to show.
+The Finance page and **Customer SOA** (`/statements`) are for the Managing Director only (`canSeeBooks`). Payments and cash advances stay open for the office. Other active staff can still see the price and margin of a single file, except Field Clerks. Who works on what is in `can_work()`, `can_see_prices()` and `private.file_parts()` in the database; `src/lib/roles.ts` repeats it to choose which buttons to show.

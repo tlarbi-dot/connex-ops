@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { requireMe } from '@/lib/auth';
 import { db } from '@/lib/supabase/server';
 import { every, cashStatus, invoiceStatus, loadFacts, loadSettings, loadSteps, ok, staffMap } from '@/lib/data';
-import { isManager, canPay, canSeePrices, canWork } from '@/lib/roles';
+import { isManager, canPay, canSeeBooks, canSeePrices, canWork } from '@/lib/roles';
 import { WORKING, isWorking } from '@/lib/facts';
 import { arrivingSoon, toInvoice } from '@/lib/filters';
 import { byMonth, converter, lastMonths, onTimeClearance, sum } from '@/lib/metrics';
@@ -171,7 +171,7 @@ export default async function Dashboard() {
           </section>
           {money_ && (
             <section className="card pad stack">
-              <div className="row between"><h2 className="titled"><Glyph name="fin" size={30} />Money</h2><Link href="/finance" className="small">Finance</Link></div>
+              <div className="row between"><h2 className="titled"><Glyph name="fin" size={30} />Money</h2>{canSeeBooks(me.profile.role) && <Link href="/finance" className="small">Finance</Link>}</div>
               <dl className="kv money">
                 <dt>Expected margin, open files</dt><dd>{money(sum(rows, (r) => ghs(r.margin, r.currency, r.fx_rate)))}</dd>
                 <dt>Work done, not invoiced</dt><dd>{money(sum(rows.filter(toInvoice), (r) => ghs(r.revenue, r.currency, r.fx_rate)))}</dd>

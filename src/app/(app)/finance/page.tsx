@@ -1,13 +1,14 @@
 import Link from 'next/link';
 import { requireMe } from '@/lib/auth';
 import { db } from '@/lib/supabase/server';
-import { every, invoiceLate, invoiceStatus, loadFacts, loadSettings, ok } from '@/lib/data';
+import { every, invoiceLate, loadFacts, loadSettings, ok } from '@/lib/data';
 import { stageNo } from '@/lib/constants';
 import { WORKING, isWorking } from '@/lib/facts';
 import { byMonth, converter, lastMonths, sum } from '@/lib/metrics';
-import { canSeeFinance } from '@/lib/roles';
+import { canSeeBooks } from '@/lib/roles';
 import { fmtDate, money, count } from '@/lib/format';
 import { Pill, Fig, PageHead, Empty, one, type SP } from '@/components/ui';
+import { loadSoa } from '@/lib/soa-data';
 import { Table } from '@/components/Table';
 import { x } from '@/lib/cells';
 
@@ -16,8 +17,8 @@ export const metadata = { title: 'Finance' };
 export default async function FinancePage(props: { searchParams: Promise<SP> }) {
   const searchParams = await props.searchParams;
   const me = await requireMe();
-  if (!canSeeFinance(me.profile.role)) return <><PageHead art="invoice" title="Finance" /><section className="card"><Empty icon="lock">Finance is for managers and the finance desk.</Empty></section></>;
-  const [rows, settings, inv] = ok(await Promise.all([loadFacts(), loadSettings(),
+  if (!canSeeBooks(me.profile.role)) return <><PageHead art="invoice" title="Finance" /><section className="card"><Empty icon="lock">This page is only for the Managing Director.</Empty></section></>;
+  const [rows, settings, soa, inv] = ok(await Promise.all([loadFacts(), loadSettings(), loadSoa(),
     every((a, b) => db().from('invoices').select('id, invoice_no, amount, amount_paid, currency, fx_rate, due_date, status, shipment_id').eq('archived', false).in('status', ['Issued', 'Part-paid', 'Overdue']).order('due_date', { nullsFirst: false }).order('id').range(a, b))]));
   const good = { amber_pct: 80, red_pct: 65, ...(settings['thresholds.margin'] as { amber_pct?: number; red_pct?: number } | undefined) };
   const cur = one(searchParams.cur) === 'GHS' ? 'GHS' : 'USD';
@@ -37,13 +38,13 @@ export default async function FinancePage(props: { searchParams: Promise<SP> }) 
   const kpis = [
     ['Revenue', m(rev), `${count(rows.length, 'file')} · ${Math.round(sum(rows, (s) => s.teu)).toLocaleString('en-GB')} TEU`], ['Cost', m(cost), 'Actual where known, else estimated'],
     ['Net profit', m(rev - cost), rev ? `Margin ${(((rev - cost) / rev) * 100).toFixed(1)}%` : ''], ['Invoiced files', m(invoiced), `${count(done.length, 'file')} invoiced or closed`],
-    ['Not yet invoiced', m(pending), `${count(open.length, 'open file')}${noPrice ? ` · ${noPrice} without a price` : ''}`], ['Customers owe us', m(sum(owed, (i) => i.left)), `${owed.filter((i) => invoiceStatus(i) === 'Overdue').length} overdue`],
+    ['Not yet invoiced', m(pending), `${count(open.length, 'open file')}${noPrice ? ` · ${noPrice} without a price` : ''}`], ['Customers owe us', m(sum(soa.lines, (l) => conv(l.left, l.currency, l.fx_rate))), 'See Customer SOA', '/statements'],
   ];
   return (
     <>
       <PageHead art="invoice" title="Finance" sub="From invoices and cost lines; where a file has none yet, from the customer’s price list or the register"
         actions={<><nav className="seg" aria-label="Currency">{['USD', 'GHS'].map((c) => <Link key={c} href={`/finance?cur=${c}`} className={cur === c ? 'on' : ''} aria-current={cur === c ? 'true' : undefined}>{c}</Link>)}</nav><Link href="/customers" className="btn">Price lists</Link><a href="/shipments/export?view=all" className="btn">Excel</a></>}>
-        <div className="figs six">{kpis.map(([l, v, n]) => <Fig key={l} v={v} n={<><b>{l}</b><br />{n}</>} />)}</div>
+        <div className="figs six">{kpis.map(([l, v, n, href]) => <Fig key={l} v={v} href={href} n={<><b>{l}</b><br />{n}</>} />)}</div>
       </PageHead>
       <section className="grid-2">
         <div className="card pad stack">

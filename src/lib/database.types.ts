@@ -271,6 +271,18 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"customer_receipts": {
+                  Row: {
+                    "amount": number,"archived": boolean,"created_at": string,"created_by": string | null,"currency": string,"fx_rate": number,"id": string,"received_on": string,"reference": string | null,"shipment_id": string,"updated_at": string,"updated_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount": number,"archived"?: boolean,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"fx_rate"?: number,"id"?: string,"received_on"?: string,"reference"?: string | null,"shipment_id": string,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Update: {
+                    "amount"?: number,"archived"?: boolean,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"fx_rate"?: number,"id"?: string,"received_on"?: string,"reference"?: string | null,"shipment_id"?: string,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Relationships: []
                 },"customers": {
                   Row: {
                     "address": string | null,"aliases": (string)[],"archived": boolean,"contact_person": string | null,"created_at": string,"created_by": string | null,"credit_agreed_days": number,"credit_terms_days": number,"email": string | null,"free_days": number | null,"id": string,"name": string,"notes": string | null,"phone": string | null,"prepayment_required": boolean,"rate_card": NonNullable<Json>,"risk_rating": Database["public"]['Enums']["risk_rating"],"tin": string | null,"updated_at": string,"updated_by": string | null
