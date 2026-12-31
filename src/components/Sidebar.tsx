@@ -49,9 +49,10 @@ export function Sidebar({ me, counts, monthly, forecast }: { me: Profile; counts
         <NavGroup label="Warehouse" paths={['/warehouse', '/waybills']}>
           {item('/warehouse', 'warehouse', 'Warehouse & waybill', undefined, false, '/waybills')}
         </NavGroup>
-        <NavGroup label="Reports" paths={['/reports/weekly', '/reports/monthly', '/reports/aging']}>
+        <NavGroup label="Reports" paths={['/reports/weekly', '/reports/monthly', '/reports/management', '/reports/aging']}>
           {item('/reports/weekly', 'report', 'Weekly report')}
           {monthly && item('/reports/monthly', 'month', 'Monthly report')}
+          {monthly && item('/reports/management', 'note', 'Management report')}
           {item('/reports/aging', 'clock', 'Aging report')}
         </NavGroup>
         {isManager(me.role) && (

@@ -27,6 +27,7 @@ Do not put sample data in the project you will use for real work: nothing can be
 | `NEXT_PUBLIC_SUPABASE_URL` | Project URL |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Publishable key |
 | `SUPABASE_SECRET_KEY` | Secret key. It bypasses every permission: never share it or put it in GitHub |
+| `ANTHROPIC_API_KEY`, `REPORT_AI_MODEL` | Only for the Management report: a key from the Claude Console and the name of the Claude model |
 
 *Online:* enter them in the settings of your web host **before** the first build. Any host that runs Next.js works.
 
@@ -167,6 +168,17 @@ The database enforces these rules, not only the screens:
 - Cleared, delivered, invoiced and days: what was done in that month.
 - A month that is not over is compared with the same days of the month before.
 - Cost is what is booked as our own cost, else the planned cost. The page says how many files have costs booked, no price or no cost.
+
+## Management report
+
+**Management report** (`/reports/management`, for the same people as the Monthly dashboard): choose a month or a week, and Claude writes the main message, a summary, what went well, concerns and action points. The report is saved, can be changed, printed or saved as PDF, and each action point can be put on the team's open actions.
+
+- The app works out every figure (`src/lib/management.ts`); the AI only writes the text. The figures are those of the Monthly dashboard with “Finished”.
+- Customers, staff and files are sent as “Customer A”, “Officer 1” and “File 1”, and the names are put back afterwards. Text that people typed is never sent.
+- A number in the text that is not in the figures is shown in a warning above the report, until somebody marks it as checked.
+- At most 10 reports in 24 hours, to keep the cost down.
+- It needs `ANTHROPIC_API_KEY` (a key of the Claude Console, with credit) and `REPORT_AI_MODEL` on the server. Without them the page says that the AI is not switched on. `src/lib/ai.ts` makes the request.
+- The database lets nobody else read the reports, also not in the audit log.
 
 ## Check ICUMS
 

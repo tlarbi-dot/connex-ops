@@ -800,6 +800,16 @@ allowed('invoicing confirms a handover to them', await upd(inv, 'handovers', han
   denied('manager cannot rename the list', await mgr.from('settings').update({ key: 'x' }).eq('key', 'access.monthly').select());
   denied('manager cannot archive the list', await mgr.from('settings').update({ archived: true }).eq('key', 'access.monthly').select());
   allowed('the MD chooses', await md.from('settings').update({ value: { people: [] } }).eq('key', 'access.monthly').select());
+  // Management reports: only the same people, also in the audit log.
+  const rep = { period: '2026-12', currency: 'USD', figures: [], report: { headline: 'x' } }, access = (people) => md.from('settings').update({ value: { people } }).eq('key', 'access.monthly').select();
+  const made = await md.from('management_reports').insert(rep).select().single(); allowed('the MD saves a report', made);
+  const readIt = (c) => c.from('management_reports').select('id').eq('id', made.data.id), logged = (c) => c.from('audit_log').select('id').eq('record_id', made.data.id);
+  for (const [n, c] of [['manager', mgr], ['finance', fin], ['officer', off], ['viewer', view], ['clerk', clerk]]) { denied(`${n} cannot read it`, await readIt(c)); denied(`${n} cannot add one`, await c.from('management_reports').insert(rep).select()); denied(`${n} cannot change it`, await upd(c, 'management_reports', made.data.id, { archived: true })); }
+  denied('manager cannot read it in the audit log', await logged(mgr)); allowed('the MD can', await logged(md)); allowed('manager still reads the rest of the log', await mgr.from('audit_log').select('id').eq('record_id', oid));
+  await access([pid('ops.manager'), pid('viewer'), pid('field.clerk')]);
+  allowed('a chosen manager reads it', await readIt(mgr)); allowed('and in the log', await logged(mgr)); allowed('and may change it', await upd(mgr, 'management_reports', made.data.id, { report: { headline: 'y' } }));
+  allowed('a chosen viewer reads it', await readIt(view)); denied('but cannot change it', await upd(view, 'management_reports', made.data.id, { archived: true })); denied('a field clerk never', await readIt(clerk));
+  await access([]); denied('taken off the list: closed again', await readIt(mgr)); denied('nobody deletes a report', await md.from('management_reports').delete().eq('id', made.data.id).select());
   // The Cash flow forecast: its own list of people, rates that a Field Clerk cannot read, and the CIF value of a file.
   for (const [n, c] of [['manager', mgr], ['finance', fin], ['officer', off]]) denied(`${n} cannot open the forecast for themselves`, await c.from('settings').update(seen).eq('key', 'access.forecast').select());
   allowed('the MD chooses who sees the forecast', await md.from('settings').update({ value: { people: [] } }).eq('key', 'access.forecast').select());

@@ -587,6 +587,18 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"management_reports": {
+                  Row: {
+                    "archived": boolean,"created_at": string,"created_by": string | null,"currency": string,"figures": NonNullable<Json>,"id": string,"period": string,"report": NonNullable<Json>,"updated_at": string,"updated_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "archived"?: boolean,"created_at"?: string,"created_by"?: string | null,"currency": string,"figures": NonNullable<Json>,"id"?: string,"period": string,"report": NonNullable<Json>,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Update: {
+                    "archived"?: boolean,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"figures"?: NonNullable<Json>,"id"?: string,"period"?: string,"report"?: NonNullable<Json>,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Relationships: []
                 },"milestones": {
                   Row: {
                     "archived": boolean,"changed_at": string,"changed_by": string | null,"created_at": string,"created_by": string | null,"evidence_file_id": string | null,"id": string,"note": string | null,"shipment_id": string,"stage": number | null,"status_from": Database["public"]['Enums']["shipment_status"] | null,"status_to": Database["public"]['Enums']["shipment_status"],"updated_at": string,"updated_by": string | null
