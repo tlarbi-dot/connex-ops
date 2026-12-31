@@ -6,11 +6,12 @@ import { randomBytes } from 'crypto';
 import { db } from '@/lib/supabase/server';
 import { adminDb } from '@/lib/supabase/admin';
 import { requireMe } from '@/lib/auth';
-import { approves, canPay, canSeePrices, canWork, homeOf, canSetLimits, isManager } from '@/lib/roles';
+import { approves, canFill, canPay, canSeePrices, canWork, homeOf, canSetLimits, isManager } from '@/lib/roles';
 import { act, backPath, bool, date, dateTime, file, files, friendly, go, num, oneOf, str, type Err, type SB } from '@/lib/action';
 import type { Uploaded } from '@/lib/upload';
 import { every, isId, loadSettings } from '@/lib/data';
 import { BOE_STATUSES, ENUMS, costName, PERMIT_STATUSES, CURRENCIES, STAGES, WAITING_ON, type Stage } from '@/lib/constants';
+import { ICUMS_BOXES, type IcumsBox } from '@/lib/icums';
 import { sameCustomer } from '@/lib/intake/match';
 import { CONDITIONS, MAX_ITEMS, MAX_PRINT, type Item } from '@/lib/waybill/parts';
 import type { Json, TablesInsert, TablesUpdate } from '@/lib/database.types';
@@ -101,12 +102,12 @@ export async function updateMyProfile(fd: FormData) {
 }
 
 // ── Shipments ─────────────────────────────────────────────────────────────
-const TEXT = ['register_no', 'bl_or_awb_no', 'shipping_line_or_airline', 'vessel_or_flight', 'voyage', 'port_of_loading', 'port_of_discharge', 'cargo_description', 'declaration_no',
+const TEXT = ['register_no', 'bl_or_awb_no', 'shipping_line_or_airline', 'vessel_or_flight', 'voyage', 'port_of_loading', 'port_of_discharge', 'cargo_description', 'declaration_no', 'do_no',
   'assigned_officer_id', 'desk_lead_id', 'shipper', 'container_spec', 'permit_agencies', 'regime', 'register_remarks',
   'delay_cargo', 'delay_permits', 'delay_customs', 'delay_line', 'delay_terminal', 'delay_clearance', 'delay_money'] as const;
 const NUMBERS = ['packages', 'weight_kg', 'quoted_amount', 'estimated_cost', 'free_days', 'truck_delay_days'] as const;
 const DATES = ['eta', 'ata', 'etd', 'pre_alert_on', 'opened_on', 'permits_applied_on', 'permits_approved_on', 'exemption_applied_on', 'exemption_approved_on', 'boe_submitted_on', 'boe_assessed_on',
-  'duty_paid_on', 'line_requested_on', 'line_paid_on', 'do_requested_on', 'terminal_requested_on', 'terminal_paid_on', 'trucks_requested_on', 'trucks_received_on', 'cleared_on', 'delivered_at', 'invoiced_at', 'invoice_sent_on', 'operation_date', 'closed_at'] as const;
+  'duty_paid_on', 'line_requested_on', 'line_paid_on', 'do_requested_on', 'do_valid_until', 'ucl_on', 'ucl_cleared_on', 'terminal_requested_on', 'terminal_paid_on', 'trucks_requested_on', 'trucks_received_on', 'cleared_on', 'delivered_at', 'invoiced_at', 'invoice_sent_on', 'operation_date', 'closed_at'] as const;
 const STAMPS = new Set(['delivered_at', 'invoiced_at', 'closed_at']);
 
 /** The note and the file that explain a status change. The database keeps them in the status history. */
@@ -179,6 +180,35 @@ export async function updateShipment(fd: FormData) {
     if ('error' in why) return why.error;
     const e = (await sb.from('shipments').update({ ...shipmentFields(fd), ...why.patch }).eq('id', id)).error;
     return e ?? quoteWaits(sb, id, num(fd, 'quoted_amount'));
+  });
+}
+
+/** Saves the boxes somebody ticked after comparing the file with ICUMS, and the containers it did not have yet. */
+export async function saveIcums(fd: FormData) {
+  const me = await requireMe(), role = me.profile.role, id = str(fd, 'id')!;
+  const use = ICUMS_BOXES.filter(([k]) => fd.getAll('use').includes(k) && canFill(role, k)), shown = (k: string) => String(fd.get(k) ?? '');
+  const boxes = fd.getAll('box').map((b) => String(b).split('|')).filter(([no]) => /^[A-Z]{4}\d{7}$/.test(no ?? ''));
+  await act(fd, `/shipments/${id}?tab=details`, 'The ICUMS status is saved. Nothing else was changed.', async (sb) => {
+    const { data: now, error } = await sb.from('shipments').select('*').eq('id', id).maybeSingle();
+    if (error || !now) return error ?? { message: 'This file was not found.' };
+    // Somebody else saved the file while this person was comparing.
+    const moved = use.filter(([k]) => String(now[k as IcumsBox] ?? '') !== shown(`was_${k}`));
+    if (moved.length) return { message: `Somebody changed ${moved.map((b) => b[1]).join(', ')} in the meantime. Nothing was saved. Check ICUMS again.` };
+    const patch: Record<string, unknown> = {};
+    for (const [k, , kind] of use) patch[k] = kind === 'date' ? date(fd, `new_${k}`) : kind === 'number' ? num(fd, `new_${k}`) : str(fd, `new_${k}`)?.slice(0, 120) ?? null;
+    if (canFill(role, 'icums_status')) {
+      Object.assign(patch, { icums_status: str(fd, 'icums_status')?.slice(0, 120) ?? null, icums_checked_at: new Date().toISOString() });
+      if (use.length) patch.status_note = `From ICUMS: ${use.map((b) => b[1]).join(', ')}`;
+      const e = (await sb.from('shipments').update(patch as TablesUpdate<'shipments'>).eq('id', id)).error;
+      if (e) return e;
+    }
+    const filled = use.length ? `${use.length} box${use.length > 1 ? 'es' : ''} filled from ICUMS` : '';
+    if (boxes.length) {
+      const e = (await sb.from('containers').insert(boxes.map(([no, size, seal]) => ({ shipment_id: id, container_no: no!, size_type: size || null, seal_no: seal || null })))).error;
+      if (e) return { message: `${filled ? `${filled}, but the` : 'The'} containers were not added: ${friendly(e)}` };
+    }
+    const added = boxes.length ? `${boxes.length} container${boxes.length > 1 ? 's' : ''} added` : '';
+    if (filled || added) return { ok: `${[filled, added].filter(Boolean).join(', ')}.` };
   });
 }
 

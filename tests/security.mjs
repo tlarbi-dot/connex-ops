@@ -339,6 +339,7 @@ const addPaper = (c, extra = {}) => c.from('documents').insert({ shipment_id: f7
 r = await addPaper(doc); allowed('documentation adds a paper', r); const pap = r.data.id;
 allowed('documentation verifies a paper', await upd(doc, 'documents', pap, { status: 'Verified' }));
 allowed('documentation records the BOE', await upd(doc, 'shipments', f7, { declaration_no: 'C 1', boe_submitted_on: '2026-12-02', status_note: 'Lodged' }));
+allowed('documentation fills in the DO, the UCL and the ICUMS status', await upd(doc, 'shipments', f7, { do_no: 'DO1', do_valid_until: '2026-12-20', ucl_on: '2026-12-10', ucl_cleared_on: '2026-12-11', icums_status: 'cleared UCL', icums_checked_at: new Date().toISOString() }));
 check('the BOE moves the file', (await pickCols(f7, 'status')).status === 'Documentation in Progress');
 allowed('documentation starts its own step', await doc.from('shipment_steps').upsert({ shipment_id: f7, step: 'permits_applied', started_at: new Date().toISOString() }, { onConflict: 'shipment_id,step' }).select());
 refused('documentation cannot start a delivery', await doc.from('shipment_steps').upsert({ shipment_id: f7, step: 'delivered', started_at: new Date().toISOString() }, { onConflict: 'shipment_id,step' }).select(), /cannot record this step/);
@@ -359,6 +360,7 @@ refused('customer service cannot verify it', await upd(cs, 'documents', r.data.i
 refused('customer service cannot archive a paper', await upd(cs, 'documents', pap, { archived: true }), /already in/);
 allowed('customer service notes who the file waits for', await upd(cs, 'shipments', f7, { waiting_on: 'Customer', blocked_reason: 'Permit' }));
 refused('customer service cannot change the BOE', await upd(cs, 'shipments', f7, { declaration_no: 'C 2' }), /cannot change this/);
+refused('customer service cannot change the DO number', await upd(cs, 'shipments', f7, { do_no: 'DO2' }), /cannot change this/);
 denied('customer service cannot open a file', await open(cs, crew));
 denied('customer service cannot add a truck', await cs.from('transport_jobs').insert({ shipment_id: f7, transporter: 'X' }).select());
 

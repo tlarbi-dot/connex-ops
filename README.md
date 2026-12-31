@@ -156,6 +156,12 @@ The database enforces these rules, not only the screens:
 - A month that is not over is compared with the same days of the month before.
 - Cost is what is booked as our own cost, else the planned cost. The page says how many files have costs booked, no price or no cost.
 
+## Check ICUMS
+
+At the top of **File details**. Somebody searches the BL number on the public Cargo Tracking page of ICUMS, copies the whole result and pastes it. `src/lib/icums.ts` reads the text in the browser, and the screen shows what the file says beside what ICUMS says. Empty boxes are ticked, boxes that differ are not, and only ticked boxes are saved. A result for another BL number is refused. Containers are behind a second tab on ICUMS, so they need a second copy.
+
+The app does not visit ICUMS itself: that site refuses requests that do not come from its own pages. With permission or an official connection, `readIcums` can stay as it is and only the paste box changes.
+
 ## The accounts of a file
 
 **Payments & money** of a shipment starts with its financials: expected, actual, accrued and total for our fee and for every cost line, and the profit.

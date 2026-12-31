@@ -10,7 +10,9 @@ import { Field, Select, Back } from '@/components/form';
 import { Evidence } from '@/components/Evidence';
 import { PermitDates } from '@/components/Permits';
 import { permitsOf } from '@/lib/permits';
-import { canFill } from '@/lib/roles';
+import { canFill, canWork } from '@/lib/roles';
+import { IcumsCheck } from '@/components/IcumsCheck';
+import { ICUMS_BOXES, type IcumsBox } from '@/lib/icums';
 import { describe } from '@/components/LimitRequests';
 import type { Ctx } from './data';
 import { SubmitButton } from '@/components/SubmitButton';
@@ -29,7 +31,12 @@ export function DetailsTab({ me, file, people, leads, here, names, settings }: C
   const late = canFill(role, 'delay_cargo');
   const delay = (column: 'delay_cargo' | 'delay_permits' | 'delay_customs' | 'delay_line' | 'delay_terminal' | 'delay_clearance' | 'delay_money', label = 'Reason for delay') =>
     <div className="delay"><Field label={label} name={column} disabled={off(column)} defaultValue={s[column]} placeholder={late ? 'If this part is late, say why' : undefined} /></div>;
-  return (
+  const mineNow = Object.fromEntries(ICUMS_BOXES.map(([k]) => [k, String(s[k] ?? '')])) as Record<IcumsBox, string>;
+  const ends = file.containers.filter((c) => !c.gated_out_at && c.free_time_end).map((c) => c.free_time_end!).sort();
+  return (<div className="stack lg">
+    {canWork(role, 'file') && <IcumsCheck id={s.id} here={here} mine={mineNow} may={ICUMS_BOXES.map((b) => b[0]).filter((k) => canFill(role, k))}
+      boxes={file.containers.map((c) => c.container_no!)} mayBoxes={canWork(role, 'field')} freeEnd={ends[0] ?? null}
+      last={s.icums_checked_at ? `${s.icums_status ?? 'No status'} · checked ${fmtDateTime(s.icums_checked_at)}` : null} />}
     <form action={updateShipment} className="stack lg">
       <input type="hidden" name="id" value={s.id} /><Back to={here} />
       <fieldset>
@@ -87,6 +94,8 @@ export function DetailsTab({ me, file, people, leads, here, names, settings }: C
           <Field label="BOE assessed" name="boe_assessed_on" disabled={off('boe_assessed_on')} type="date" defaultValue={s.boe_assessed_on} />
           <Select label="BOE status" name="boe_status" disabled={off('boe_status')} options={BOE_STATUSES} defaultValue={s.boe_status} blank="—" />
           <Field label="Duty paid" name="duty_paid_on" disabled={off('duty_paid_on')} type="date" defaultValue={s.duty_paid_on} />
+          <Field label="On the UCL since" name="ucl_on" disabled={off('ucl_on')} type="date" defaultValue={s.ucl_on} />
+          <Field label="Cleared from the UCL" name="ucl_cleared_on" disabled={off('ucl_cleared_on')} type="date" defaultValue={s.ucl_cleared_on} />
         </div>
         {delay('delay_customs')}
       </fieldset>
@@ -99,6 +108,8 @@ export function DetailsTab({ me, file, people, leads, here, names, settings }: C
               <Field label="Payment requested" name="line_requested_on" disabled={off('line_requested_on')} type="date" defaultValue={s.line_requested_on} />
               <Field label="Payment done" name="line_paid_on" disabled={off('line_paid_on')} type="date" defaultValue={s.line_paid_on} />
               <Field label="DO requested" name="do_requested_on" disabled={off('do_requested_on')} type="date" defaultValue={s.do_requested_on} />
+              <Field label="DO number" name="do_no" disabled={off('do_no')} defaultValue={s.do_no} />
+              <Field label="DO valid until" name="do_valid_until" disabled={off('do_valid_until')} type="date" defaultValue={s.do_valid_until} />
             </div>
             {delay('delay_line', 'Remarks / reason for delay')}
           </div>
@@ -155,5 +166,5 @@ export function DetailsTab({ me, file, people, leads, here, names, settings }: C
         <span className="xs muted">Opened {fmtDateTime(s.created_at)}{s.created_by ? ` by ${names.get(s.created_by) ?? 'someone'}` : ''} · last change {fmtDateTime(s.updated_at)}{s.delivered_at ? ` · delivered ${fmtDateTime(s.delivered_at)}` : ''}{s.closed_at ? ` · closed ${fmtDateTime(s.closed_at)}` : ''}</span>
       </div>
     </form>
-  );
+  </div>);
 }
