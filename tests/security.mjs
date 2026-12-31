@@ -347,7 +347,11 @@ for (const [n, v] of Object.entries({ 'the price': { quoted_amount: 1 }, 'duty p
   refused(`documentation cannot change ${n}`, await upd(doc, 'shipments', f7, v), /cannot change this/);
 denied('documentation cannot open a file', await open(doc, crew));
 denied('documentation cannot ask for a payment', await ask(doc, 5));
-denied('documentation cannot add a container', await doc.from('containers').insert({ shipment_id: f7, container_no: 'MSKU7654321' }).select());
+r = await doc.from('containers').insert({ shipment_id: f7, container_no: 'MSKU7654321', seal_no: 'S1' }).select().single(); allowed('documentation adds a container', r);
+denied('but does not change it or record it out of the port', await upd(doc, 'containers', r.data.id, { seal_no: 'S2', gated_out_at: new Date().toISOString() }));
+denied('nor add one that already left the port', await doc.from('containers').insert({ shipment_id: f7, container_no: 'MSKU1234565', gated_out_at: new Date().toISOString() }).select());
+allowed('documentation fills in the arrival date', await upd(doc, 'shipments', f7, { ata: '2026-12-01' }));
+denied('customer service cannot add a container', await cs.from('containers').insert({ shipment_id: f7, container_no: 'MSKU1234565' }).select());
 allowed('documentation books a cost', await doc.from('cost_lines').insert({ shipment_id: f7, category: 'Other', description: 'Test', actual_amount: 1 }).select());
 denied('documentation cannot change a customer', await upd(doc, 'customers', ship.customer_id, { phone: '1' }));
 

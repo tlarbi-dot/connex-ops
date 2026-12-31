@@ -18,12 +18,14 @@ export const canWrite = (r?: Role | null) => !!r && r !== 'Viewer';
 
 /** What the support team and invoicing may work on. Every other role that can write works on everything, as before. */
 const AREAS: Partial<Record<Role, string[]>> = {
-  'Documentation Officer': ['file', 'papers', 'check_papers', 'drop', 'costs'],
+  'Documentation Officer': ['file', 'papers', 'check_papers', 'drop', 'costs', 'add_box'],
   'Customer Service Officer': ['file', 'papers', 'customers', 'drop', 'costs'],
   'Field Clerk': ['papers', 'field', 'drop'],
   'Invoicing Officer': ['file', 'costs', 'invoices', 'drop'],
 };
-export type Area = 'drop' | 'open_file' | 'file' | 'papers' | 'check_papers' | 'customers' | 'field' | 'costs' | 'invoices' | 'payments' | 'cash';
+export type Area = 'drop' | 'open_file' | 'file' | 'papers' | 'check_papers' | 'customers' | 'field' | 'add_box' | 'costs' | 'invoices' | 'payments' | 'cash';
+/** Adding a container, without changing the ones that are there. */
+export const canAddBox = (r?: Role | null) => canWork(r, 'field') || canWork(r, 'add_box');
 /** The same list as can_work() in the database. */
 export const canWork = (r: Role | null | undefined, area: Area) =>
   canWrite(r) && !(r === 'Support Team Leader' && area === 'invoices') && (AREAS[r!]?.includes(area) ?? true);
@@ -36,7 +38,7 @@ export const canReceive = (r?: Role | null) => canWork(r, 'invoices') && r !== '
 /** Roles that never approve, so they have no limit to set. */
 export const approves = (r: Role) => r !== 'Support Team Leader' && !(r in AREAS);
 
-const DOC_PARTS = ['mode', 'bl_or_awb_no', 'shipping_line_or_airline', 'vessel_or_flight', 'voyage', 'port_of_loading', 'port_of_discharge', 'eta', 'etd',
+const DOC_PARTS = ['mode', 'bl_or_awb_no', 'shipping_line_or_airline', 'vessel_or_flight', 'voyage', 'port_of_loading', 'port_of_discharge', 'eta', 'ata', 'etd',
   'cargo_description', 'hs_codes', 'packages', 'weight_kg', 'shipper', 'container_spec', 'regime',
   'permits', 'permit_agencies', 'permits_applied_on', 'permits_approved_on', 'permit_status', 'exemption_applied_on', 'exemption_approved_on', 'exemption_status',
   'declaration_no', 'boe_submitted_on', 'boe_assessed_on', 'boe_status',

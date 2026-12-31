@@ -72,7 +72,7 @@ A customer is added only once. "Ltd", "Ghana", dots and capitals make no differe
 | Viewer | Read only |
 | Officer | Work on any file, request payments and cash |
 | Support Team Leader | The same as an officer, for all desks, and shares out the work of the support team. Never approves |
-| Documentation Officer | Papers, permits and BOE steps on all files |
+| Documentation Officer | Papers, permits and BOE steps on all files, the arrival date, and adding containers (not changing them) |
 | Customer Service Officer | Customers, comments, asking for papers and recording that they came in |
 | Field Clerk | Containers, trucks, deliveries, warehouse movements, photos and their own cash advances. Sees no prices |
 | Invoicing Officer | Cost lines and invoices |

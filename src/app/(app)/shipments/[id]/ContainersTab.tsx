@@ -2,7 +2,7 @@ import { addContainer, updateContainer } from '@/app/actions';
 import { fmtDate, fmtDateTime, money, toInputDate, toInputDateTime } from '@/lib/format';
 import { Field, Popover, Back } from '@/components/form';
 import { Empty, Pill } from '@/components/ui';
-import { canWork } from '@/lib/roles';
+import { canAddBox, canWork } from '@/lib/roles';
 import type { Ctx } from './data';
 import { Table } from '@/components/Table';
 import { x } from '@/lib/cells';
@@ -51,7 +51,7 @@ export function ContainersTab({ me, file, here, settings }: Ctx) {
             </tr>))}</tbody>
         </Table>
       )}
-      <form action={addContainer} className="card sunk pad stack">
+      <form action={addContainer} className={`card sunk pad stack${canAddBox(me.profile.role) ? ' own' : ''}`}>
         <input type="hidden" name="shipment_id" value={file.s.id} /><Back to={here} />
         <h3>Add containers</h3>
         <div className="form-grid">

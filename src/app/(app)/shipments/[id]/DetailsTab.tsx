@@ -10,7 +10,7 @@ import { Field, Select, Back } from '@/components/form';
 import { Evidence } from '@/components/Evidence';
 import { PermitDates } from '@/components/Permits';
 import { permitsOf } from '@/lib/permits';
-import { canFill, canWork } from '@/lib/roles';
+import { canAddBox, canFill, canWork } from '@/lib/roles';
 import { IcumsCheck } from '@/components/IcumsCheck';
 import { ICUMS_BOXES, type IcumsBox } from '@/lib/icums';
 import { describe } from '@/components/LimitRequests';
@@ -35,7 +35,7 @@ export function DetailsTab({ me, file, people, leads, here, names, settings }: C
   const ends = file.containers.filter((c) => !c.gated_out_at && c.free_time_end).map((c) => c.free_time_end!).sort();
   return (<div className="stack lg">
     {canWork(role, 'file') && <IcumsCheck id={s.id} here={here} mine={mineNow} may={ICUMS_BOXES.map((b) => b[0]).filter((k) => canFill(role, k))}
-      boxes={file.containers.map((c) => c.container_no!)} mayBoxes={canWork(role, 'field')} freeEnd={ends[0] ?? null}
+      boxes={file.containers.map((c) => c.container_no!)} mayBoxes={canAddBox(role)} freeEnd={ends[0] ?? null}
       last={s.icums_checked_at ? `${s.icums_status ?? 'No status'} · checked ${fmtDateTime(s.icums_checked_at)}` : null} />}
     <form action={updateShipment} className="stack lg">
       <input type="hidden" name="id" value={s.id} /><Back to={here} />
