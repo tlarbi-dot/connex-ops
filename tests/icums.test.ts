@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { joinIcums, readIcums, sameBl, sameValue } from '../src/lib/icums';
+import { boxLabel, gateOf, joinIcums, readIcums, sameBl, sameValue } from '../src/lib/icums';
 
 // The layout of a copied ICUMS page, with made-up numbers.
 const head = (x: Record<string, string> = {}) => {
@@ -54,4 +54,15 @@ test('gate out is the day of clearance and of delivery', () => {
   for (const w of ['Gate Out', 'GATE OUT', 'Gate-Out', 'Gate Out Confirm', 'Gate Out Confirmed End']) assert.deepEqual(days(event(8, w, '05/12/2026 14:10') + story), ['2026-12-05', '2026-12-05'], w);
   assert.deepEqual(days(event(9, 'Gate Out Confirm End', '06/12/2026 08:00') + event(8, 'Gate Out', '05/12/2026 14:10') + story), ['2026-12-06', '2026-12-06'], 'both: the newest');
   assert.deepEqual(days(event(8, 'Gate Out Submitted', '05/12/2026 14:10') + story), none, 'only asked for');
+});
+test('an export is done when it goes into the port', () => {
+  const day = (s: string) => { const b = readIcums(head({ 'Current Status': 'Gate In Confirm End' }) + s, 'in')!.boxes; assert.equal(b.cleared_on, b.delivered_at); return b.cleared_on; };
+  for (const w of ['Gate In', 'GATE IN', 'Gate-In', 'Gate In Confirm End', 'Gate In Confirmed End']) assert.equal(day(event(8, w, '05/12/2026 14:10') + story), '2026-12-05', w);
+  assert.equal(day(event(8, 'Gate Out Confirm End', '05/12/2026 14:10') + story), undefined, 'a gate out does not count');
+  assert.equal(day(event(9, 'Gate Out Confirm End', '09/12/2026 14:10') + event(8, 'Gate In Confirm End', '05/12/2026 14:10') + story), '2026-12-05', 'out after in');
+  assert.equal(day(event(9, 'Gate In Confirm End', '06/12/2026 14:10') + event(8, 'Gate In Confirm End', '05/12/2026 14:10') + story), '2026-12-06', 'the last container');
+  assert.equal(day(event(8, 'Gate In Submitted', '05/12/2026 14:10') + story), undefined);
+  const g = (service_type: string, regime: string | null = null) => gateOf({ service_type, regime });
+  assert.deepEqual([g('Export'), g('Export', 'Re-export'), g('Import'), g('Import', 'Warehousing'), g('Import', 'Transit'), g('Transport')], ['in', 'in', 'out', 'out', 'out', 'out']);
+  assert.equal(boxLabel('cleared_on', 'in'), 'Customs cleared (gate in)'); assert.equal(boxLabel('eta', 'in'), 'ETA');
 });

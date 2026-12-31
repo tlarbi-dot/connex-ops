@@ -12,7 +12,7 @@ import type { Uploaded } from '@/lib/upload';
 import { every, isId, loadSettings } from '@/lib/data';
 import { BOE_STATUSES, ENUMS, costName, PERMIT_STATUSES, CURRENCIES, STAGES, WAITING_ON, type Stage } from '@/lib/constants';
 import { CHARGES } from '@/lib/forecast';
-import { ICUMS_BOXES, type IcumsBox } from '@/lib/icums';
+import { boxLabel, gateOf, ICUMS_BOXES, type IcumsBox } from '@/lib/icums';
 import { sameCustomer } from '@/lib/intake/match';
 import { CONDITIONS, MAX_ITEMS, MAX_PRINT, type Item } from '@/lib/waybill/parts';
 import type { Json, TablesInsert, TablesUpdate } from '@/lib/database.types';
@@ -201,7 +201,7 @@ export async function saveIcums(fd: FormData) {
     for (const [k, , kind] of use) patch[k] = kind === 'date' ? date(fd, `new_${k}`) : kind === 'number' ? num(fd, `new_${k}`) : str(fd, `new_${k}`)?.slice(0, 120) ?? null;
     if (canFill(role, 'icums_status')) {
       Object.assign(patch, { icums_status: str(fd, 'icums_status')?.slice(0, 120) ?? null, icums_checked_at: new Date().toISOString() });
-      if (use.length) patch.status_note = `From ICUMS: ${use.map((b) => b[1]).join(', ')}`;
+      if (use.length) patch.status_note = `From ICUMS: ${use.map((b) => boxLabel(b[0], gateOf(now))).join(', ')}`;
       const e = (await sb.from('shipments').update(patch as TablesUpdate<'shipments'>).eq('id', id)).error;
       if (e) return e;
     }

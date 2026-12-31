@@ -1,4 +1,5 @@
 import { toIsoDate } from './format';
+import { groupOf } from './regime';
 
 /**
  * Reads the text somebody copied from the Cargo Tracking page of ICUMS.
@@ -14,11 +15,15 @@ export const ICUMS_BOXES = [
   ['declaration_no', 'Declaration / BOE no.', 'text'], ['boe_submitted_on', 'BOE submitted', 'date'], ['boe_assessed_on', 'BOE assessed', 'date'],
   ['do_no', 'DO number', 'text'], ['do_valid_until', 'DO valid until', 'date'],
   ['ucl_on', 'On the UCL since', 'date'], ['ucl_cleared_on', 'Cleared from the UCL', 'date'],
-  ['cleared_on', 'Customs cleared (gate out)', 'date'], ['delivered_at', 'Delivered (gate out)', 'date'],
+  ['cleared_on', 'Customs cleared', 'date'], ['delivered_at', 'Delivered', 'date'],
 ] as const;
 export type IcumsBox = (typeof ICUMS_BOXES)[number][0];
-/** The day the cargo left through the gate is the day it was cleared and delivered, so ICUMS wins over what the file says. */
-export const GATE_OUT: readonly IcumsBox[] = ['cleared_on', 'delivered_at'];
+/** The day the cargo went through the gate is the day it was cleared and delivered, so ICUMS wins over what the file says. */
+export const GATE_BOXES: readonly IcumsBox[] = ['cleared_on', 'delivered_at'];
+export type Gate = 'in' | 'out';
+/** An export is done when it goes into the port, every other file when it comes out. */
+export const gateOf = (s: Parameters<typeof groupOf>[0]): Gate => (groupOf(s) === 'export' ? 'in' : 'out');
+export const boxLabel = (k: IcumsBox, gate: Gate) => ICUMS_BOXES.find((b) => b[0] === k)![1] + (GATE_BOXES.includes(k) ? ` (gate ${gate})` : '');
 export interface IcumsContainer { no: string; size: string; seal: string }
 export interface Icums { bl: string; status: string; demurrage: string | null; boxes: Partial<Record<IcumsBox, string>>; containers: IcumsContainer[]; listed: number }
 
@@ -43,7 +48,7 @@ export function sameBl(a: string, b: string) {
   return x === y || (x.length >= 7 && y.endsWith(x) && /^[A-Z]{4}$/.test(y.slice(0, -x.length)));
 }
 
-export function readIcums(pasted: string): Icums | null {
+export function readIcums(pasted: string, gate: Gate = 'out'): Icums | null {
   const lines = pasted.replace(/\u00a0/g, ' ').split(/\r?\n/).map((l) => l.trim());
   const start = lines.lastIndexOf('BL(AWB) No.');
   if (start < 0) return null;
@@ -69,9 +74,10 @@ export function readIcums(pasted: string): Icums | null {
   const submitted = boe ? find(/^boe declaration submitted/, boe).at(-1)?.on : undefined, assessed = boe ? find(/^boe declaration assess?ment/, boe)[0]?.on : undefined;
   const listed = events.findIndex((e) => /registered with ucl/.test(e.what)), cleared = events.findIndex((e) => /^cleared ucl/.test(e.what));
 
-  // "Gate Out" or "Gate Out Confirm End", and not back in after that. The newest one counts. A gate out that is only submitted does not.
-  const out = events.findIndex((e) => /^gate[ -]?out( confirm(ed)?( end(ed)?)?)?$/.test(e.what)), back = events.findIndex((e) => /^gate[ -]?in\b/.test(e.what));
-  const gone = out >= 0 && (back < 0 || out < back) ? events[out]!.on : null;
+  // "Gate Out" or "Gate Out Confirm End" (for an export the same with "In"). The newest one counts. One that is only submitted does not.
+  const passed = events.findIndex((e) => /^gate[ -]?(in|out)( confirm(ed)?( end(ed)?)?)?$/.exec(e.what)?.[1] === gate), back = events.findIndex((e) => /^gate[ -]?in\b/.test(e.what));
+  // An import that went back in after it came out has not left. An export may well go out of a warehouse before or after.
+  const through = passed >= 0 && (gate === 'in' || back < 0 || passed < back) ? events[passed]!.on : null;
 
   const ship = at('Vessel Name(Flight) / Voyage No.'), cut = ship.lastIndexOf(' / '), order = at('D/O No.');
   const found: Record<IcumsBox, string | null | undefined> = {
@@ -83,7 +89,7 @@ export function readIcums(pasted: string): Icums | null {
     ucl_on: events[listed]?.on,
     // On the list again after it was cleared: it is not cleared now.
     ucl_cleared_on: cleared >= 0 && (listed < 0 || cleared < listed) ? events[cleared]!.on : null,
-    cleared_on: gone, delivered_at: gone,
+    cleared_on: through, delivered_at: through,
   };
   const containers = lines.slice(start).flatMap((l) => {
     const c = l.split('\t').map((x) => x.trim());
