@@ -739,3 +739,4 @@ tr.grand > td { border-bottom: 3px double var(--ink); font-size: 16px; }
 .figs.amounts .v { font-size: clamp(19px, 1.75vw, 28px); line-height: 34px; white-space: nowrap; }
 .tight :is(td, th) { padding-inline: 8px; } .tight :is(td, th):first-child { padding-left: 20px; } .tight :is(td, th):last-child { padding-right: 20px; }
 .tight td:first-child { white-space: normal; }
+.tight td .mono { white-space: nowrap; }

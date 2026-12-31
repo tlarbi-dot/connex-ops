@@ -157,6 +157,7 @@ The database enforces these rules, not only the screens:
 
 - **Cash flow forecast** (`/reports/forecast`, rules in `src/lib/forecast.ts`): money still to be paid per week or month. Estimate per file = (rate 20ft × number of 20ft + rate 40ft × number of 40ft + flat rate) × exchange rate + % of the CIF value. Pay by = ETA + the timing of the charge.
 - A charge that is booked on the file replaces its estimate; then only the unpaid part counts, on the deadline of its payment request. Released and cleared files have no estimates left. Files without an ETA, container size or CIF value are listed, not guessed.
+- **Demurrage forecast** (`/reports/forecast/demurrage`, rules in `src/lib/demurrage.ts`): imports by sea, per container per day after the free days, in three levels. It is worked out up to today and up to the day the containers are expected to leave. It is not in the cash amounts until someone clicks “Add it” (`?dem=1`), because without an arrival date it rests on the ETA only.
 - Rates and the charges per customer are the setting `forecast.assumptions`, filled in on `/reports/forecast/assumptions`. Managers change them; a Field Clerk cannot read them. The migration leaves them empty.
 - Only the Managing Director and the people in the setting `access.forecast` see the page.
 - **Aging report** (`/reports/aging`, rules in `src/lib/aging.ts`): files over 30 days not cleared (from arrival), cleared but not invoiced, invoiced but not closed, or idle. Everybody who is signed in can open it; a Field Clerk sees no amounts.

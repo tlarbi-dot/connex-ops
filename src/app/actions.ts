@@ -898,6 +898,17 @@ export async function updateForecastRates(fd: FormData) {
     return (await sb.from('settings').update({ value: { ...now.value, charges, history } as unknown as NonNullable<Json> }).eq('key', 'forecast.assumptions')).error;
   });
 }
+/** What demurrage costs per container per day, in three levels. */
+export async function updateForecastDemurrage(fd: FormData) {
+  await forecastEditor();
+  await act(fd, FORECAST, 'Demurrage levels saved. The forecast uses them at once.', async (sb) => {
+    const now = await forecastNow(sb);
+    if ('message' in now) return now;
+    const n = (k: string) => Math.max(0, num(fd, k) ?? 0), d = (k: string) => Math.min(365, Math.round(n(k)));
+    const demurrage = { rate1: n('rate1'), days1: d('days1'), rate2: n('rate2'), days2: d('days2'), rate3: n('rate3'), currency: oneOf(fd, 'currency', CURRENCIES) ?? 'USD', clear: d('clear') };
+    return (await sb.from('settings').update({ value: { ...now.value, demurrage } as unknown as NonNullable<Json> }).eq('key', 'forecast.assumptions')).error;
+  });
+}
 /** Which charges we pay for which customer. */
 export async function updateForecastClients(fd: FormData) {
   await forecastEditor();

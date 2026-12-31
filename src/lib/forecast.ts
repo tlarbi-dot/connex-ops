@@ -1,5 +1,6 @@
 import type { CostState } from './ledger';
 import type { Stage } from './constants';
+import type { Levels } from './demurrage';
 
 /**
  * The cash flow forecast: what must be paid, and when, to get the open files done.
@@ -20,10 +21,12 @@ export const CHARGES: Fixed[] = [
 export const BOOKED_ONLY = 'Duty, transport and other booked costs';
 
 export interface Client { id?: string; name: string; on: string[] }
-export interface Assumptions { history: number; charges: Charge[]; standard: string[]; clients: Client[] }
+export interface Assumptions { history: number; charges: Charge[]; standard: string[]; clients: Client[]; demurrage: Levels }
 export function assumptions(settings: Record<string, unknown>): Assumptions {
   const v = (settings['forecast.assumptions'] ?? {}) as Partial<Assumptions>;
+  const target = Number((settings.sla_targets as { arrival_to_clear_days?: number } | undefined)?.arrival_to_clear_days);
   return {
+    demurrage: { rate1: 0, days1: 7, rate2: 0, days2: 14, rate3: 0, currency: 'USD', clear: target > 0 ? target : 7, ...v.demurrage },
     history: v.history ?? 4, clients: v.clients ?? [], standard: v.standard ?? [],
     charges: CHARGES.map((c) => ({ r20: 0, r40: 0, flat: 0, pct: 0, currency: 'GHS', name: c.name, days: c.days, payee: c.payee, imports: c.imports, exports: c.exports, ...v.charges?.find((x) => x.name === c.name) })),
   };
@@ -81,7 +84,8 @@ export function forecast(files: FcFile[], a: Assumptions, rate: (currency: strin
       const on = clientOf(a, s.customer_id, s.customer_name)?.on ?? a.standard, boxes = boxesOf(s.container_spec, s.teu, s.sizes);
       let size = false, cif = false;
       for (const c of a.charges) {
-        if (!on.includes(c.name) || !(s.service_type === 'Export' ? c.exports : c.imports) || s.costs.some((b) => of(b)?.name === c.name)) continue;
+        // Demurrage goes per day: see demurrage.ts.
+        if (c.name === 'Demurrages' || !on.includes(c.name) || !(s.service_type === 'Export' ? c.exports : c.imports) || s.costs.some((b) => of(b)?.name === c.name)) continue;
         if ((c.name === 'Shipping Line Charges' && s.line_paid_on) || (c.name === 'Terminal Charges' && s.terminal_paid_on)) continue;
         if ((c.r20 || c.r40) && !boxes) size = true;
         if (c.pct && s.cif_value == null) cif = true;

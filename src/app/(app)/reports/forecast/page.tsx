@@ -1,10 +1,8 @@
 import Link from 'next/link';
 import { requireMe } from '@/lib/auth';
-import { db } from '@/lib/supabase/server';
-import { every, loadFacts, loadSettings, loadStaff } from '@/lib/data';
-import { completedOn, ratesOf } from '@/lib/metrics';
-import { costLine } from '@/lib/ledger';
-import { addDays, assumptions, between, BOOKED_ONLY, boxesOf, clientOf, forecast, monday, periods, total, type Booked, type Item } from '@/lib/forecast';
+import { loadSettings, loadStaff } from '@/lib/data';
+import { loadForecast } from '@/lib/forecastData';
+import { addDays, between, BOOKED_ONLY, boxesOf, clientOf, monday, periods, total, type Item } from '@/lib/forecast';
 import { canSeeForecast, canSeePrices, canSetLimits, forecastPeople, isManager } from '@/lib/roles';
 import { updateForecastAccess } from '@/app/actions';
 import { monthName, shiftMonth, shortMoney } from '@/lib/monthly';
@@ -26,28 +24,15 @@ const PAGE = '/reports/forecast', m = (v: number) => (v ? money(v) : '—');
 export default async function ForecastPage(props: { searchParams: Promise<SP> }) {
   const sp = await props.searchParams, me = await requireMe(), settings = await loadSettings();
   if (!canSeeForecast(me.profile, settings)) return <><PageHead art="chart" title="Cash flow forecast" /><section className="card"><Empty icon="lock">This page is only for the Managing Director and the people they choose. Ask them if you need it.</Empty></section></>;
-  const [facts, extra, costs, pays, boxes, staff] = await Promise.all([loadFacts(),
-    every((a, b) => db().from('shipments').select('id, cif_value').eq('archived', false).not('cif_value', 'is', null).order('id').range(a, b)),
-    every((a, b) => db().from('cost_lines').select('*').eq('archived', false).order('id').range(a, b)),
-    every((a, b) => db().from('payment_requests').select('id, cost_line_id, amount, currency, fx_rate, status, deadline').eq('archived', false).order('id').range(a, b)),
-    every((a, b) => db().from('containers').select('id, shipment_id, size_type').eq('archived', false).order('id').range(a, b)), loadStaff()]);
-  const a = assumptions(settings), rates = ratesOf(settings), today = new Date().toISOString().slice(0, 10);
-  const cif = new Map(extra.map((s) => [s.id, s.cif_value])), sizes = new Map<string, (string | null)[]>(), booked = new Map<string, Booked[]>();
-  for (const c of boxes) sizes.set(c.shipment_id, [...(sizes.get(c.shipment_id) ?? []), c.size_type]);
-  for (const l of costs) {
-    const c = costLine(l, pays), until = pays.filter((p) => c.waiting.some((w) => w.id === p.id) && p.deadline).map((p) => p.deadline!).sort()[0] ?? null;
-    booked.set(l.shipment_id, [...(booked.get(l.shipment_id) ?? []), { category: l.category, text: `${l.description ?? ''} ${l.supplier ?? ''}`, left: c.left * l.fx_rate, deadline: until, state: c.state }]);
-  }
-  const names = [...new Map(facts.filter((s) => s.status !== 'Closed').map((s) => [s.customer_id, s.customer_name]))].map(([value, label]) => ({ value, label })).sort((p, q) => p.label.localeCompare(q.label));
-  const customer = names.find((c) => c.value === one(sp.customer));
-  const files = facts.filter((s) => !customer || s.customer_id === customer.value).map((s) => ({ ...s, cleared: !!completedOn(s), cif_value: cif.get(s.id) ?? null, sizes: sizes.get(s.id) ?? [], costs: booked.get(s.id) ?? [] }));
-  const { items, gaps } = forecast(files, a, (c) => rates[c] || 1);
+  const [data, staff] = await Promise.all([loadForecast(settings, one(sp.customer)), loadStaff()]), { a, today, names, customer, gaps, late: dem } = data;
+  // Demurrage is large and often rests on an ETA only, so it is added when asked for.
+  const withDem = one(sp.dem) === '1', items = withDem ? [...data.items, ...dem.items] : data.items;
 
   const by = one(sp.by) === 'month' ? 'month' : 'week', cols = periods(by, today, items, a.history), now = cols.find((c) => c.now)!;
   const late = items.filter((i) => i.on && i.on < now.from), undated = items.filter((i) => !i.on), ahead = cols.filter((c) => !c.past), older = items.filter((i) => i.on && i.on < cols[0]!.from);
   const name = (c: { from: string; to: string }) => (by === 'week' ? `${fmtDate(c.from).slice(0, 5)}–${fmtDate(c.to).slice(0, 5)}` : monthName(c.from));
   const label = (c: { from: string }) => (by === 'week' ? fmtDate(c.from).slice(0, 5) : monthName(c.from).slice(0, 3));
-  const to = (o: Record<string, string | undefined>) => { const q = new URLSearchParams(Object.entries({ by, customer: customer?.value, ...o }).filter((e): e is [string, string] => !!e[1])); return `${PAGE}?${q}`; };
+  const to = (o: Record<string, string | undefined>) => { const q = new URLSearchParams(Object.entries({ by, customer: customer?.value, dem: withDem ? '1' : undefined, ...o }).filter((e): e is [string, string] => !!e[1])); return `${PAGE}?${q}`; };
   const pick = one(sp.p), chosen = pick === 'late' ? { key: 'late', title: `Late: planned before ${fmtDate(now.from)}`, list: late } : pick === 'none' ? { key: 'none', title: 'No usable date', list: undated }
     : (() => { const c = cols.find((k) => k.key === pick) ?? now; return { key: c.key, title: `${c.now ? (by === 'week' ? 'This week, ' : 'This month, ') : ''}${name(c)}`, list: between(items, c.from, c.to) }; })();
 
@@ -69,7 +54,7 @@ export default async function ForecastPage(props: { searchParams: Promise<SP> })
       <PageHead art="chart" title={customer ? customer.label : 'Cash flow forecast'} crumb={customer && <Link href={to({ customer: undefined })}>Cash flow forecast, all customers</Link>}
         sub="Money needed to get the open files done, in GHS"
         actions={<>
-          <nav className="seg" aria-label="Show per">{([['week', 'Weekly'], ['month', 'Monthly']] as const).map(([k, t]) => <Link key={k} href={to({ by: k })} className={by === k ? 'on' : ''} aria-current={by === k ? 'true' : undefined}>{t}</Link>)}</nav>
+          <nav className="seg" aria-label="Show per">{([['week', 'Weekly'], ['month', 'Monthly']] as const).map(([k, t]) => <Link key={k} href={to({ by: k })} className={by === k ? 'on' : ''} aria-current={by === k ? 'true' : undefined}>{t}</Link>)}<Link href={`${PAGE}/demurrage${customer ? `?customer=${customer.value}` : ''}`}>Demurrage</Link></nav>
           <Choose label="Customer" name="customer" value={customer?.value ?? ''} base={to({ customer: undefined })} all="All customers" options={names} />
           <Link href={`${PAGE}/assumptions`} className="btn"><Icon name="settings" size={18} />Assumptions</Link>
           {canSetLimits(me.profile.role) && <Popover label={guests.length ? `You and ${count(guests.length, 'other person', 'other people')}` : 'Only you'} title="Who can open this page">
@@ -88,6 +73,8 @@ export default async function ForecastPage(props: { searchParams: Promise<SP> })
 
       {empty && <div className="callout orange"><Icon name="alert" /><span><strong>There are no rates yet.</strong> Only costs booked on files are shown. <Link href={`${PAGE}/assumptions`}>Fill in the assumptions</Link>.</span></div>}
       {late.length > 0 && <div className="callout orange"><Icon name="alert" /><span><strong>Is the late amount really unpaid?</strong> A payment stays here until it is booked and paid on the file, or its “Shipping line paid” or “Terminal paid” date is filled in.</span></div>}
+
+      {dem.items.length > 0 && <div className="callout"><Icon name="ship" /><span><strong>Demurrage forecast: {money(total(dem.items))}, {withDem ? 'added to the amounts on this page' : 'not in the amounts on this page'}.</strong> <Link href={to({ dem: withDem ? undefined : '1' })}>{withDem ? 'Leave it out' : 'Add it'}</Link> · <Link href={`${PAGE}/demurrage${customer ? `?customer=${customer.value}` : ''}`}>See the files</Link></span></div>}
 
       <section className="card pad stack">
         <div className="row between"><h2>Money needed per {by}</h2><span className="row"><span className="small muted">Red: late. Click a {by} to see its files.</span></span></div>
