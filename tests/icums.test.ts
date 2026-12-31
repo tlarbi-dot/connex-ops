@@ -51,5 +51,7 @@ test('gate out is the day of clearance and of delivery', () => {
   assert.deepEqual(days(event(9, 'BOE Declaration Receipt', '09/12/2026 09:00', '71120000002') + out + story), ['2026-12-05', '2026-12-05'], 'something else after it');
   assert.deepEqual(days(out + event(7, 'Gate In Confirm End', '01/12/2026 09:00') + story), ['2026-12-05', '2026-12-05'], 'in, then out');
   assert.deepEqual(days(event(9, 'Gate In Confirm End', '06/12/2026 09:00') + out + story), none, 'back in');
+  for (const w of ['Gate Out', 'GATE OUT', 'Gate-Out', 'Gate Out Confirm', 'Gate Out Confirmed End']) assert.deepEqual(days(event(8, w, '05/12/2026 14:10') + story), ['2026-12-05', '2026-12-05'], w);
+  assert.deepEqual(days(event(9, 'Gate Out Confirm End', '06/12/2026 08:00') + event(8, 'Gate Out', '05/12/2026 14:10') + story), ['2026-12-06', '2026-12-06'], 'both: the newest');
   assert.deepEqual(days(event(8, 'Gate Out Submitted', '05/12/2026 14:10') + story), none, 'only asked for');
 });

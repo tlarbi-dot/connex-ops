@@ -69,8 +69,8 @@ export function readIcums(pasted: string): Icums | null {
   const submitted = boe ? find(/^boe declaration submitted/, boe).at(-1)?.on : undefined, assessed = boe ? find(/^boe declaration assess?ment/, boe)[0]?.on : undefined;
   const listed = events.findIndex((e) => /registered with ucl/.test(e.what)), cleared = events.findIndex((e) => /^cleared ucl/.test(e.what));
 
-  // Out through the gate, and not back in after that. The last container counts.
-  const out = events.findIndex((e) => /^gate[ -]?out confirm(ed)? end/.test(e.what)), back = events.findIndex((e) => /^gate[ -]?in\b/.test(e.what));
+  // "Gate Out" or "Gate Out Confirm End", and not back in after that. The newest one counts. A gate out that is only submitted does not.
+  const out = events.findIndex((e) => /^gate[ -]?out( confirm(ed)?( end(ed)?)?)?$/.test(e.what)), back = events.findIndex((e) => /^gate[ -]?in\b/.test(e.what));
   const gone = out >= 0 && (back < 0 || out < back) ? events[out]!.on : null;
 
   const ship = at('Vessel Name(Flight) / Voyage No.'), cut = ship.lastIndexOf(' / '), order = at('D/O No.');
