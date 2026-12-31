@@ -19,8 +19,10 @@ export async function proxy(req: NextRequest) {
       },
     },
   );
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user && req.nextUrl.pathname !== '/login') {
+  // Checks the signature of the login here, without asking the server: this also runs for every link the browser prepares.
+  // It renews an old login. Each page still asks the server itself who is signed in (requireMe).
+  const { data } = await supabase.auth.getClaims();
+  if (!data?.claims && req.nextUrl.pathname !== '/login') {
     const url = req.nextUrl.clone();
     url.pathname = '/login';
     url.search = '';

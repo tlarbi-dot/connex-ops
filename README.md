@@ -138,6 +138,7 @@ The database enforces these rules, not only the screens:
 ## On the phone: My work
 
 - The menu has drop downs: Home, Operations, Finance & accounting, Warehouse, Reports and Admin. The group of the current page is open; what a person opens or closes is remembered on their device (`src/components/NavGroup.tsx`). Payments and Cash advances share one item, and so do Warehouse and Waybill: the buttons at the top of those pages switch between them.
+- A read from the database that gets no answer in 8 seconds is asked once more; a save never is (`src/lib/supabase/patient.ts`). `src/proxy.ts` checks the login by its signature, and every page and action must call `requireMe`.
 - **Shipments & files** opens into Import (import, warehousing, ex-warehouse), Export (export, re-export) and Transit (transit, transshipment). The customs regime decides, else the service (`src/lib/regime.ts`). A plain import or export is stored without a regime.
 - A Field Clerk starts on **My work** (`/field`): their own tasks, their cash, the trucks that are moving, delivery photos that are missing, containers in port and empties to return. Late and nearly out of free time comes in red. Everybody else who works on containers and trucks finds the same page in the menu as Field work.
 - A file opens with big buttons: take a photo, write a note, report a problem, ask for cash, goods in or out, left the port, truck left, delivered, empty returned. "Full file" opens the normal page.
