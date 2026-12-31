@@ -16,7 +16,10 @@ const allowed = (name, r) => check(name, !r.error && (!Array.isArray(r.data) || 
 const { data: ship } = await mgr.from('shipments').select('id, customer_id, customers!inner(rate_card)').eq('service_type', 'Import').eq('archived', false).eq('customers.rate_card', '{}').order('created_at').order('id').limit(1).single();
 const { data: people } = await mgr.from('profiles').select('id, email, role');
 const pid = (e) => people.find((p) => p.email === e + '@example.com').id;
-const crew = { assigned_officer_id: pid('import.officer'), desk_lead_id: pid('import.lead') };
+let ids = 0;
+const newId = () => `T-${Date.now()}-${++ids}`;
+const crew = { assigned_officer_id: pid('import.officer'), desk_lead_id: pid('import.lead'),
+  get register_no() { return newId(); } };                                                          // another Shipment ID each time it is used
 const ask = async (c, amount, extra = {}) => (await c.from('payment_requests').insert({ shipment_id: ship.id, payee: 'Security test', payee_type: 'Other', amount, status: 'Submitted', ...extra }).select().single());
 const upd = (c, t, id, v) => c.from(t).update(v).eq('id', id).select();
 
@@ -37,13 +40,13 @@ for (const t of ['shipments', 'customers', 'payment_requests', 'documents', 'set
 const others = await stranger.from('profiles').select('email');
 check('stranger sees only their own profile', others.data?.length === 1, JSON.stringify(others));
 check('stranger cannot read settings through a function', (await stranger.rpc('setting', { p_key: 'authority.payment_request' })).data === null);
-denied('stranger cannot open a shipment', await stranger.from('shipments').insert({ customer_id: ship.customer_id, service_type: 'Import' }).select());
+denied('stranger cannot open a shipment', await stranger.from('shipments').insert({ customer_id: ship.customer_id, service_type: 'Import', ...crew }).select());
 denied('stranger cannot activate themselves', await stranger.from('profiles').update({ active: true }).eq('user_id', su.data.user.id).select());
 denied('stranger cannot upload', await stranger.storage.from('documents').upload('x/stranger.txt', new Blob(['x'])));
 check('stranger cannot list documents', !(await stranger.storage.from('documents').list('')).data?.length);
 
 denied('viewer cannot edit a shipment', await upd(view, 'shipments', ship.id, { next_action: 'x' }));
-denied('viewer cannot open a shipment', await view.from('shipments').insert({ customer_id: ship.customer_id, service_type: 'Import' }).select());
+denied('viewer cannot open a shipment', await view.from('shipments').insert({ customer_id: ship.customer_id, service_type: 'Import', ...crew }).select());
 denied('viewer cannot upload', await view.storage.from('documents').upload('x/viewer.txt', new Blob(['x'])));
 denied('officer cannot delete', await off.from('shipments').delete().eq('id', ship.id).select());
 denied('officer cannot archive a file', await upd(off, 'shipments', ship.id, { archived: true }));
@@ -172,12 +175,12 @@ check('a folder cannot file a paper that was not uploaded', !!r.error, JSON.stri
 // Who is responsible, what happens next, and proof of every status change.
 const open = (c, extra) => c.from('shipments').insert({ customer_id: ship.customer_id, service_type: 'Import', file_ref: '', ...extra }).select().single();
 const past = async (id) => (await mgr.from('milestones').select('*').eq('shipment_id', id).order('changed_at', { ascending: false }).order('created_at', { ascending: false })).data;
-denied('a file needs an officer', await open(off, { desk_lead_id: crew.desk_lead_id }));
-r = await open(off, { assigned_officer_id: crew.assigned_officer_id });
+denied('a file needs an officer', await open(off, { register_no: newId(), desk_lead_id: crew.desk_lead_id }));
+r = await open(off, { register_no: newId(), assigned_officer_id: crew.assigned_officer_id });
 check('the only lead of the desk is filled in', r.data?.desk_lead_id === crew.desk_lead_id, r.error?.message);
 denied('an officer cannot be the desk lead', await open(off, { ...crew, desk_lead_id: pid('export.officer') }));
 denied('a desk without one clear lead must choose', await open(off, { ...crew, service_type: 'Warehouse', desk_lead_id: null }));
-denied('an officer cannot avoid this with a register number', await open(off, { register_no: `T-${Date.now()}` }));
+denied('an officer cannot avoid this with a register number', await open(off, { register_no: newId(), register_status: 'Cleared' }));
 denied('a new file cannot start at a later stage without a reason', await open(off, { ...crew, status: 'Released' }));
 const f1 = r.data;
 check('a new file has an action, a person and a date', !!f1?.next_action && f1.next_action_owner_id === crew.assigned_officer_id && !!f1.next_action_due, JSON.stringify(f1));
@@ -224,7 +227,7 @@ r = await upd(off, 'shipments', f2.id, { status: 'Closed', status_note: 'All pai
 const two = [(await open(off, crew)).data.id, (await open(off, crew)).data.id];
 r = await off.from('shipments').update({ boe_submitted_on: '2026-12-02', status_note: 'Both lodged' }).in('id', two).select();
 check('two files at once both keep the reason', !r.error && (await past(two[0]))[0].note === 'Both lodged' && (await past(two[1]))[0].note === 'Both lodged', r.error?.message);
-r = await open(mgr, { register_no: `T-${Date.now()}`, status: 'Documentation in Progress', boe_submitted_on: '2026-11-01' });
+r = await open(mgr, { register_no: newId(), register_status: 'BOE', status: 'Documentation in Progress', boe_submitted_on: '2026-11-01' });
 check('the Excel register still comes in, with its reason', !r.error && !!r.data.next_action_owner_id && !!r.data.next_action_due && /register/.test((await past(r.data.id))[0].note), JSON.stringify(r.error ?? r.data));
 r = await fold({ file: { ...crew, boe_submitted_on: '2026-12-03' }, documents: [{ doc_type: 'Declaration', file_path: 'intake/x.pdf', file_name: 'boe 12.pdf', sha256: `t${Date.now()}` }] });
 check('a folder brings its papers as the reason', !r.error && (await past(r.data.id)).some((x) => x.status_to === 'Documentation in Progress' && /boe 12\.pdf/.test(x.note)), JSON.stringify(r.error ?? r.data));
@@ -683,6 +686,44 @@ allowed('invoicing confirms a handover to them', await upd(inv, 'handovers', han
     check(`${n} needs at least one paper`, !!(await drop(c, { shipment_id: base.id, file: { voyage: 'X1' }, documents: [] })).error);
   }
   refused('after a drop the role rules still count', await upd(cs, 'shipments', base.id, { vessel_or_flight: 'X' }), /cannot change this/);
+}
+// ── Every new file has a Shipment ID ──────────────────────────────────────
+{
+  const without = (x = {}) => ({ assigned_officer_id: crew.assigned_officer_id, desk_lead_id: crew.desk_lead_id, ...x });
+  const drop = (c, file, extra = {}) => c.rpc('intake_save', { p: { customer_id: ship.customer_id, service_type: 'Import', file, containers: [], documents: [{ doc_type: 'Other', file_path: `intake/${crypto.randomUUID()}-a.pdf`, file_name: 'a.pdf', file_size: 1, sha256: crypto.randomUUID(), extracted: {} }], ...extra } });
+  for (const [n, c] of Object.entries({ officer: off, manager: mgr, 'managing director': md })) refused(`${n} cannot open a file without a Shipment ID`, await open(c, without()), /Type the Shipment ID/);
+  refused('spaces are not a Shipment ID', await open(off, without({ register_no: '   ' })), /Type the Shipment ID/);
+  refused('nor are other signs', await open(off, without({ register_no: '12,34' })), /only letters, numbers and dashes/);
+  for (const [n, c] of Object.entries({ officer: off, ...team })) refused(`${n} cannot drop a new file without one`, await drop(c, without()), /Type the Shipment ID/);
+  const no = newId(), a = (await open(off, without({ register_no: ` ${no.toLowerCase()} ` }))).data, b = (await open(off, crew)).data;
+  check('it is kept without spaces, in capitals', a?.register_no === no, a?.register_no);
+  // Typing an ID must not switch off the checks that the Excel register skips. A manager is the one who could.
+  const m = (await open(mgr, { ...crew })).data;
+  check('a manager\'s file is a normal new file', !!m?.opened_on && m.next_action_auto && ((await mgr.from('documents').select('id').eq('shipment_id', m.id).eq('status', 'Missing')).data?.length ?? 0) > 0, JSON.stringify(m));
+  check('its first step is recorded', !!(await mgr.from('shipment_steps').select('completed_at').eq('shipment_id', m.id).eq('step', 'opened').single()).data?.completed_at);
+  refused('a manager needs an officer too', await open(mgr, { register_no: newId() }), /Choose the officer/);
+  refused('two files never share one', await open(off, without({ register_no: no })), /shipments_register_no_key/);
+  refused('nor after a change', await upd(off, 'shipments', b.id, { register_no: no }), /shipments_register_no_key/);
+  refused('it cannot be removed', await upd(mgr, 'shipments', a.id, { register_no: null }), /Every file keeps its Shipment ID/);
+  const next = newId(); allowed('it can be changed', await upd(off, 'shipments', a.id, { register_no: next }));
+  check('the change is in the history', (await mgr.from('audit_log').select('*').eq('record_id', a.id).order('id', { ascending: false }).limit(5)).data?.some((x) => JSON.stringify(x).includes(next)));
+  denied('a viewer cannot change it', await upd(view, 'shipments', a.id, { register_no: newId() }));
+  for (const [n, c] of [['customer service', cs], ['invoicing', inv]]) refused(`${n} cannot change it by hand`, await upd(c, 'shipments', a.id, { register_no: newId() }), /cannot change this/);
+  // Files from before this rule.
+  const old = (await system.from('shipments').insert({ customer_id: ship.customer_id, service_type: 'Import', file_ref: '', ...without() }).select().single()).data;
+  allowed('a file without one can still be worked on', await upd(off, 'shipments', old.id, { voyage: 'V1' }));
+  const late = newId(); let x = await drop(cs, { register_no: late }, { shipment_id: old.id });
+  check('a folder may fill the empty box', !x.error && (await mgr.from('shipments').select('register_no').eq('id', old.id).single()).data.register_no === late, x.error?.message);
+  await drop(cs, { register_no: newId() }, { shipment_id: old.id });
+  check('but does not replace it', (await mgr.from('shipments').select('register_no').eq('id', old.id).single()).data.register_no === late);
+  // The waybill follows while it is a draft.
+  const w = async () => (await mgr.from('waybills').select('*').eq('shipment_id', a.id).order('created_at')).data;
+  await off.from('transport_jobs').insert([{ shipment_id: a.id, transporter: 'A', truck_no: `ID ${Date.now()}` }, { shipment_id: a.id, transporter: 'B', truck_no: `IE ${Date.now()}` }]);
+  const [w1] = await w(); await mgr.from('waybills').update({ status: 'Printed' }).eq('id', w1.id);
+  const third = newId(); await upd(off, 'shipments', a.id, { register_no: third });
+  const after = await w(), p = after.find((y) => y.id === w1.id), d = after.find((y) => y.id !== w1.id);
+  check('a draft waybill follows a new Shipment ID', d.job_ref.startsWith(third) && d.waybill_no.includes(third), JSON.stringify([d.job_ref, d.waybill_no, d.status]));
+  check('a printed one stays as on paper', p.job_ref === w1.job_ref && p.waybill_no === w1.waybill_no, JSON.stringify([p.job_ref, p.waybill_no]));
 }
 // ── Permits one by one, delay reasons per part, shipping line and terminal ──
 {

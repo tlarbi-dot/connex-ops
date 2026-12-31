@@ -81,7 +81,7 @@ export async function importRows(rows: (RegisterRow & { card: Json | null })[]):
         if (error) throw error;
         out.updated++;
       } else {
-        const { error } = await sb.from('shipments').insert({ ...f, customer_id: await custId(r.customer, r.card), assigned_officer_id: await personId(r.officer), file_ref: '' });
+        const { error } = await sb.from('shipments').insert({ ...f, register_status: f.register_status ?? '—', customer_id: await custId(r.customer, r.card), assigned_officer_id: await personId(r.officer), file_ref: '' });
         if (error) throw error;
         out.created++;
       }

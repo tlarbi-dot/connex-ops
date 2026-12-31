@@ -120,7 +120,7 @@ export async function updateMyProfile(fd: FormData) {
 }
 
 // ── Shipments ─────────────────────────────────────────────────────────────
-const TEXT = ['bl_or_awb_no', 'shipping_line_or_airline', 'vessel_or_flight', 'voyage', 'port_of_loading', 'port_of_discharge', 'cargo_description', 'declaration_no',
+const TEXT = ['register_no', 'bl_or_awb_no', 'shipping_line_or_airline', 'vessel_or_flight', 'voyage', 'port_of_loading', 'port_of_discharge', 'cargo_description', 'declaration_no',
   'assigned_officer_id', 'desk_lead_id', 'shipper', 'container_spec', 'permit_agencies', 'regime', 'register_remarks',
   'delay_cargo', 'delay_permits', 'delay_customs', 'delay_line', 'delay_terminal', 'delay_clearance', 'delay_money'] as const;
 const NUMBERS = ['packages', 'weight_kg', 'quoted_amount', 'estimated_cost', 'free_days', 'truck_delay_days'] as const;
@@ -158,6 +158,14 @@ function shipmentFields(fd: FormData): TablesUpdate<'shipments'> {
   return out as TablesUpdate<'shipments'>;
 }
 
+/** The file that already has this Shipment ID, shown while it is typed. Archived files keep theirs. */
+export async function findShipmentId(no: string): Promise<{ id: string; file_ref: string } | null> {
+  await requireMe();
+  const v = no.replace(/\s/g, '').toUpperCase();
+  if (!v) return null;
+  return (await db().from('shipments').select('id, file_ref').eq('register_no', v).maybeSingle()).data;
+}
+
 /** Other files with the same BL / AWB, shown while a new file is typed in. */
 export async function findSameBl(bl: string): Promise<{ id: string; file_ref: string; customer: string; status: string }[]> {
   await requireMe();
@@ -172,6 +180,7 @@ export async function createShipment(fd: FormData) {
   const customer = str(fd, 'customer_id');
   const service = oneOf(fd, 'service_type', ENUMS.service);
   if (!customer || !service) go('/shipments/new', 'err', 'Choose the customer and the service.');
+  if (!str(fd, 'register_no')) go('/shipments/new', 'err', 'Type the Shipment ID of this file.');
   if (!str(fd, 'assigned_officer_id')) go('/shipments/new', 'err', 'Choose the officer who handles this file.');
   const { data, error } = await db().from('shipments')
     .insert({ ...shipmentFields(fd), customer_id: customer, service_type: service, file_ref: '' as string, next_action: str(fd, 'next_action'), next_action_due: dateTime(fd, 'next_action_due'), next_action_owner_id: str(fd, 'next_action') ? str(fd, 'assigned_officer_id') : null } as TablesInsert<'shipments'>)

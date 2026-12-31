@@ -1,3 +1,4 @@
+import { ShipmentId } from '@/components/ShipmentId';
 import { CurrencyRate } from '@/components/CurrencyRate';
 import { completedOn, ratesOf } from '@/lib/metrics';
 import { monthName } from '@/lib/monthly';
@@ -144,7 +145,11 @@ export function DetailsTab({ me, file, people, leads, here, names, settings }: C
         </dl>
         {delay('delay_money')}
       </fieldset>
-      {s.register_no && <fieldset><legend>From the Excel register</legend><dl className="kv"><dt>Shipment ID</dt><dd>{s.register_no}</dd><dt>Status there</dt><dd>{s.register_status ?? '—'}</dd></dl><Field label="Remarks" name="register_remarks" disabled={off('register_remarks')} type="textarea" defaultValue={s.register_remarks} /></fieldset>}
+      <fieldset>
+        <legend>{s.register_status ? 'From the Excel register' : 'Shipment ID'}</legend>
+        <div className="form-grid"><ShipmentId file={s.id} value={s.register_no} required={!!s.register_no} disabled={off('register_no')} /></div>
+        {s.register_status && <><dl className="kv gap-top"><dt>Status there</dt><dd>{s.register_status}</dd></dl><Field label="Remarks" name="register_remarks" disabled={off('register_remarks')} type="textarea" defaultValue={s.register_remarks} /></>}
+      </fieldset>
       <div className="row between save-bar">
         {late ? <SubmitButton className="btn pri">Save file details</SubmitButton> : <span className="small muted">Your role can read this page but not change it.</span>}
         <span className="xs muted">Opened {fmtDateTime(s.created_at)}{s.created_by ? ` by ${names.get(s.created_by) ?? 'someone'}` : ''} · last change {fmtDateTime(s.updated_at)}{s.delivered_at ? ` · delivered ${fmtDateTime(s.delivered_at)}` : ''}{s.closed_at ? ` · closed ${fmtDateTime(s.closed_at)}` : ''}</span>

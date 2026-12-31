@@ -62,7 +62,7 @@ const FRIENDLY: [RegExp, string][] = [
   [/invoices_invoice_no_key/, 'That invoice number is already used.'],
   [/handovers_different_people/, 'Hand over to someone else.'],
   [/resolved_needs_resolution/, 'Describe the resolution.'],
-  [/shipments_register_no_key/, 'That register number is already used by another file.'],
+  [/shipments_register_no_key/, 'That Shipment ID is already used by another file.'],
   [/violates foreign key/, 'A linked record is missing.'],
   [/violates check constraint/, 'One of the values is not allowed. Check the numbers and dates.'],
 ];

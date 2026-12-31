@@ -9,6 +9,7 @@ import { formDefaults, loadSettings, ok, loadCustomers, loadStaff } from '@/lib/
 import { createShipment } from '@/app/actions';
 import { ENUMS } from '@/lib/constants';
 import { Field, Select } from '@/components/form';
+import { ShipmentId } from '@/components/ShipmentId';
 import { BlCheck } from '@/components/BlCheck';
 import { SubmitButton } from '@/components/SubmitButton';
 import { PageHead } from '@/components/ui';
@@ -31,6 +32,7 @@ export default async function NewShipmentPage() {
         <fieldset className="card pad">
           <legend>Customer and service</legend>
           <div className="form-grid">
+            <ShipmentId required />
             <Select label="Customer" name="customer_id" options={customers.map((c) => ({ value: c.id, label: c.name }))} blank="Choose…" required />
             <Select label="Service" name="service_type" options={ENUMS.service} blank="Choose…" required />
             <Select label="Mode" name="mode" options={ENUMS.mode} defaultValue="Sea" blank="—" />

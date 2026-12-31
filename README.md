@@ -97,6 +97,7 @@ The database enforces these rules, not only the screens:
 - An officer with an overdue cash advance cannot get a new one.
 - Retiring a cash advance needs at least one receipt, unless nothing was spent.
 - Only the Managing Director changes approval limits, or appoints another Managing Director. While there is none who can sign in, a manager may appoint the first one.
+- Every new file has a Shipment ID, opened by hand or with a folder. It can be changed under File details, not removed, and two files never have the same one. Letters, numbers and dashes. Files from before this rule may stay without one until somebody adds it. Draft waybills follow a new ID, printed ones stay as they are. The Excel register finds its files by this ID.
 - Every new file has one officer and one desk lead. They can be changed, not removed. The desk lead is a Desk Lead, the Operations Manager or the Managing Director. Files from the Excel register may come in without them and are listed under "No officer or desk lead".
 - Every open file has a next action, a person and a due date. What is left empty is filled in from the next step.
 - A file has one of 14 statuses. The database sets them from what the team records; anyone who can edit may also choose one by hand, with a reason.

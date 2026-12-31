@@ -13,7 +13,7 @@ export interface Existing { id: string; file_ref: string; customer_id: string; c
 export interface Question { refs: string[]; bl?: string; declaration?: string; containers: string[]; shas: string[]; fixed?: string }
 export interface Answer { match: Existing | null; onFile: Record<string, { id: string; file_ref: string }> }
 
-const FIELDS = ['mode', 'regime', 'bl_or_awb_no', 'shipping_line_or_airline', 'vessel_or_flight', 'voyage', 'port_of_loading', 'port_of_discharge', 'etd', 'eta', 'ata', 'shipper', 'cargo_description', 'hs_codes', 'packages', 'weight_kg', 'declaration_no', 'permit_agencies',
+const FIELDS = ['register_no', 'mode', 'regime', 'bl_or_awb_no', 'shipping_line_or_airline', 'vessel_or_flight', 'voyage', 'port_of_loading', 'port_of_discharge', 'etd', 'eta', 'ata', 'shipper', 'cargo_description', 'hs_codes', 'packages', 'weight_kg', 'declaration_no', 'permit_agencies',
   'pre_alert_on', 'permits_applied_on', 'permits_approved_on', 'boe_submitted_on', 'boe_assessed_on', 'duty_paid_on', 'cleared_on', 'delivered_at'] as const;
 
 type Me = Awaited<ReturnType<typeof requireMe>>;

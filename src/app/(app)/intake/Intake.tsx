@@ -24,7 +24,7 @@ interface Group {
   edits: Record<string, string>; boxes?: string; pay: boolean; state: 'open' | 'saving' | 'saved'; msg: string; saved?: Saved;
 }
 
-const ALWAYS = new Set(FIELDS.slice(0, 15).map(([k]) => k));
+const ALWAYS = new Set(FIELDS.slice(0, 16).map(([k]) => k));
 const same = (k: string, a: string, b: string) => (k === 'packages' || k === 'weight_kg' ? Number(a) === Number(b) : k === 'shipper' ? nameScore(a, b) === 1 : a.toUpperCase().replace(/[^A-Z0-9]/g, '') === b.toUpperCase().replace(/[^A-Z0-9]/g, ''));
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
@@ -193,6 +193,7 @@ function view(g: Group, items: Record<string, Item>) {
 }
 function problem(g: Group, v: ReturnType<typeof view>, leads: Lead[]): string {
   if (!v.match && !g.customer && !g.newCustomer.trim()) return 'Choose the customer first.';
+  if (!v.match && !v.value('register_no').trim()) return 'Type the Shipment ID first.';
   if (!v.match && !g.officer) return 'Choose the officer who handles this file.';
   if (!v.match && !leadOf(g, v.data.service, leads)) return 'Choose the desk lead who supervises this file.';
   const bad = v.boxes.find((b) => !/^[A-Z]{4}\d{7}$/.test(b));
@@ -239,7 +240,7 @@ function Card({ n, g, items, others, groups, customers, staff, leads, fixed, can
         <div className="form-grid">
           {shown.map(([k, label, kind]) => {
             const was = match?.values[k], shut = was !== undefined && locked.includes(k), read = data.found[k], differs = !shut && was !== undefined && read && !same(k, was, read.value) && v.value(k) !== read.value;
-            return <label key={k} className={`fld ${kind === 'wide' ? 'two-wide' : ''}`}>{label}
+            return <label key={k} className={`fld ${kind === 'wide' ? 'two-wide' : ''}`}>{k === 'register_no' && !match ? <span>{label}<span className="late" title="Must be filled in"> *</span></span> : label}
               {kind === 'date' ? <DateBox data-field={k} disabled={shut} defaultValue={v.value(k)} onIso={(d) => { if (d !== v.value(k)) patch(g.id, { edits: { ...g.edits, [k]: d } }); }} className={read && was === undefined && g.edits[k] === undefined ? 'from-paper' : undefined} />
                 : <input data-field={k} disabled={shut} type="text" inputMode={kind === 'number' ? 'decimal' : undefined} value={v.value(k)} onChange={(e) => patch(g.id, { edits: { ...g.edits, [k]: e.target.value } })} className={read && was === undefined && g.edits[k] === undefined ? 'from-paper' : undefined} />}
               {differs ? <span className="xs late">{read.from} says {kind === 'date' ? fmtDate(read.value) : read.value} <button type="button" className="linkish" onClick={() => patch(g.id, { edits: { ...g.edits, [k]: read.value } })}>Use it</button></span> : was !== undefined ? <span className="stamp">On file</span> : read ? <span className="stamp">From {read.from}</span> : null}</label>;
