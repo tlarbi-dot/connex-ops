@@ -711,3 +711,15 @@ h2.titled { display: flex; align-items: center; gap: 10px; }
 @media (min-width: 900px) and (max-width: 1099px) { .fig.has-art { padding: 12px 50px 12px 12px; font-size: 13px; } .fig.has-art::after { width: 50px; } .fig.has-art .art3d { width: 40px; height: 40px; margin-top: -20px; right: 6px; } }
 @media (max-width: 699px) { .fig.has-art { padding-right: 60px; } .fig.has-art::after { width: 56px; } }
 @media print { .glyph, .fig.has-art::after { display: none; } }
+
+/* ---------- The accounts of a file ---------- */
+.sums { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; margin: 0; }
+.sum { padding: 14px 16px; display: flex; flex-direction: column; gap: 2px; }
+.sum dt { font-size: 14px; font-weight: 600; } .sum dd { margin: 0; } .sum dt + dd { font-size: 20px; line-height: 28px; font-weight: 650; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+@media (max-width: 1250px) { .sums { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 699px) { .sums { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .sum { padding: 12px; } .sum dt + dd { font-size: 17px; } }
+tr.group > td { background: var(--ground); }
+tr.total > td { font-weight: 600; border-top: 1px solid var(--ink); }
+tr.grand > td { border-bottom: 3px double var(--ink); font-size: 16px; }
+/* On a phone the expected amounts make room for the total. */
+@media (max-width: 699px) { .statement :is(th, td):nth-child(2) { display: none; } .statement :is(th, td) { padding-inline: 6px; font-size: 13px; white-space: normal; } .statement .r { white-space: nowrap; } }

@@ -18,8 +18,8 @@ export const canWrite = (r?: Role | null) => !!r && r !== 'Viewer';
 
 /** What the support team and invoicing may work on. Every other role that can write works on everything, as before. */
 const AREAS: Partial<Record<Role, string[]>> = {
-  'Documentation Officer': ['file', 'papers', 'check_papers', 'drop'],
-  'Customer Service Officer': ['file', 'papers', 'customers', 'drop'],
+  'Documentation Officer': ['file', 'papers', 'check_papers', 'drop', 'costs'],
+  'Customer Service Officer': ['file', 'papers', 'customers', 'drop', 'costs'],
   'Field Clerk': ['papers', 'field', 'drop'],
   'Invoicing Officer': ['file', 'costs', 'invoices', 'drop'],
 };

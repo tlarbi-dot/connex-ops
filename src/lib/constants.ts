@@ -36,6 +36,17 @@ export const ENUMS = {
   rootCause: E.root_cause, actionSource: E.action_source, actionStatus: E.action_status,
 };
 
+/** The cost lines, in the order they are booked, as the team calls them. Every other name is the name in the database. */
+type Cost = (typeof E.cost_category)[number];
+const COST_NAMES: Partial<Record<Cost, string>> = { 'Shipping line': 'Shipping line charges', Terminal: 'Terminal charges', Duty: 'Duty payment', Other: 'Others' };
+const COST_ORDER: Cost[] = ['Shipping line', 'Terminal', 'EPA fee', 'GSA fee', 'COC', 'Phyto fee', 'Demurrage', 'Detention', 'Duty', 'UCL', 'State warehouse rent', 'Port charges', 'Transport', 'Warehouse', 'Other'];
+export const costName = (c: string) => COST_NAMES[c as Cost] ?? c;
+export const COSTS = COST_ORDER.map((value) => ({ value, label: costName(value) }));
+export const costOrder = (c: string) => COST_ORDER.indexOf(c as Cost);
+/** Who is normally paid for a cost. */
+export const payeeOf = (c: string): (typeof E.payee_type)[number] =>
+  (({ Duty: 'Customs', 'Port charges': 'GPHA', Terminal: 'Terminal', 'Shipping line': 'Shipping Line', Demurrage: 'Shipping Line', Detention: 'Shipping Line', Transport: 'Transporter' }) as const)[c as 'Duty'] ?? 'Other';
+
 export const PERMIT_STATUSES = ['Submitted', 'Approved', 'Partially Approved', 'Query', 'Rejected', 'N/A'] as const;
 export const BOE_STATUSES = ['Submitted', 'Classification', 'Assessed', 'Post Entry', 'Correction Query', 'Appeal', 'Valuation', 'Risk Selectivity/Verification'] as const;
 export const WAITING_ON = ['Customer', 'Customer duty payment', 'Customs', 'Regulatory agency', 'Shipping line', 'Accounts', 'Transporter', 'Terminal', 'Internal'] as const;
@@ -49,7 +60,7 @@ const PILL: Record<string, string> = {
   Draft: 'mute', Submitted: 'warn', Approved: 'info', Paid: 'ok', Receipted: 'ok',
   Requested: 'warn', Issued: 'info', Retired: 'ok', Overdue: 'bad',
   Planned: 'mute', Dispatched: 'info', 'In transit': 'info', Delivered: 'ok', Cancelled: 'mute',
-  'Part-paid': 'warn', Open: 'warn', 'In progress': 'info', Done: 'ok',
+  'Part-paid': 'warn', 'To pay': 'warn', Accrued: 'info', Open: 'warn', 'In progress': 'info', Done: 'ok',
   Critical: 'bad', High: 'warn', Routine: 'mute', Low: 'ok', Medium: 'warn',
   Closed: 'ok', Invoiced: 'ok', Waiting: 'warn',
 };

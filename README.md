@@ -154,7 +154,20 @@ The database enforces these rules, not only the screens:
 - Who may open the page is the setting `access.monthly`. The database lets only the Managing Director change it. It protects this page; managers, finance and viewers still see prices on Finance.
 - Cleared, delivered, invoiced and days: what was done in that month.
 - A month that is not over is compared with the same days of the month before.
-- Cost is the actual cost where known, else the estimate. The page says how many files have actual costs, no price or no cost.
+- Cost is what is booked as our own cost, else the planned cost. The page says how many files have costs booked, no price or no cost.
+
+## The accounts of a file
+
+**Payments & money** of a shipment starts with its financials: expected, actual, accrued and total for our fee and for every cost line, and the profit.
+
+- **Cost lines**: shipping line, terminal, EPA fee, GSA fee, COC, phyto fee, demurrage, detention, duty, UCL, state warehouse rent, port charges, transport, warehouse, and others with a description.
+- A cost is **accrued** while it is expected and has no bill, **to pay** once the actual amount is known, then **part-paid** or **paid**.
+- **The customer refunds** a cost unless the tick is taken away. Refunded costs are shown apart and never change the profit. Costs of Connex itself lower it, at the exchange rate of each cost. Above the write-off limit, such a cost first waits for approval.
+- **Our revenue** is our fee: what is invoiced, else the quote. An invoice has two parts, our fee and refunded charges; a discount is measured on the fee alone.
+- Until an own cost is booked, the planned cost (price list, register or File details) counts. The same figures are used on Finance and the Monthly dashboard.
+- Every **payment request** belongs to a cost. Asking for a payment books the cost if it is not there yet (also from Drop a folder), paying it fills the actual amount, and rejecting it takes a cost away that was only booked for it.
+- Finance or a manager can mark a cost as paid without a request (for example from a cash advance), but not a cost they booked themselves.
+- Everyone except Field Clerks and viewers books costs. A cost with a payment cannot be removed; removed costs stay in the history.
 
 ## Permits, port payments and delays on a file
 

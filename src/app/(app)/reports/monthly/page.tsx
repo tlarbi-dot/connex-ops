@@ -123,7 +123,7 @@ export default async function MonthlyPage(props: { searchParams: Promise<SP> }) 
       </PageHead>
 
       {now.files.length > 0 && (now.actualCost < now.files.length || now.noPrice > 0 || now.noCost > 0) && <div className="callout orange"><Icon name="alert" /><span>
-        <strong>How sure is the margin?</strong> {now.actualCost === 0 ? 'No file of this month has actual costs yet, so the margin uses the estimated cost.' : now.actualCost < now.files.length ? `${now.actualCost} of ${count(now.files.length, 'file')} have actual costs. The others use the estimated cost.` : 'All files have actual costs.'}
+        <strong>How sure is the margin?</strong> {now.actualCost === 0 ? 'No file of this month has its own costs booked yet, so the margin uses the planned cost.' : now.actualCost < now.files.length ? `${now.actualCost} of ${count(now.files.length, 'file')} have their own costs booked. The others use the planned cost.` : 'All files have their own costs booked.'}
         {now.noPrice > 0 && ` ${count(now.noPrice, 'file has', 'files have')} no price yet and count${now.noPrice === 1 ? 's' : ''} as zero revenue.`}
         {now.noCost > 0 && ` ${count(now.noCost, 'file has', 'files have')} a price but no cost, so the margin looks better than it is.`}</span></div>}
 

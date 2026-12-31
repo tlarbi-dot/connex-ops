@@ -347,7 +347,7 @@ for (const [n, v] of Object.entries({ 'the price': { quoted_amount: 1 }, 'duty p
 denied('documentation cannot open a file', await open(doc, crew));
 denied('documentation cannot ask for a payment', await ask(doc, 5));
 denied('documentation cannot add a container', await doc.from('containers').insert({ shipment_id: f7, container_no: 'MSKU7654321' }).select());
-denied('documentation cannot add a cost', await doc.from('cost_lines').insert({ shipment_id: f7, category: 'Other', actual_amount: 1 }).select());
+allowed('documentation books a cost', await doc.from('cost_lines').insert({ shipment_id: f7, category: 'Other', description: 'Test', actual_amount: 1 }).select());
 denied('documentation cannot change a customer', await upd(doc, 'customers', ship.customer_id, { phone: '1' }));
 
 // Customer Service: customers, comments, asking for papers.
@@ -710,7 +710,7 @@ allowed('invoicing confirms a handover to them', await upd(inv, 'handovers', han
   denied('a viewer cannot change it', await upd(view, 'shipments', a.id, { register_no: newId() }));
   for (const [n, c] of [['customer service', cs], ['invoicing', inv]]) refused(`${n} cannot change it by hand`, await upd(c, 'shipments', a.id, { register_no: newId() }), /cannot change this/);
   // Files from before this rule.
-  const old = (await system.from('shipments').insert({ customer_id: ship.customer_id, service_type: 'Import', file_ref: '', ...without() }).select().single()).data;
+  const old = (await system.from('shipments').insert({ customer_id: ship.customer_id, service_type: 'Import', file_ref: newId(), ...without() }).select().single()).data;
   allowed('a file without one can still be worked on', await upd(off, 'shipments', old.id, { voyage: 'V1' }));
   const late = newId(); let x = await drop(cs, { register_no: late }, { shipment_id: old.id });
   check('a folder may fill the empty box', !x.error && (await mgr.from('shipments').select('register_no').eq('id', old.id).single()).data.register_no === late, x.error?.message);
@@ -794,5 +794,68 @@ allowed('invoicing confirms a handover to them', await upd(inv, 'handovers', han
   denied('manager cannot rename the list', await mgr.from('settings').update({ key: 'x' }).eq('key', 'access.monthly').select());
   denied('manager cannot archive the list', await mgr.from('settings').update({ archived: true }).eq('key', 'access.monthly').select());
   allowed('the MD chooses', await md.from('settings').update({ value: { people: [] } }).eq('key', 'access.monthly').select());
+
+  // The accounts of a file.
+  {
+    const aid = await make(), add1 = async (c, x) => (await c.from('cost_lines').insert({ shipment_id: aid, category: 'Duty', currency: 'GHS', ...x }).select().single());
+    await upd(mgr, 'shipments', aid, { currency: 'USD', fx_rate: 10, quoted_amount: 800, estimated_cost: 90 });
+    const refundable = (await add1(doc, { estimated_amount: 5000 })).data; let a = await see(aid);
+    check('a refunded cost does not touch the profit', a.margin === 710 && a.actual_cost === null, JSON.stringify([a.margin, a.actual_cost]));
+    const own = (await add1(mgr, { category: 'EPA fee', estimated_amount: 300, billable_to_customer: false })).data; a = await see(aid);
+    check('our own expected cost is accrued at its rate, the plan stays', a.actual_cost === 30 && a.estimated_cost === 90 && a.margin === 770, JSON.stringify([a.actual_cost, a.estimated_cost, a.margin]));
+    await upd(mgr, 'cost_lines', own.id, { actual_amount: 450 }); check('the bill takes the place of the accrual', (await see(aid)).actual_cost === 45);
+    await upd(mgr, 'shipments', aid, { fx_rate: 15 }); check('another rate of the file: worked out again', (await see(aid)).actual_cost === 30);
+    await upd(mgr, 'shipments', aid, { fx_rate: 10 });
+    denied('clerk cannot book a cost', await add1(clerk, { actual_amount: 1 }).then((r) => ({ ...r, data: r.data ? [r.data] : [] })));
+    denied('viewer cannot book a cost', await add1(view, { actual_amount: 1 }).then((r) => ({ ...r, data: r.data ? [r.data] : [] })));
+    const small = (await add1(doc, { category: 'COC', actual_amount: 100000, billable_to_customer: false })).data;
+    check('documentation cannot decide alone that Connex pays', small?.billable_to_customer === true);
+
+    // Paid without a request.
+    refused('not booked as paid at once', await add1(fin, { actual_amount: 5, paid_on: today, paid_how: 'x' }), /marks it as paid/);
+    refused('documentation cannot mark as paid', await upd(doc, 'cost_lines', small.id, { paid_on: today, paid_how: 'cash' }), /Only finance or a manager/);
+    refused('who booked it cannot mark it as paid', await upd(mgr, 'cost_lines', own.id, { paid_on: today, paid_how: 'cash' }), /someone else/);
+    refused('it must say how', await upd(fin, 'cost_lines', own.id, { paid_on: today }), /how it was paid/);
+    refused('not in the future', await upd(fin, 'cost_lines', own.id, { paid_on: day(2), paid_how: 'cash' }), /still to come/);
+    const p1 = await upd(fin, 'cost_lines', own.id, { paid_on: today, paid_how: 'Cash advance', paid_by: pid('viewer'), created_by: pid('viewer') });
+    check('finance marks it, under their own name', p1.data?.[0]?.paid_by === pid('finance') && p1.data[0].created_by === pid('ops.manager'), p1.error?.message);
+    refused('a paid cost is closed', await upd(mgr, 'cost_lines', own.id, { actual_amount: 1 }), /already paid/);
+    refused('and cannot be removed', await upd(mgr, 'cost_lines', own.id, { archived: true }), /already paid/);
+    refused('no payment request for it either', await ask2(off, { cost_line_id: own.id }), /already paid/);
+    allowed('finance takes it back', await upd(fin, 'cost_lines', own.id, { paid_on: null }));
+
+    // Payment requests and costs.
+    function ask2(c, x) { return c.from('payment_requests').insert({ shipment_id: aid, payee: 'Payee', payee_type: 'Other', amount: 100, status: 'Submitted', ...x }).select(); }
+    const line = async (id) => (await mgr.from('cost_lines').select('*').eq('id', id).single()).data, lines = async () => (await mgr.from('cost_lines').select('id').eq('shipment_id', aid).eq('archived', false)).data.length;
+    let n = await lines();
+    const r1 = (await ask2(off, { payee_type: 'Customs', amount: 4800 })).data[0];
+    check('a request without a cost finds the expected one', r1.cost_line_id === refundable.id && (await lines()) === n);
+    refused('its currency is fixed now', await upd(mgr, 'cost_lines', refundable.id, { currency: 'USD' }), /payment request/);
+    refused('and it cannot be removed', await upd(mgr, 'cost_lines', refundable.id, { archived: true }), /Reject the request first/);
+    refused('nor marked as paid by hand', await upd(fin, 'cost_lines', refundable.id, { paid_on: today, paid_how: 'x' }), /Record the payment there/);
+    await upd(mgr, 'payment_requests', r1.id, { status: 'Approved' }); await upd(fin, 'payment_requests', r1.id, { status: 'Paid', payment_method: 'Bank' });
+    check('paid: the cost has its actual amount', (await line(refundable.id)).actual_amount === 4800);
+    refused('not below what is paid', await upd(mgr, 'cost_lines', refundable.id, { actual_amount: 100 }), /less than what is already paid/);
+    const r2 = (await ask2(off, { payee: 'UCL office', cost_category: 'UCL', amount: 70, currency: 'USD', fx_rate: 12 })).data[0], l2 = await line(r2.cost_line_id);
+    check('a request for a new cost books it', l2.category === 'UCL' && l2.actual_amount === 70 && l2.currency === 'USD' && l2.fx_rate === 12 && l2.from_request && l2.billable_to_customer);
+    await upd(mgr, 'payment_requests', r2.id, { cost_line_id: own.id }); check('the cost of a request cannot be swapped', (await mgr.from('payment_requests').select('cost_line_id').eq('id', r2.id).single()).data.cost_line_id === l2.id);
+    await upd(mgr, 'payment_requests', r2.id, { status: 'Rejected', rejected_reason: 'no' }); check('rejected: the cost goes away', (await line(l2.id)).archived);
+    n = await lines(); const r3 = (await ask2(off, { status: 'Draft', cost_category: 'COC' })).data[0];
+    check('a draft books nothing', r3.cost_line_id === null && (await lines()) === n);
+    await upd(off, 'payment_requests', r3.id, { status: 'Submitted' }); check('sending it does', (await lines()) === n + 1);
+    refused('not a cost of another file', await off.from('payment_requests').insert({ shipment_id: ship.id, payee: 'x', payee_type: 'Other', amount: 1, status: 'Submitted', cost_line_id: own.id }).select(), /cost of this file/);
+    const r4 = (await ask2(off, { payee_type: 'Shipping Line', cost_line_id: (await add1(off, { category: 'Shipping line', actual_amount: 1000 })).data.id, amount: 400 })).data[0];
+    await upd(mgr, 'payment_requests', r4.id, { status: 'Approved' }); await upd(fin, 'payment_requests', r4.id, { status: 'Paid', payment_method: 'Bank' });
+    check('a part payment leaves the bill as it is', (await line(r4.cost_line_id)).actual_amount === 1000);
+
+    // Invoices: our fee and refunded charges.
+    const bill = (c, x) => c.from('invoices').insert({ shipment_id: aid, invoice_no: newId(), currency: 'USD', fx_rate: 10, status: 'Issued', ...x }).select().single();
+    refused('refunds cannot be more than the invoice', await bill(fin, { amount: 10, refund_amount: 11 }), /refund_within/);
+    let i = await bill(fin, { amount: 480, refund_amount: 480 }); a = await see(aid);
+    check('charges alone are no revenue and no discount', i.data?.status === 'Issued' && a.invoiced_amount === null && a.margin === 755, JSON.stringify([i.error?.message, i.data?.status, a.invoiced_amount, a.margin]));
+    i = await bill(fin, { amount: 900, refund_amount: 100 }); a = await see(aid); check('only the fee is revenue', a.invoiced_amount === 800, a.invoiced_amount);
+    refused('the split of an issued invoice is fixed', await upd(fin, 'invoices', i.data.id, { refund_amount: 0 }), /already issued/);
+    await upd(mgr, 'cost_lines', own.id, { archived: true }); a = await see(aid); check('no own cost left: the plan counts again', a.actual_cost === null && a.margin === 710, JSON.stringify([a.actual_cost, a.margin]));
+  }
 }
 console.log(bad ? `${bad} FAILED` : 'all passed'); process.exit(bad ? 1 : 0);

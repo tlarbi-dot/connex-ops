@@ -68,7 +68,7 @@ export function CashActions({ c, meId, role, settings, back }: { c: CA; meId: st
   );
 }
 
-export function InvoiceActions({ i, role, back, waiting }: { role: Role; i: Pick<Tables<'invoices'>, 'id' | 'status' | 'amount' | 'amount_paid' | 'invoice_date' | 'due_date'>; back: string; waiting?: boolean }) {
+export function InvoiceActions({ i, role, back, waiting }: { role: Role; i: Pick<Tables<'invoices'>, 'id' | 'status' | 'amount' | 'refund_amount' | 'amount_paid' | 'invoice_date' | 'due_date'>; back: string; waiting?: boolean }) {
   return (
     <div className="actions-cell">
       {i.status === 'Draft' && waiting && <span className="xs muted">Waiting for approval</span>}
@@ -76,7 +76,8 @@ export function InvoiceActions({ i, role, back, waiting }: { role: Role; i: Pick
       {i.status === 'Draft' && canWork(role, 'invoices') && (
         <Popover label="Edit">
           <form action={invoiceStep} className="stack"><Hidden id={i.id} step="edit" back={back} />
-            <Field label="Amount" name="amount" type="number" min="0" defaultValue={i.amount} required />
+            <Field label="Our fee" name="fee" type="number" min="0" defaultValue={Math.round((i.amount - i.refund_amount) * 100) / 100} />
+            <Field label="Charges the customer refunds" name="refund_amount" type="number" min="0" defaultValue={i.refund_amount} />
             <Field label="Date" name="invoice_date" type="date" defaultValue={i.invoice_date} />
             <Field label="Due" name="due_date" type="date" defaultValue={i.due_date} />
             {waiting && <p className="xs muted">A change takes back the request that is waiting.</p>}

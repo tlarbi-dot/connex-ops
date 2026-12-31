@@ -136,11 +136,11 @@ export function DetailsTab({ me, file, people, leads, here, names, settings }: C
           <input type="hidden" name="was_currency" value={s.currency} /><input type="hidden" name="was_rate" value={s.fx_rate} />
           <CurrencyRate currency={s.currency} rate={s.fx_rate} rates={ratesOf(settings)} disabled={off('currency')} />
           <Field label="Quoted to customer" name="quoted_amount" disabled={off('quoted_amount')} type="number" defaultValue={s.quoted_amount} hint={asked ? `${describe(asked).to} waits for approval` : file.unpriced ? `${file.unpriced}: a discount cannot be checked` : s.price_manual ? 'Typed by hand. Clear it to use the price list' : s.quoted_amount ? 'From the customer’s price list' : undefined} />
-          <Field label="Estimated cost" name="estimated_cost" disabled={off('estimated_cost')} type="number" defaultValue={s.estimated_cost} hint="Replaced by the cost lines total once you add cost lines" />
+          <Field label="Estimated cost" name="estimated_cost" disabled={off('estimated_cost')} type="number" defaultValue={s.estimated_cost} hint="Our own costs. The costs booked under Payments & money take its place in the margin" />
         </div>
         <dl className="kv gap-top">
-          <dt>Actual cost</dt><dd>{money(s.actual_cost, s.currency)} <span className="xs muted">from cost lines</span></dd>
-          <dt>Invoiced</dt><dd>{money(s.invoiced_amount, s.currency)} <span className="xs muted">from invoices</span></dd>
+          <dt>Our costs booked</dt><dd>{money(s.actual_cost, s.currency)} <span className="xs muted">from the cost lines, without what the customer refunds</span></dd>
+          <dt>Invoiced</dt><dd>{money(s.invoiced_amount, s.currency)} <span className="xs muted">our fee, from the invoices</span></dd>
           <dt>Margin</dt><dd>{money(s.margin, s.currency)}</dd>
         </dl>
         {delay('delay_money')}

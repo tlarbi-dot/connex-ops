@@ -66,6 +66,14 @@ export function money(v?: number | null, currency = 'GHS'): string {
   return `${v < 0 ? '−' : ''}${sym}${Math.abs(v).toLocaleString('en-GB', { maximumFractionDigits: 0 })}`;
 }
 
+/** For accounts: always two decimals, and a loss or a credit in brackets. */
+export function exact(v?: number | null, currency = 'GHS'): string {
+  if (v == null) return '—';
+  const sym = currency === 'GHS' ? 'GH₵' : currency === 'USD' ? '$' : currency + ' ', n = Math.abs(v) < 0.005 ? 0 : v;
+  const s = `${sym}${Math.abs(n).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return n < 0 ? `(${s})` : s;
+}
+
 export function initials(name: string): string {
   return name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join('');
 }

@@ -10,7 +10,7 @@ import { approves, canPay, canSeePrices, canWork, homeOf, canSetLimits, isManage
 import { act, backPath, bool, date, dateTime, file, files, friendly, go, num, oneOf, str, type Err, type SB } from '@/lib/action';
 import type { Uploaded } from '@/lib/upload';
 import { every, isId, loadSettings } from '@/lib/data';
-import { BOE_STATUSES, ENUMS, PERMIT_STATUSES, CURRENCIES, STAGES, WAITING_ON, type Stage } from '@/lib/constants';
+import { BOE_STATUSES, ENUMS, costName, PERMIT_STATUSES, CURRENCIES, STAGES, WAITING_ON, type Stage } from '@/lib/constants';
 import { sameCustomer } from '@/lib/intake/match';
 import { CONDITIONS, MAX_ITEMS, MAX_PRINT, type Item } from '@/lib/waybill/parts';
 import type { Json, TablesInsert, TablesUpdate } from '@/lib/database.types';
@@ -54,25 +54,6 @@ async function savePhotos(sb: SB, shipmentId: string, photos: Uploaded[], type: 
     ids.push(r.id!);
   }
   return { error: null, ids };
-}
-
-/** Keeps the file's cost and invoiced totals in step. Every line counts at its own exchange rate; totals are in the file's currency, at the file's rate. */
-async function syncTotals(sb: SB, shipmentId: string) {
-  const [{ data: s }, { data: costs }, { data: invs }] = await Promise.all([
-    sb.from('shipments').select('currency, fx_rate').eq('id', shipmentId).single(),
-    sb.from('cost_lines').select('estimated_amount, actual_amount, currency, fx_rate').eq('shipment_id', shipmentId).eq('archived', false),
-    sb.from('invoices').select('amount, currency, fx_rate').eq('shipment_id', shipmentId).eq('archived', false),
-  ]);
-  if (!s) return;
-  const conv = (v: number | null, l: { currency: string; fx_rate: number }) => (l.currency === s.currency ? v ?? 0 : ((v ?? 0) * l.fx_rate) / s.fx_rate);
-  const total = (xs: number[]) => Math.round(xs.reduce((a, x) => a + x, 0) * 100) / 100;
-  const patch: TablesUpdate<'shipments'> = {};
-  if (costs?.length) {
-    patch.estimated_cost = total(costs.map((c) => conv(c.estimated_amount, c)));
-    if (costs.some((c) => c.actual_amount != null)) patch.actual_cost = total(costs.map((c) => conv(c.actual_amount, c)));
-  }
-  if (invs?.length) patch.invoiced_amount = total(invs.map((i) => conv(i.amount, i)));
-  if (Object.keys(patch).length) await sb.from('shipments').update(patch).eq('id', shipmentId);
 }
 
 /** What to tell somebody whose change went to the waiting list instead of being used at once. */
@@ -197,7 +178,6 @@ export async function updateShipment(fd: FormData) {
     const why = await proof(sb, fd, id, me.profile.id);
     if ('error' in why) return why.error;
     const e = (await sb.from('shipments').update({ ...shipmentFields(fd), ...why.patch }).eq('id', id)).error;
-    if (!e && fd.has('currency') && (str(fd, 'currency') !== str(fd, 'was_currency') || num(fd, 'fx_rate') !== num(fd, 'was_rate'))) await syncTotals(sb, id);
     return e ?? quoteWaits(sb, id, num(fd, 'quoted_amount'));
   });
 }
@@ -398,13 +378,16 @@ export async function createPaymentRequest(fd: FormData) {
   const payee = str(fd, 'payee');
   const payeeType = oneOf(fd, 'payee_type', ENUMS.payee);
   if (!amount || amount <= 0 || !payee || !payeeType) go(backPath(fd), 'err', 'Payee, type and amount are needed.');
+  const [kind, cost] = (str(fd, 'cost') ?? '').split(/:(.*)/s);
+  const category = ENUMS.cost.find((c) => c === cost);
+  if (kind === 'line' ? !cost : !category) go(backPath(fd), 'err', 'Choose the cost line this payment is for.');
   const submit = fd.get('submit') === 'yes';
   await act(fd, `/shipments/${sid}?tab=money`, submit ? 'Payment request submitted for approval.' : 'Draft saved.', async (sb) => {
     let support = str(fd, 'supporting_doc_id');
     const f = file(fd, 'supporting_file');
     if (f) { const r = await saveDocument(sb, sid, f, 'Other', me.profile.id); if (r.error) return r.error; support = r.id!; }
     return (await sb.from('payment_requests').insert({
-      shipment_id: sid, payee, payee_type: payeeType, amount, ...inCurrency(fd), supporting_doc_id: support,
+      shipment_id: sid, payee, payee_type: payeeType, amount, ...(kind === 'line' ? { cost_line_id: cost } : { cost_category: category }), ...inCurrency(fd), supporting_doc_id: support,
       deadline: dateTime(fd, 'deadline'), consequence_if_late: str(fd, 'consequence_if_late'),
       priority: oneOf(fd, 'priority', ENUMS.priority) ?? 'Routine', status: submit ? 'Submitted' : 'Draft',
     })).error;
@@ -475,37 +458,58 @@ export async function cashStep(fd: FormData) {
 }
 
 // ── Costs and invoices ────────────────────────────────────────────────────
-const COST_WAITS = waits('Cost saved, but not billing it to the customer', 'Until then it is billed.');
+const COST_WAITS = waits('Cost saved, but keeping it as our own cost', 'Until then it counts as refunded by the customer.');
+
+/** The boxes of a cost. Ticked = the customer refunds it; not ticked = Connex pays it. */
+function costFields(fd: FormData) {
+  const category = oneOf(fd, 'category', ENUMS.cost);
+  if (!category) go(backPath(fd), 'err', 'Choose the cost line.');
+  const estimated_amount = num(fd, 'estimated_amount'), actual_amount = num(fd, 'actual_amount'), description = str(fd, 'description');
+  if (estimated_amount == null && actual_amount == null) go(backPath(fd), 'err', 'Type the expected amount, the actual amount, or both.');
+  if (category === 'Other' && !description) go(backPath(fd), 'err', 'Say what this cost is for in Description.');
+  return { category, ...inCurrency(fd), estimated_amount, actual_amount, description, supplier: str(fd, 'supplier'), bill_no: str(fd, 'bill_no'),
+    booked_on: date(fd, 'booked_on') ?? undefined, billable_to_customer: bool(fd, 'billable_to_customer'), variance_note: str(fd, 'variance_note') };
+}
 
 export async function addCostLine(fd: FormData) {
-  const sid = str(fd, 'shipment_id')!;
-  const category = oneOf(fd, 'category', ENUMS.cost);
-  if (!category) go(backPath(fd), 'err', 'Choose the cost category.');
-  await act(fd, `/shipments/${sid}?tab=money`, 'Cost line added.', async (sb) => {
-    const { data, error: e } = await sb.from('cost_lines').insert({ shipment_id: sid, category, ...inCurrency(fd), estimated_amount: num(fd, 'estimated_amount'), actual_amount: num(fd, 'actual_amount'), billable_to_customer: bool(fd, 'billable_to_customer'), variance_note: str(fd, 'variance_note'), payment_request_id: str(fd, 'payment_request_id') }).select('billable_to_customer').single();
-    if (!e) await syncTotals(sb, sid);
-    return e ?? (data?.billable_to_customer && !bool(fd, 'billable_to_customer') ? COST_WAITS : null);
+  const sid = str(fd, 'shipment_id')!, line = costFields(fd);
+  await act(fd, `/shipments/${sid}?tab=money`, `${costName(line.category)} booked.`, async (sb) => {
+    const { data, error } = await sb.from('cost_lines').insert({ shipment_id: sid, ...line }).select('billable_to_customer').single();
+    return error ?? (data?.billable_to_customer && !line.billable_to_customer ? COST_WAITS : null);
   });
 }
 
 export async function updateCostLine(fd: FormData) {
-  const id = str(fd, 'id')!;
-  const sid = str(fd, 'shipment_id')!;
-  await act(fd, `/shipments/${sid}?tab=money`, 'Cost line updated.', async (sb) => {
-    const { data, error: e } = await sb.from('cost_lines').update({ ...inCurrency(fd), billable_to_customer: bool(fd, 'billable_to_customer'), estimated_amount: num(fd, 'estimated_amount'), actual_amount: num(fd, 'actual_amount'), variance_note: str(fd, 'variance_note') }).eq('id', id).select('billable_to_customer').maybeSingle();
-    if (!e) await syncTotals(sb, sid);
-    return e ?? (data?.billable_to_customer && !bool(fd, 'billable_to_customer') ? COST_WAITS : null);
+  const sid = str(fd, 'shipment_id')!, line = costFields(fd);
+  await act(fd, `/shipments/${sid}?tab=money`, 'Cost saved.', async (sb) => {
+    const { data, error } = await sb.from('cost_lines').update(line).eq('id', str(fd, 'id')!).select('billable_to_customer').maybeSingle();
+    return error ?? (data?.billable_to_customer && !line.billable_to_customer ? COST_WAITS : null);
   });
+}
+
+/** Paid without a payment request, take that back, or remove a cost booked by mistake (it stays in the history). */
+export async function costStep(fd: FormData) {
+  const id = str(fd, 'id')!, sid = str(fd, 'shipment_id')!, step = str(fd, 'step');
+  const patch: TablesUpdate<'cost_lines'> | null = step === 'pay' ? { paid_on: date(fd, 'paid_on'), paid_how: str(fd, 'paid_how') } : step === 'unpay' ? { paid_on: null } : step === 'remove' ? { archived: true } : null;
+  if (!patch || (step === 'pay' && !patch.paid_on)) go(backPath(fd), 'err', 'Fill in the date it was paid.');
+  await act(fd, `/shipments/${sid}?tab=money`, step === 'pay' ? 'Marked as paid.' : step === 'unpay' ? 'The payment is taken back.' : 'Cost removed from the accounts. It stays in the history.',
+    async (sb) => (await sb.from('cost_lines').update(patch).eq('id', id)).error);
+}
+
+/** An invoice is our fee plus the charges the customer refunds. */
+function invoiceAmounts(fd: FormData) {
+  const fee = num(fd, 'fee') ?? 0, refund_amount = num(fd, 'refund_amount') ?? 0;
+  if (fee < 0 || refund_amount < 0) go(backPath(fd), 'err', 'The amounts of an invoice cannot be below zero.');
+  return { amount: Math.round((fee + refund_amount) * 100) / 100, refund_amount };
 }
 
 export async function addInvoice(fd: FormData) {
   const sid = str(fd, 'shipment_id')!;
   const no = str(fd, 'invoice_no');
-  const amount = num(fd, 'amount');
-  if (!no || amount == null) go(backPath(fd), 'err', 'Invoice number and amount are needed.');
+  const { amount, refund_amount } = invoiceAmounts(fd);
+  if (!no || !amount) go(backPath(fd), 'err', 'Invoice number and amount are needed.');
   await act(fd, `/shipments/${sid}?tab=money`, `Invoice ${no} saved.`, async (sb) => {
-    const { data, error: e } = await sb.from('invoices').insert({ shipment_id: sid, invoice_no: no, amount, ...inCurrency(fd), invoice_date: date(fd, 'invoice_date') ?? undefined, due_date: date(fd, 'due_date'), status: fd.get('issue') === 'yes' ? 'Issued' : 'Draft' }).select('status').single();
-    if (!e) await syncTotals(sb, sid);
+    const { data, error: e } = await sb.from('invoices').insert({ shipment_id: sid, invoice_no: no, amount, refund_amount, ...inCurrency(fd), invoice_date: date(fd, 'invoice_date') ?? undefined, due_date: date(fd, 'due_date'), status: fd.get('issue') === 'yes' ? 'Issued' : 'Draft' }).select('status').single();
     return e ?? (data?.status === 'Draft' && fd.get('issue') === 'yes' ? INVOICE_WAITS : null);
   });
 }
@@ -519,7 +523,6 @@ export async function decideLimit(fd: FormData) {
     const { data: q } = await sb.from('limit_requests').select('kind, shipment_id').eq('id', str(fd, 'id')!).maybeSingle();
     const { error } = await sb.rpc('decide_limit', { p_id: str(fd, 'id')!, p_approve: yes, p_reason: str(fd, 'reason') ?? undefined });
     if (error) return error;
-    if (yes && q?.shipment_id) await syncTotals(sb, q.shipment_id);
     if (yes && (q?.kind === 'Invoice' || q?.kind === 'Due date') && (await sb.from('limit_requests').select('id').eq('shipment_id', q.shipment_id!).eq('status', 'Waiting').in('kind', ['Invoice', 'Due date'])).data?.length) return { ok: 'Approved. The invoice still waits for another answer.' };
     return null;
   });
@@ -534,13 +537,12 @@ export async function invoiceStep(fd: FormData) {
       return error ?? (data?.status === 'Draft' ? INVOICE_WAITS : null);
     }
     if (step === 'edit') {
-      const amt = num(fd, 'amount');
-      if (amt == null) return { message: 'Enter the amount.' };
+      const amounts = invoiceAmounts(fd);
+      if (!amounts.amount) return { message: 'Enter the amount.' };
       // Only a draft: what the customer already received is not rewritten here.
-      const { data, error } = await sb.from('invoices').update({ amount: amt, invoice_date: date(fd, 'invoice_date') ?? undefined, due_date: date(fd, 'due_date') }).eq('id', id).eq('status', 'Draft').select('shipment_id').maybeSingle();
+      const { data, error } = await sb.from('invoices').update({ ...amounts, invoice_date: date(fd, 'invoice_date') ?? undefined, due_date: date(fd, 'due_date') }).eq('id', id).eq('status', 'Draft').select('shipment_id').maybeSingle();
       if (error) return error;
       if (!data) return { message: 'This invoice is already issued.' };
-      await syncTotals(sb, data.shipment_id);
       return { ok: 'Draft invoice saved.' };
     }
     if (step === 'pay') {
