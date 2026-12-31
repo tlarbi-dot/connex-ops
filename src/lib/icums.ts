@@ -14,8 +14,11 @@ export const ICUMS_BOXES = [
   ['declaration_no', 'Declaration / BOE no.', 'text'], ['boe_submitted_on', 'BOE submitted', 'date'], ['boe_assessed_on', 'BOE assessed', 'date'],
   ['do_no', 'DO number', 'text'], ['do_valid_until', 'DO valid until', 'date'],
   ['ucl_on', 'On the UCL since', 'date'], ['ucl_cleared_on', 'Cleared from the UCL', 'date'],
+  ['cleared_on', 'Customs cleared (gate out)', 'date'], ['delivered_at', 'Delivered (gate out)', 'date'],
 ] as const;
 export type IcumsBox = (typeof ICUMS_BOXES)[number][0];
+/** The day the cargo left through the gate is the day it was cleared and delivered, so ICUMS wins over what the file says. */
+export const GATE_OUT: readonly IcumsBox[] = ['cleared_on', 'delivered_at'];
 export interface IcumsContainer { no: string; size: string; seal: string }
 export interface Icums { bl: string; status: string; demurrage: string | null; boxes: Partial<Record<IcumsBox, string>>; containers: IcumsContainer[]; listed: number }
 
@@ -66,6 +69,10 @@ export function readIcums(pasted: string): Icums | null {
   const submitted = boe ? find(/^boe declaration submitted/, boe).at(-1)?.on : undefined, assessed = boe ? find(/^boe declaration assess?ment/, boe)[0]?.on : undefined;
   const listed = events.findIndex((e) => /registered with ucl/.test(e.what)), cleared = events.findIndex((e) => /^cleared ucl/.test(e.what));
 
+  // Out through the gate, and not back in after that. The last container counts.
+  const out = events.findIndex((e) => /^gate[ -]?out confirm(ed)? end/.test(e.what)), back = events.findIndex((e) => /^gate[ -]?in\b/.test(e.what));
+  const gone = out >= 0 && (back < 0 || out < back) ? events[out]!.on : null;
+
   const ship = at('Vessel Name(Flight) / Voyage No.'), cut = ship.lastIndexOf(' / '), order = at('D/O No.');
   const found: Record<IcumsBox, string | null | undefined> = {
     bl_or_awb_no: bl, vessel_or_flight: cut < 0 ? ship : ship.slice(0, cut).trim(), voyage: cut < 0 ? '' : ship.slice(cut + 3).trim(),
@@ -76,6 +83,7 @@ export function readIcums(pasted: string): Icums | null {
     ucl_on: events[listed]?.on,
     // On the list again after it was cleared: it is not cleared now.
     ucl_cleared_on: cleared >= 0 && (listed < 0 || cleared < listed) ? events[cleared]!.on : null,
+    cleared_on: gone, delivered_at: gone,
   };
   const containers = lines.slice(start).flatMap((l) => {
     const c = l.split('\t').map((x) => x.trim());

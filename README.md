@@ -182,7 +182,7 @@ The database enforces these rules, not only the screens:
 
 ## Check ICUMS
 
-At the top of **File details**. Somebody searches the BL number on the public Cargo Tracking page of ICUMS, copies the whole result and pastes it. `src/lib/icums.ts` reads the text in the browser, and the screen shows what the file says beside what ICUMS says. Empty boxes are ticked, boxes that differ are not, and only ticked boxes are saved. A result for another BL number is refused. Containers are behind a second tab on ICUMS, so they need a second copy.
+At the top of **File details**. Somebody searches the BL number on the public Cargo Tracking page of ICUMS, copies the whole result and pastes it. `src/lib/icums.ts` reads the text in the browser, and the screen shows what the file says beside what ICUMS says. Empty boxes are ticked, boxes that differ are not, and only ticked boxes are saved. When the history shows "Gate Out Confirm End" (and no later gate in), that day is offered as both Customs cleared and Delivered; those two are ticked even when the file has another date. A result for another BL number is refused. Containers are behind a second tab on ICUMS, so they need a second copy.
 
 The app does not visit ICUMS itself: that site refuses requests that do not come from its own pages. With permission or an official connection, `readIcums` can stay as it is and only the paste box changes.
 

@@ -195,7 +195,7 @@ export async function saveIcums(fd: FormData) {
     const { data: now, error } = await sb.from('shipments').select('*').eq('id', id).maybeSingle();
     if (error || !now) return error ?? { message: 'This file was not found.' };
     // Somebody else saved the file while this person was comparing.
-    const moved = use.filter(([k]) => String(now[k as IcumsBox] ?? '') !== shown(`was_${k}`));
+    const moved = use.filter(([k]) => { const v = String(now[k as IcumsBox] ?? ''); return (STAMPS.has(k) ? v.slice(0, 10) : v) !== shown(`was_${k}`); });
     if (moved.length) return { message: `Somebody changed ${moved.map((b) => b[1]).join(', ')} in the meantime. Nothing was saved. Check ICUMS again.` };
     const patch: Record<string, unknown> = {};
     for (const [k, , kind] of use) patch[k] = kind === 'date' ? date(fd, `new_${k}`) : kind === 'number' ? num(fd, `new_${k}`) : str(fd, `new_${k}`)?.slice(0, 120) ?? null;

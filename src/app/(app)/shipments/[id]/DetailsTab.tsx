@@ -32,7 +32,7 @@ export function DetailsTab({ me, file, people, leads, here, names, settings }: C
   const late = canFill(role, 'delay_cargo');
   const delay = (column: 'delay_cargo' | 'delay_permits' | 'delay_customs' | 'delay_line' | 'delay_terminal' | 'delay_clearance' | 'delay_money', label = 'Reason for delay') =>
     <div className="delay"><Field label={label} name={column} disabled={off(column)} defaultValue={s[column]} placeholder={late ? 'If this part is late, say why' : undefined} /></div>;
-  const mineNow = Object.fromEntries(ICUMS_BOXES.map(([k]) => [k, String(s[k] ?? '')])) as Record<IcumsBox, string>;
+  const mineNow = Object.fromEntries(ICUMS_BOXES.map(([k]) => [k, k === 'delivered_at' ? toInputDate(s[k]) : String(s[k] ?? '')])) as Record<IcumsBox, string>;
   const ends = file.containers.filter((c) => !c.gated_out_at && c.free_time_end).map((c) => c.free_time_end!).sort();
   return (<div className="stack lg">
     {canWork(role, 'file') && <IcumsCheck id={s.id} here={here} mine={mineNow} may={ICUMS_BOXES.map((b) => b[0]).filter((k) => canFill(role, k))}

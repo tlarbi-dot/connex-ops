@@ -42,3 +42,14 @@ test('the same BL and the same values', () => {
   assert.ok(!sameBl('100200301', '100200300')); assert.ok(!sameBl('9100200300', '100200300'));
   assert.ok(sameValue('weight_kg', '50985', '50985.00')); assert.ok(sameValue('port_of_loading', 'ANTWERPEN', 'Antwerpen')); assert.ok(!sameValue('eta', '2026-11-03', '2026-11-04'));
 });
+test('gate out is the day of clearance and of delivery', () => {
+  const days = (s: string) => { const b = readIcums(head({ 'Current Status': 'Gate Out Confirm End' }) + s)!.boxes; return [b.cleared_on, b.delivered_at]; };
+  const none = [undefined, undefined], out = event(8, 'Gate Out Confirm End', '05/12/2026 14:10');
+  assert.deepEqual(days(story), none, 'no gate out in the history');
+  assert.deepEqual(days(out + story), ['2026-12-05', '2026-12-05']);
+  assert.deepEqual(days(event(9, 'Gate Out Confirm End', '07/12/2026 09:00') + out + story), ['2026-12-07', '2026-12-07'], 'the last container');
+  assert.deepEqual(days(event(9, 'BOE Declaration Receipt', '09/12/2026 09:00', '71120000002') + out + story), ['2026-12-05', '2026-12-05'], 'something else after it');
+  assert.deepEqual(days(out + event(7, 'Gate In Confirm End', '01/12/2026 09:00') + story), ['2026-12-05', '2026-12-05'], 'in, then out');
+  assert.deepEqual(days(event(9, 'Gate In Confirm End', '06/12/2026 09:00') + out + story), none, 'back in');
+  assert.deepEqual(days(event(8, 'Gate Out Submitted', '05/12/2026 14:10') + story), none, 'only asked for');
+});

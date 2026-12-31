@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { saveIcums } from '@/app/actions';
-import { ICUMS_BOXES, ICUMS_URL, joinIcums, plain, readIcums, sameBl, sameValue, type Icums, type IcumsBox } from '@/lib/icums';
+import { GATE_OUT, ICUMS_BOXES, ICUMS_URL, joinIcums, plain, readIcums, sameBl, sameValue, type Icums, type IcumsBox } from '@/lib/icums';
 import { fmtDate } from '@/lib/format';
 import { SubmitButton } from './SubmitButton';
 import { Pill } from './ui';
@@ -45,17 +45,19 @@ export function IcumsCheck({ id, here, mine, may, boxes, mayBoxes, freeEnd, last
             <thead><tr><th aria-label="Save" /><th>Box</th><th>This file</th><th>ICUMS</th></tr></thead>
             <tbody>{differ.map(([k, label]) => (
               <tr key={k}>
-                <td>{may.includes(k) ? <input type="checkbox" name="use" value={k} defaultChecked={!mine[k]} aria-label={`Save ${label}`} /> : <span className="xs muted">Not your role</span>}
+                <td>{may.includes(k) ? <input type="checkbox" name="use" value={k} defaultChecked={!mine[k] || GATE_OUT.includes(k)} aria-label={`Save ${label}`} /> : <span className="xs muted">Not your role</span>}
                   <input type="hidden" name={`new_${k}`} value={got.boxes[k]} /><input type="hidden" name={`was_${k}`} value={mine[k]} /></td>
                 <td><b>{label}</b></td><td>{show(k, mine[k])}{mine[k] && <div className="xs late">Different</div>}</td><td>{show(k, got.boxes[k]!)}</td>
               </tr>))}</tbody>
           </Table>}
+          {differ.some(([k]) => GATE_OUT.includes(k)) && <p className="small"><b>Gate out:</b> ICUMS shows the cargo left on {fmtDate(got.boxes.cleared_on!)}. That day becomes the customs cleared and the delivered date.</p>}
+          {/gate[ -]?out/i.test(got.status) && !got.boxes.cleared_on && <p className="small late">ICUMS says {got.status}, but the page you copied does not show the day. Click <b>Tracking List</b> on the ICUMS page, copy the page again and paste it above.</p>}
           {fresh.length > 0 && <fieldset><legend>Containers not on this file</legend>
             <div className="stack">{fresh.map((c) => <label key={c.no} className="tick-label">{mayBoxes && <input type="checkbox" name="box" value={[c.no, c.size, c.seal].join('|')} defaultChecked />}<span><b className="mono">{c.no}</b> · {c.size}{c.seal && <> · seal {c.seal}</>}</span></label>)}</div>
             {!mayBoxes && <p className="small muted">Your role cannot add containers.</p>}</fieldset>}
           {got.listed > 0 && !got.containers.length && <p className="small">ICUMS lists {got.listed} container{got.listed > 1 ? 's' : ''}. To read them, click <b>Container List</b> on the ICUMS page, copy the page again and paste it above.</p>}
           {got.demurrage && got.demurrage !== freeEnd && <p className="small"><b>Demurrage:</b> ICUMS shows {fmtDate(got.demurrage)}{freeEnd ? <>, this file counts free time until {fmtDate(freeEnd)}</> : ''}. Ask the shipping line which date is right. This is not saved.</p>}
-          <p className="small muted">{same.length ? `${same.length} box${same.length > 1 ? 'es are' : ' is'} already the same: ${same.map((b) => b[1]).join(', ')}.` : ''} {differ.some(([k]) => mine[k]) && 'Boxes that differ are not ticked: tick one to replace what the file says.'}</p>
+          <p className="small muted">{same.length ? `${same.length} box${same.length > 1 ? 'es are' : ' is'} already the same: ${same.map((b) => b[1]).join(', ')}.` : ''} {differ.some(([k]) => mine[k]) && 'Boxes that differ are not ticked, except the gate-out dates: tick one to replace what the file says.'}</p>
           {canSave && <div><SubmitButton className="btn pri">Save the ticked boxes</SubmitButton></div>}
         </form>}
       </div>
