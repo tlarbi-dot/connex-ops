@@ -6,7 +6,7 @@ import { canSeePrices, limitFor } from '@/lib/roles';
 import { fmtDate, fmtDateTime, isPast, money, relTime } from '@/lib/format';
 import { InvoiceActions, PaymentActions } from '@/components/MoneyActions';
 import { LimitRequests } from '@/components/LimitRequests';
-import { InGhs, PageHead, Empty, Pill } from '@/components/ui';
+import { InGhs, PageHead, Pair, Empty, Pill } from '@/components/ui';
 import { Table } from '@/components/Table';
 import { x, xMoney } from '@/lib/cells';
 
@@ -34,7 +34,7 @@ export default async function PaymentsPage() {
   const show = { names, meId: me.profile.id, role: me.profile.role, settings, back: '/payments' };
   return (
     <>
-      <PageHead art="pay" title="Payments" sub={<>Your limit for payments: {limit === null ? 'no limit' : limit > 0 ? money(limit) : 'you cannot approve payments'}</>} />
+      <PageHead art="pay" title="Payments" sub={<>Your limit for payments: {limit === null ? 'no limit' : limit > 0 ? money(limit) : 'you cannot approve payments'}</>} actions={<Pair of="money" on="/payments" />} />
       <section className="card" id="limits">
         <div className="sec-head"><h2>Discounts, write-offs and credit waiting for approval</h2><span className={`pill ${waiting.length ? 'warn' : 'mute'}`}>{waiting.length}</span></div>
         {!waiting.length ? <p className="pad small muted">Nothing here. A change above somebody’s limit waits here and does not count until it is approved.</p>

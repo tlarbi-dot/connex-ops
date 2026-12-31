@@ -7,7 +7,7 @@ import { Icon } from '@/components/Icon';
 import { SubmitButton } from '@/components/SubmitButton';
 import { Table } from '@/components/Table';
 import { Tabs } from '@/components/Tabs';
-import { Empty, PageHead, Pill, one, type SP } from '@/components/ui';
+import { Empty, PageHead, Pair, Pill, one, type SP } from '@/components/ui';
 import { WaybillButtons } from '@/components/WaybillButtons';
 import { requireMe } from '@/lib/auth';
 import { x } from '@/lib/cells';
@@ -54,7 +54,7 @@ export default async function WaybillsPage(props: { searchParams: Promise<SP> })
     <>
       <AutoRefresh />
       <PageHead art="truck" title="Waybill (CMR)" sub="Proof of delivery for every truck. Booking a truck prepares its waybill by itself."
-        actions={<>{manager && <Popover label="Company numbers" cls="btn"><form action={saveWaybillCompany} className="stack"><Back to="/waybills" />
+        actions={<><Pair of="store" on="/waybills" />{manager && <Popover label="Company numbers" cls="btn"><form action={saveWaybillCompany} className="stack"><Back to="/waybills" />
           <Field label="Company registration number" name="reg_no" defaultValue={co.reg_no} /><Field label="TIN / VAT number" name="tin" defaultValue={co.tin} />
           <Field label="Days to report shortage or damage in writing" name="claim_days" type="number" min="1" step="1" defaultValue={co.claim_days} required />
           <p className="small muted">These are printed on every waybill.</p><SubmitButton className="btn acc">Save</SubmitButton></form></Popover>}{make}</>} />

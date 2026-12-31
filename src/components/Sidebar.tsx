@@ -6,14 +6,16 @@ import { logout } from '@/app/actions';
 import { isManager, canSeeFinance, canSeePrices, canWork } from '@/lib/roles';
 import type { Profile } from '@/lib/auth';
 import { Avatar } from './ui';
+import { NavGroup } from './NavGroup';
 import { NavLink } from './NavLink';
 import { Menu } from './Menu';
 
 export interface NavCounts { open: number; red: number; mine: number; next: number; toApprove: number; exceptions: number }
 
 export function Sidebar({ me, counts, monthly, forecast }: { me: Profile; counts: NavCounts; monthly: boolean; forecast: boolean }) {
-  const item = (href: string, icon: GlyphName, label: string, badge?: number, hot = false) => (
-    <NavLink key={href} href={href}>
+  const prices = canSeePrices(me.role), clerk = me.role === 'Field Clerk';
+  const item = (href: string, icon: GlyphName, label: string, badge?: number, hot = false, also?: string) => (
+    <NavLink key={href} href={href} also={also}>
       <Glyph name={icon} /><span className="lb">{label}</span>
       {badge ? <span className={`badge ${hot ? 'hot' : ''}`}>{badge}</span> : null}
     </NavLink>
@@ -21,40 +23,40 @@ export function Sidebar({ me, counts, monthly, forecast }: { me: Profile; counts
   const brand = <Link href="/dashboard" className="brand" aria-label="CONNEX Operations Platform, Command Center"><Logo /><span><b>CONNEX</b><span>Operations Platform</span></span></Link>;
   return (
     <Suspense>
-      <Menu write={canWork(me.role, 'drop')} prices={canSeePrices(me.role)} next={counts.next} red={counts.red} toApprove={counts.toApprove}>
+      <Menu write={canWork(me.role, 'drop')} prices={prices} next={counts.next} red={counts.red} toApprove={counts.toApprove}>
         {brand}
         {canWork(me.role, 'open_file') && <NavLink href="/shipments/new" className="side-cta"><Icon name="plus" size={18} /><span className="lb">Open new file</span></NavLink>}
-        <div className="nav-group">
-          <span className="nav-label">Overview</span>
+        <NavGroup label="Home" paths={['/dashboard', '/board', '/performance']} badge={counts.red} hot>
           {item('/dashboard', 'dash', 'Command Center', counts.red, true)}
-          {canSeeFinance(me.role) && item('/finance', 'fin', 'Finance')}
-          {monthly && item('/reports/monthly', 'month', 'Monthly dashboard')}
-          {forecast && item('/reports/forecast', 'cash', 'Cash flow forecast')}
-          {item('/reports/aging', 'clock', 'Aging report')}
-          {item('/performance', 'perf', 'Performance')}
           {item('/board', 'board', 'Status board')}
-        </div>
-        <div className="nav-group">
-          <span className="nav-label">Operations</span>
+          {item('/performance', 'perf', 'Performance')}
+        </NavGroup>
+        <NavGroup label="Operations" paths={['/intake', '/field', '/shipments', '/exceptions', '/customers']} badge={clerk ? counts.next : counts.exceptions}>
           {canWork(me.role, 'drop') && item('/intake', 'upload', 'Drop a folder')}
-          {canWork(me.role, 'field') && item('/field', 'truck', me.role === 'Field Clerk' ? 'My work' : 'Field work', me.role === 'Field Clerk' ? counts.next : undefined)}
-          {item('/shipments', 'ship', 'Shipments', counts.open)}
-          {item('/shipments?view=mine', 'tasks', 'My files', counts.mine)}
-          {canSeePrices(me.role) && item('/payments', 'pay', 'Payments', counts.toApprove, true)}
-          {item('/cash', 'cash', 'Cash advances')}
+          {item('/shipments', 'ship', 'Shipments & files', counts.open)}
           {item('/exceptions', 'alert', 'Exceptions & actions', counts.exceptions)}
-          {item('/waybills', 'waybill', 'Waybill (CMR)')}
-          {item('/warehouse', 'warehouse', 'Warehouse')}
-          {canSeePrices(me.role) && item('/customers', 'clients', 'Customers')}
+          {prices && item('/customers', 'clients', 'Customers')}
+          {canWork(me.role, 'field') && item('/field', 'truck', clerk ? 'My work' : 'Field work', clerk ? counts.next : undefined)}
+        </NavGroup>
+        <NavGroup label="Finance & accounting" paths={['/payments', '/cash', '/reports/forecast', '/finance']} badge={prices ? counts.toApprove : 0} hot>
+          {prices ? item('/payments', 'pay', 'Payments & advances', counts.toApprove, true, '/cash') : item('/cash', 'cash', 'Cash advances')}
+          {forecast && item('/reports/forecast', 'cash', 'Cash forecast')}
+          {canSeeFinance(me.role) && item('/finance', 'fin', 'Finance')}
+        </NavGroup>
+        <NavGroup label="Warehouse" paths={['/warehouse', '/waybills']}>
+          {item('/warehouse', 'warehouse', 'Warehouse & waybill', undefined, false, '/waybills')}
+        </NavGroup>
+        <NavGroup label="Reports" paths={['/reports/weekly', '/reports/monthly', '/reports/aging']}>
           {item('/reports/weekly', 'report', 'Weekly report')}
-        </div>
+          {monthly && item('/reports/monthly', 'month', 'Monthly report')}
+          {item('/reports/aging', 'clock', 'Aging report')}
+        </NavGroup>
         {isManager(me.role) && (
-          <div className="nav-group">
-            <span className="nav-label">Admin</span>
+          <NavGroup label="Admin" paths={['/import', '/settings']}>
             {item('/import', 'importer', 'Import register')}
             {item('/settings', 'settings', 'Limits & thresholds')}
             {item('/settings/users', 'users', 'Staff & logins')}
-          </div>
+          </NavGroup>
         )}
         <div className="me">
           <Avatar name={me.full_name} size={36} />

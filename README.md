@@ -137,6 +137,7 @@ The database enforces these rules, not only the screens:
 
 ## On the phone: My work
 
+- The menu has drop downs: Home, Operations, Finance & accounting, Warehouse, Reports and Admin. The group of the current page is open; what a person opens or closes is remembered on their device (`src/components/NavGroup.tsx`). Payments and Cash advances share one item, and so do Warehouse and Waybill: the buttons at the top of those pages switch between them.
 - A Field Clerk starts on **My work** (`/field`): their own tasks, their cash, the trucks that are moving, delivery photos that are missing, containers in port and empties to return. Late and nearly out of free time comes in red. Everybody else who works on containers and trucks finds the same page in the menu as Field work.
 - A file opens with big buttons: take a photo, write a note, report a problem, ask for cash, goods in or out, left the port, truck left, delivered, empty returned. "Full file" opens the normal page.
 - Every file box in the app has a camera button on a phone or tablet. A phone photo is made smaller before it is sent (about 0.5 MB).

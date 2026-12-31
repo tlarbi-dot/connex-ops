@@ -37,6 +37,12 @@ export function PageHead({ title, sub, crumb, actions, children, mono, art }: { 
   );
 }
 
+/** Two pages behind one menu item: the button to go to the other. */
+const PAIRS = { money: [['/payments', 'Payments'], ['/cash', 'Cash advances']], store: [['/warehouse', 'Warehouse'], ['/waybills', 'Waybill (CMR)']] } as const;
+export function Pair({ of, on }: { of: keyof typeof PAIRS; on: string }) {
+  return <nav className="seg" aria-label="Switch page">{PAIRS[of].map(([href, label]) => <Link key={href} href={href} className={on === href ? 'on' : ''} aria-current={on === href ? 'page' : undefined}>{label}</Link>)}</nav>;
+}
+
 /** One number of the strip in the page band, with a link to the list behind it. */
 export function Fig({ v, n, href, bad, art }: { v: React.ReactNode; n: React.ReactNode; href?: string; bad?: boolean; art?: ArtName }) {
   const inner = <><span className="v">{v}</span><span className="n">{n}</span>{art && <Art name={art} />}</>;

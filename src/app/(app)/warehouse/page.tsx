@@ -7,7 +7,7 @@ import { fmtDateTime } from '@/lib/format';
 import { addMovement } from '@/app/actions';
 import { Back, Field, Popover, Select } from '@/components/form';
 import { FileField } from '@/components/FileField';
-import { PageHead, Empty, one, type SP } from '@/components/ui';
+import { PageHead, Pair, Empty, one, type SP } from '@/components/ui';
 import { canWork } from '@/lib/roles';
 import { Table } from '@/components/Table';
 import { x } from '@/lib/cells';
@@ -28,11 +28,11 @@ export default async function WarehousePage(props: { searchParams: Promise<SP> }
   return (
     <>
       <PageHead art="warehouse" title="Warehouse" sub="Stock is worked out from receipts, dispatches and adjustments."
-        actions={canWork(profile.role, 'field') && <Popover label="Record a movement" cls="btn acc"><form action={addMovement} className="stack"><Back to="/warehouse" />
+        actions={<><Pair of="store" on="/warehouse" />{canWork(profile.role, 'field') && <Popover label="Record a movement" cls="btn acc"><form action={addMovement} className="stack"><Back to="/warehouse" />
           <Select label="Movement" name="movement_type" options={ENUMS.movement} defaultValue="Receipt" /><Select label="Customer" name="customer_id" options={customers.map((c) => ({ value: c.id, label: c.name }))} blank="Choose…" required />
           <Select label="File" name="shipment_id" options={files.map((f) => ({ value: f.id, label: f.file_ref }))} blank="None" /><Field label="Item" name="item" required />
           <Field label="Quantity" name="quantity" type="number" required hint="Use a minus only for adjustments" /><Field label="Unit" name="unit" defaultValue="pcs" /><Field label="Location" name="location" /><Field label="Condition" name="condition_notes" />
-          <FileField label="Photo" name="photo" accept="image/*" /><SubmitButton className="btn acc">Save</SubmitButton></form></Popover>} />
+          <FileField label="Photo" name="photo" accept="image/*" /><SubmitButton className="btn acc">Save</SubmitButton></form></Popover>}</>} />
       <section className="card"><div className="sec-head"><h2>Stock on hand</h2></div>
         {stock.length === 0 ? <Empty icon="warehouse">The warehouse is empty. Record a receipt when goods come in, and the stock is counted here.</Empty> : <Table excel="Stock on hand"><thead><tr><th>Item</th><th>Customer</th><th className="r">On hand</th><th>Location</th><th>Last movement</th></tr></thead>
           <tbody>{stock.map((s) => <tr key={`${s.customer_id}|${s.item_key}|${s.unit}`}><td><b>{s.item}</b></td><td>{s.customer_name}</td><td className={`r ${Number(s.quantity) < 0 ? 'late' : ''}`} {...x(Number(s.quantity), { Unit: s.unit })}>{Number(s.quantity).toLocaleString('en-GB')} {s.unit}</td><td>{s.locations ?? '—'}</td><td>{fmtDateTime(s.last_moved_at)}</td></tr>)}</tbody></Table>}</section>

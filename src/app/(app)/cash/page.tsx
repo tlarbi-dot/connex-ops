@@ -5,7 +5,7 @@ import { db } from '@/lib/supabase/server';
 import { every, latest, cashStatus, loadRefs, noPrices, ok, loadSettings, staffMap } from '@/lib/data';
 import { fmtDateTime, money, relTime } from '@/lib/format';
 import { CashActions } from '@/components/MoneyActions';
-import { PageHead, Empty, Pill } from '@/components/ui';
+import { PageHead, Pair, Empty, Pill } from '@/components/ui';
 import { Table } from '@/components/Table';
 import { x } from '@/lib/cells';
 
@@ -27,7 +27,7 @@ export default async function CashPage(props: { searchParams: Promise<SP> }) {
   const out = rows.filter((c) => c.status === 'Issued' || c.status === 'Overdue');
   return (
     <>
-      <PageHead art="coins" title="Cash advances" sub={<>{money(out.reduce((a, c) => a + c.amount, 0))} {clerk ? 'with you now' : 'with officers now'}. Advances must be retired within {String(settings['cash_advance_retire_hours'] ?? 48)} hours, with receipts. No new advance while one is overdue. Request one from the shipment file.</>} />
+      <PageHead art="coins" title="Cash advances" sub={<>{money(out.reduce((a, c) => a + c.amount, 0))} {clerk ? 'with you now' : 'with officers now'}. Advances must be retired within {String(settings['cash_advance_retire_hours'] ?? 48)} hours, with receipts. No new advance while one is overdue. Request one from the shipment file.</>} actions={!clerk && <Pair of="money" on="/cash" />} />
       <section className="card">{rows.length === 0 ? <Empty icon="cash">No cash advances yet.</Empty> : (
         <><Table excel="Cash advances">
           <thead><tr><th>Status</th><th>Officer</th><th>File</th><th>Purpose</th><th className="r">Amount</th><th>Issued</th><th>Retire by</th><th className="r">Spent / returned</th><th /></tr></thead>
