@@ -1,3 +1,4 @@
+import { TRANSIT } from './regime';
 import { fmtDate } from './format';
 import { excelDate, readXlsx, type Cell } from './xlsx';
 import { STAGES, type Stage } from './constants';
@@ -109,7 +110,7 @@ export function readRegister(bytes: Uint8Array, today = new Date().toISOString()
     const file: RegisterRow['file'] = {
       service_type: /export/i.test(type) ? 'Export' : 'Import',
       mode: /road/i.test(type) ? 'Road' : /air/i.test(type) ? 'Air' : 'Sea',
-      regime: /transship/i.test(type) ? 'Transshipment' : /transit/i.test(type) ? 'Transit' : null,
+      regime: /transship|transit/i.test(type) ? TRANSIT : null,
       register_no: id, register_status: status,
       register_remarks: [C.rem1, C.rem2, C.rem3, C.rem4, C.rem5].map((i) => text(r[i])).filter((x): x is string => !!x && !/^\d+(\.\d+)?$/.test(x)).join(' · ') || null,
       shipper: text(r[C.shipper]), cargo_description: text(r[C.commodity]),

@@ -1,3 +1,4 @@
+import { regimeOf } from '@/lib/regime';
 import { ShipmentId } from '@/components/ShipmentId';
 import { CurrencyRate } from '@/components/CurrencyRate';
 import { completedOn, ratesOf } from '@/lib/metrics';
@@ -21,7 +22,7 @@ import { SubmitButton } from '@/components/SubmitButton';
 const MOVES = ['permits', 'permits_applied_on', 'boe_submitted_on', 'boe_assessed_on', 'duty_paid_on', 'line_paid_on', 'cleared_on', 'delivered_at', 'invoiced_at', 'closed_at'] as const;
 
 export function DetailsTab({ me, file, people, leads, here, names, settings }: Ctx) {
-  const s = file.s, { regimes } = formDefaults(settings), role = me.profile.role;
+  const s = file.s, regime = regimeOf(s), { regimes } = formDefaults(settings), role = me.profile.role;
   const asked = file.limits.find((q) => q.kind === 'Quote' && q.status === 'Waiting');
   /** Boxes that belong to another role can be read but not changed. */
   const off = (column: string) => !canFill(role, column) || undefined;
@@ -38,7 +39,7 @@ export function DetailsTab({ me, file, people, leads, here, names, settings }: C
       boxes={file.containers.map((c) => c.container_no!)} mayBoxes={canAddBox(role)} freeEnd={ends[0] ?? null}
       last={s.icums_checked_at ? `${s.icums_status ?? 'No status'} · checked ${fmtDateTime(s.icums_checked_at)}` : null} />}
     <form action={updateShipment} className="stack lg">
-      <input type="hidden" name="id" value={s.id} /><Back to={here} />
+      <input type="hidden" name="id" value={s.id} /><input type="hidden" name="of_service" value={s.service_type} /><Back to={here} />
       <fieldset>
         <legend>People</legend>
         <div className="form-grid">
@@ -66,7 +67,7 @@ export function DetailsTab({ me, file, people, leads, here, names, settings }: C
           <Field label="Shipper" name="shipper" disabled={off('shipper')} defaultValue={s.shipper} />
           <Field label="Containers, if numbers are not known" name="container_spec" disabled={off('container_spec')} defaultValue={s.container_spec} placeholder="2 x 40, 1 x 20" />
           <Field label="Free days" name="free_days" disabled={off('free_days')} type="number" min="0" defaultValue={s.free_days} hint="Empty: the customer’s or the standard" />
-          <Select label="Customs regime" name="regime" disabled={off('regime')} options={s.regime && !regimes.includes(s.regime) ? [s.regime, ...regimes] : regimes} defaultValue={s.regime} blank="Normal" />
+          <Select label="Customs regime" name="regime" disabled={off('regime')} options={regime && !regimes.includes(regime) ? [regime, ...regimes] : regimes} defaultValue={regime} blank={regime ? undefined : '—'} />
           <Field label="Pre-alert received" name="pre_alert_on" disabled={off('pre_alert_on')} type="date" defaultValue={s.pre_alert_on} />
           <Field label="File opened" name="opened_on" disabled={off('opened_on')} type="date" defaultValue={s.opened_on} />
           <Field label="ETD" name="etd" disabled={off('etd')} type="date" defaultValue={s.etd} />

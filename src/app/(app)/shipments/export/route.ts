@@ -5,6 +5,7 @@ import { loadFacts, loadSettings } from '@/lib/data';
 import { applyFilters, boardFiles } from '@/lib/filters';
 import type { Facts } from '@/lib/facts';
 import { canSeeFinance } from '@/lib/roles';
+import { regimeOf } from '@/lib/regime';
 import { evaluate, targets, worst } from '@/lib/sla';
 import { fmtDate } from '@/lib/format';
 import { fileName, writeXlsx } from '@/lib/xlsx';
@@ -27,7 +28,7 @@ export async function GET(req: Request) {
   const cfg = targets(settings);
   const rows = p.view === 'board' ? boardFiles(all, { customer: p.customer, late: p.late === '1', mine: p.mine === '1' }, cfg, me.profile.id) : applyFilters(all, p, cfg, me.profile.id);
   const cols: Col[] = [
-    ['File', (s) => s.file_ref], ['Register no.', (s) => s.register_no], ['Service', (s) => s.service_type], ['Mode', (s) => s.mode], ['Regime', (s) => s.regime], ['Stage', (s) => s.status],
+    ['File', (s) => s.file_ref], ['Register no.', (s) => s.register_no], ['Service', (s) => s.service_type], ['Mode', (s) => s.mode], ['Regime', (s) => regimeOf(s)], ['Stage', (s) => s.status],
     ['Late or not', (s) => worst(evaluate(s, cfg)).text.replace(/^\S+ /, '')], ['Problem', (s) => evaluate(s, cfg)[0]?.problem], ['Customer', (s) => s.customer_name], ['Shipper', (s) => s.shipper], ['Cargo', (s) => s.cargo_description],
     ['BL / AWB', (s) => s.bl_or_awb_no], ['Containers', (s) => s.container_nos?.join(', ') || s.container_spec], ['TEU', (s) => s.teu], ['Line', (s) => s.shipping_line_or_airline], ['Vessel', (s) => s.vessel_or_flight], ['Voyage', (s) => s.voyage],
     ['Pre-alert', (s) => s.pre_alert_on], ['Opened', (s) => s.opened_on], ['ETD', (s) => s.etd], ['ETA', (s) => s.eta], ['ATA', (s) => s.ata],

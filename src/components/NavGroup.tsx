@@ -24,3 +24,17 @@ export function NavGroup({ label, paths, badge, hot, children }: { label: string
     </div>
   );
 }
+
+/** A menu item with its own small drop down. The item itself still opens its page. */
+export function NavSub({ label, path: root, link, children }: { label: string; path: string; link: React.ReactNode; children: React.ReactNode }) {
+  const path = usePathname(), id = useId(), key = `sub.${root}`, [choice, setChoice] = useState<boolean>();
+  useEffect(() => setChoice(read()[key]), [key]);
+  const open = choice ?? path.startsWith(root);
+  const flip = () => { setChoice(!open); try { localStorage.setItem(KEY, JSON.stringify({ ...read(), [key]: !open })); } catch { /* only for now */ } };
+  return (
+    <div className={`nav-sub ${open ? '' : 'shut'}`}>
+      <div className="nav-row">{link}<button type="button" className="nav-more" aria-label={label} aria-expanded={open} aria-controls={id} onClick={flip}><Icon name="chevron" size={16} /></button></div>
+      <div className="nav-kids" id={id}>{children}</div>
+    </div>
+  );
+}

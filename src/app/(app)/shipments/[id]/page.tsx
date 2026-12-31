@@ -1,3 +1,4 @@
+import { regimeOf } from '@/lib/regime';
 import { completedOn } from '@/lib/metrics';
 import { monthName, shiftMonth } from '@/lib/monthly';
 import Link from 'next/link';
@@ -77,7 +78,7 @@ export default async function ShipmentFilePage(props: { params: Promise<{ id: st
             {s.mode && <Pill cls="mute">{s.mode}</Pill>}
             {cust && cust.risk_rating !== 'Low' && <Pill v={cust.risk_rating}>{cust.risk_rating} risk</Pill>}
             {cust?.prepayment_required && <Pill cls="warn">Prepayment required</Pill>}
-            {s.regime && <Pill cls="info">{s.regime}</Pill>}
+            {s.regime && <Pill cls="info">{regimeOf(s)}</Pill>}
             {s.waiting_on && <Pill cls="warn">Waiting on {s.waiting_on.toLowerCase()}</Pill>}
             {s.archived && <Pill cls="bad">Archived</Pill>}
           </div>}

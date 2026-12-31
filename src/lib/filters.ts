@@ -1,9 +1,10 @@
 import { stageNo } from './constants';
 import { completedOn } from './metrics';
 import { isWorking, type Facts } from './facts';
+import { groupOf } from './regime';
 import { days, evaluate, type Targets } from './sla';
 
-export interface ListParams { view?: string; q?: string; status?: string; service?: string; customer?: string; line?: string; officer?: string; next?: string; sla?: string; month?: string }
+export interface ListParams { view?: string; group?: string; q?: string; status?: string; service?: string; customer?: string; line?: string; officer?: string; next?: string; sla?: string; month?: string }
 
 export const VIEWS = [
   { k: 'mine', label: 'My files' },
@@ -56,6 +57,7 @@ export function applyFilters(rows: Facts[], p: ListParams, cfg: Targets, me: str
   const out = rows.filter((s) =>
     inView(s, p.view || 'open', cfg, me, now)
     && (!q || [s.file_ref, s.register_no, s.bl_or_awb_no, s.declaration_no, s.customer_name, s.vessel_or_flight, s.cargo_description, s.shipper, s.container_spec, ...(s.container_nos ?? [])].some((v) => v && compact(v).includes(q)))
+    && (!p.group || groupOf(s) === p.group)
     && (!p.status || s.status === p.status) && (!p.service || s.service_type === p.service)
     && (!p.customer || s.customer_id === p.customer) && (!p.line || s.shipping_line_or_airline === p.line)
     && (!p.officer || (p.officer === 'none' ? !s.assigned_officer_id : s.assigned_officer_id === p.officer))

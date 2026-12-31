@@ -5,12 +5,13 @@ import { Icon, Logo } from './Icon';
 import { logout } from '@/app/actions';
 import { isManager, canSeeFinance, canSeePrices, canWork } from '@/lib/roles';
 import type { Profile } from '@/lib/auth';
+import { GROUPS, type Group } from '@/lib/regime';
 import { Avatar } from './ui';
-import { NavGroup } from './NavGroup';
+import { NavGroup, NavSub } from './NavGroup';
 import { NavLink } from './NavLink';
 import { Menu } from './Menu';
 
-export interface NavCounts { open: number; red: number; mine: number; next: number; toApprove: number; exceptions: number }
+export interface NavCounts { open: number; red: number; mine: number; next: number; toApprove: number; exceptions: number; groups: Record<Group, number> }
 
 export function Sidebar({ me, counts, monthly, forecast }: { me: Profile; counts: NavCounts; monthly: boolean; forecast: boolean }) {
   const prices = canSeePrices(me.role), clerk = me.role === 'Field Clerk';
@@ -33,7 +34,9 @@ export function Sidebar({ me, counts, monthly, forecast }: { me: Profile; counts
         </NavGroup>
         <NavGroup label="Operations" paths={['/intake', '/field', '/shipments', '/exceptions', '/customers']} badge={clerk ? counts.next : counts.exceptions}>
           {canWork(me.role, 'drop') && item('/intake', 'upload', 'Drop a folder')}
-          {item('/shipments', 'ship', 'Shipments & files', counts.open)}
+          <NavSub label="Import, export and transit" path="/shipments" link={<NavLink href="/shipments" split><Glyph name="ship" /><span className="lb">Shipments & files</span>{counts.open > 0 && <span className="badge">{counts.open}</span>}</NavLink>}>
+            {GROUPS.map((g) => <NavLink key={g.k} href={`/shipments?group=${g.k}`} className="nav kid"><span className="lb">{g.label}</span>{counts.groups[g.k] > 0 && <span className="badge">{counts.groups[g.k]}</span>}</NavLink>)}
+          </NavSub>
           {item('/exceptions', 'alert', 'Exceptions & actions', counts.exceptions)}
           {prices && item('/customers', 'clients', 'Customers')}
           {canWork(me.role, 'field') && item('/field', 'truck', clerk ? 'My work' : 'Field work', clerk ? counts.next : undefined)}

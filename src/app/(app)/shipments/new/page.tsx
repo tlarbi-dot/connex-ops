@@ -36,7 +36,7 @@ export default async function NewShipmentPage() {
             <Select label="Customer" name="customer_id" options={customers.map((c) => ({ value: c.id, label: c.name }))} blank="Choose…" required />
             <Select label="Service" name="service_type" options={ENUMS.service} blank="Choose…" required />
             <Select label="Mode" name="mode" options={ENUMS.mode} defaultValue="Sea" blank="—" />
-            <Select label="Customs regime" name="regime" options={start.regimes} blank="Normal" />
+            <Select label="Customs regime" name="regime" options={start.regimes} blank="Same as service" />
             <Select label="Assigned officer" name="assigned_officer_id" options={people} defaultValue={me.profile.id} blank="Choose…" required />
             <Select label="Desk lead" name="desk_lead_id" options={leads} defaultValue={leads.length === 1 ? leads[0]!.value : undefined} blank="Choose…" required />
           </div>

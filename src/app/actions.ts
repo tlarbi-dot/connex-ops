@@ -130,6 +130,8 @@ function shipmentFields(fd: FormData): TablesUpdate<'shipments'> {
   for (const k of NUMBERS) if (fd.has(k)) out[k] = num(fd, k);
   // A stage date that did not change keeps its exact time.
   for (const k of DATES) if (fd.has(k) && !(STAMPS.has(k) && date(fd, k) === str(fd, `was_${k}`))) out[k] = date(fd, k);
+  // A plain import or export has no special regime: its service says it already.
+  if (out.regime && out.regime === (str(fd, 'service_type') ?? str(fd, 'of_service'))) out.regime = null;
   if (fd.has('mode')) out.mode = oneOf(fd, 'mode', ENUMS.mode);
   if (fd.has('currency')) Object.assign(out, inCurrency(fd));
   if (fd.has('hs_codes')) out.hs_codes = (str(fd, 'hs_codes') ?? '').split(/[\s,;]+/).filter(Boolean);

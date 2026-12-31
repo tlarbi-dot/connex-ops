@@ -126,6 +126,16 @@ b, strong { font-weight: 600; }
   .me-links { flex-direction: column; gap: 6px; align-items: center; text-align: center; }
 }
 
+/* An item with its own drop down */
+.nav-row { display: flex; align-items: center; } .nav-row .nav { flex: 1; min-width: 0; padding-right: 4px; gap: 6px; }
+.nav-more { display: grid; place-items: center; flex: none; width: 26px; min-height: 34px; border: 0; border-radius: 8px; background: none; color: var(--harbour-ink); cursor: pointer; }
+.nav-more:hover { background: rgb(255 255 255 / .1); color: #fff; } .nav-sub:not(.shut) .nav-more .ic { transform: rotate(180deg); }
+.nav-kids { display: flex; flex-direction: column; margin-left: 20px; border-left: 1px solid rgb(255 255 255 / .22); padding-left: 6px; }
+.nav-sub.shut .nav-kids { display: none; }
+@media (max-width: 699px) { .side .nav-more { width: 46px; min-height: 46px; } }
+/* On the rail the page itself has the buttons */
+@media (min-width: 700px) and (max-width: 1099px) { .nav-kids, .nav-more { display: none; } }
+
 /* The rail has no room for names, so nothing is folded there. */
 @media (max-width: 699px), (min-width: 1100px) { .nav-group.shut .nav-items { display: none; } }
 

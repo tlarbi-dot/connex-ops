@@ -6,6 +6,7 @@ import { VIEWS, applyFilters, inView, type ListParams } from '@/lib/filters';
 import { evaluate, freeDaysLeft, targets } from '@/lib/sla';
 import { canLead, canSeePrices, canWork } from '@/lib/roles';
 import { completedOn } from '@/lib/metrics';
+import { GROUPS, groupOf, regimeOf } from '@/lib/regime';
 import { monthName } from '@/lib/monthly';
 import { fmtDate, money, relTime } from '@/lib/format';
 import { bulkUpdate } from '@/app/actions';
@@ -22,7 +23,7 @@ import { SubmitButton } from '@/components/SubmitButton';
 
 export const metadata = { title: 'Shipments' };
 const SIZE = 100;
-const KEYS = ['view', 'q', 'status', 'service', 'customer', 'line', 'officer', 'next', 'sla', 'month'] as const;
+const KEYS = ['view', 'group', 'q', 'status', 'service', 'customer', 'line', 'officer', 'next', 'sla', 'month'] as const;
 
 export default async function ShipmentsPage(props: { searchParams: Promise<SP> }) {
   const searchParams = await props.searchParams;
@@ -30,7 +31,9 @@ export default async function ShipmentsPage(props: { searchParams: Promise<SP> }
   const p = Object.fromEntries(KEYS.map((k) => [k, (one(searchParams[k]) ?? '').trim()])) as Required<ListParams>;
   const view = p.view || 'open';
   const [all, staff, settings] = await Promise.all([loadFacts(), loadStaff(), loadSettings()]);
-  const cfg = targets(settings);
+  const cfg = targets(settings), group = GROUPS.find((g) => g.k === p.group);
+  if (!group) p.group = '';
+  const mine = group ? all.filter((s) => groupOf(s) === group.k) : all;
   const rows = applyFilters(all, p, cfg, me.profile.id);
   const pages = Math.max(1, Math.ceil(rows.length / SIZE));
   const page = Math.min(pages, Math.max(1, Number(one(searchParams.page)) || 1));
@@ -51,7 +54,7 @@ export default async function ShipmentsPage(props: { searchParams: Promise<SP> }
     q: `“${p.q}”`, customer: customers.find(([id]) => id === p.customer)?.[1], officer: p.officer === 'none' ? 'No officer' : staff.find((s) => s.id === p.officer)?.full_name,
     next: p.next && `Next action: ${staff.find((s) => s.id === p.next)?.full_name}`, sla: { bad: 'Late', warn: 'At risk', ok: 'On track' }[p.sla],
     month: p.month && (p.month === 'open' ? 'Not cleared, moves on' : `Operation month: ${monthName(p.month)}`) };
-  const chips = KEYS.filter((k) => k !== 'view' && p[k]).map((k) => [k, word[k] ?? p[k]] as const);
+  const chips = KEYS.filter((k) => k !== 'view' && k !== 'group' && p[k]).map((k) => [k, word[k] ?? p[k]] as const);
   const pick = (name: keyof ListParams, label: string, options: (string | [string, string])[]) => (
     <select name={name} defaultValue={p[name]} className="input" aria-label={label}><option value="">{label}</option>{options.map((o) => { const [v, t] = Array.isArray(o) ? o : [o, o]; return <option key={v} value={v}>{t}</option>; })}</select>
   );
@@ -59,18 +62,19 @@ export default async function ShipmentsPage(props: { searchParams: Promise<SP> }
   return (
     <>
       <AutoRefresh />
-      <PageHead art="ship" title="Shipments" sub={<>{rows.length.toLocaleString('en-GB')} file{rows.length === 1 ? '' : 's'} in “{VIEWS.find((v) => v.k === view)?.label ?? 'All open'}”</>}
+      <PageHead art={group?.k === 'export' ? 'vessel' : 'ship'} title={group ? `${group.label} shipments` : 'Shipments'} sub={<>{rows.length.toLocaleString('en-GB')} file{rows.length === 1 ? '' : 's'} in “{VIEWS.find((v) => v.k === view)?.label ?? 'All open'}”{group && <> · {group.about}</>}</>}
         actions={<>
+          <nav className="seg" aria-label="Kind of file">{[{ k: '', label: 'All' }, ...GROUPS].map((g) => <Link key={g.k} href={`/shipments?${query({ group: g.k })}`} className={g.k === p.group ? 'on' : ''} aria-current={g.k === p.group ? 'true' : undefined}>{g.label}</Link>)}</nav>
           <a href={`/shipments/export?${query()}`} className="btn"><Icon name="download" size={18} /> Excel</a>
           <a href={`/shipments/export?${query({ format: 'csv' })}`} className="btn">CSV</a>
           {write && <Link href="/shipments/new" className="btn"><Icon name="plus" size={18} /> Open new file</Link>}
           {canWork(me.profile.role, 'drop') && <Link href="/intake" className="btn acc"><Icon name="upload" size={18} /> Drop a folder</Link>}
         </>} />
       <Tabs className="views" label="Views" open={view}>
-        {VIEWS.map((v) => <Link key={v.k} href={`/shipments?${query({ view: v.k })}`} className={v.k === view ? 'on' : ''}>{v.label}<span className="n">{all.filter((s) => inView(s, v.k, cfg, me.profile.id)).length}</span></Link>)}
+        {VIEWS.map((v) => <Link key={v.k} href={`/shipments?${query({ view: v.k })}`} className={v.k === view ? 'on' : ''}>{v.label}<span className="n">{mine.filter((s) => inView(s, v.k, cfg, me.profile.id)).length}</span></Link>)}
       </Tabs>
       <form className="filters own" action="/shipments">
-        <input type="hidden" name="view" value={view} />
+        <input type="hidden" name="view" value={view} />{group && <input type="hidden" name="group" value={group.k} />}
         <label className="search"><Icon name="search" size={18} /><span className="sr">Search</span>
           <input name="q" defaultValue={p.q} placeholder="File, customer, BL / AWB, container, declaration, vessel" /></label>
         {pick('status', 'Any stage', [...STAGES])}
@@ -82,7 +86,7 @@ export default async function ShipmentsPage(props: { searchParams: Promise<SP> }
         {pick('sla', 'Late or not', [['bad', 'Late'], ['warn', 'At risk'], ['ok', 'On track']])}
         {pick('month', 'Any operation month', [['open', 'Not cleared, moves on'], ...months.map((k): [string, string] => [k, monthName(k)])])}
         <button className="btn pri">Filter</button>
-        {filtered && <Link href={`/shipments?view=${view}`} className="btn">Clear</Link>}
+        {filtered && <Link href={`/shipments?view=${view}${group ? `&group=${group.k}` : ''}`} className="btn">Clear</Link>}
       </form>
       {chips.length > 0 && <div className="chips" role="group" aria-label="Filters in use">{chips.map(([k, t]) => <Link key={k} href={`/shipments?${query({ [k]: '' })}`} className="chip" aria-label={`Remove filter: ${t}`}>{t}<Icon name="x" size={14} /></Link>)}</div>}
       <form action={bulkUpdate} className="card own">
@@ -95,7 +99,7 @@ export default async function ShipmentsPage(props: { searchParams: Promise<SP> }
               return (
                 <tr key={o.id} className="hover">
                   {write && <td><input type="checkbox" name="ids" value={o.id} aria-label={`Tick ${o.file_ref}`} /></td>}
-                  <td className="pin"><Link href={`/shipments/${o.id}`} className="mono go">{o.file_ref}</Link><div className="xs muted">{o.service_type}{o.mode ? ` · ${o.mode}` : ''}{o.register_no ? ` · reg. ${o.register_no}` : ''}</div></td>
+                  <td className="pin"><Link href={`/shipments/${o.id}`} className="mono go">{o.file_ref}</Link><div className="xs muted">{regimeOf(o) ?? o.service_type}{o.mode ? ` · ${o.mode}` : ''}{o.register_no ? ` · reg. ${o.register_no}` : ''}</div></td>
                   <td>{o.customer_name}<div className="xs muted clip">{o.cargo_description}</div></td>
                   <td><StageMini status={o.status} /><div>{o.status}</div></td>
                   <td>{o.status === 'Invoiced' || o.status === 'Closed' ? <span className="xs muted">—</span> : <Flags flags={evaluate(o, cfg)} max={2} />}</td>

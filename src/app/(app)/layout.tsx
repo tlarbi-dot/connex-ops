@@ -7,6 +7,7 @@ import { Toast } from '@/components/Toast';
 import { ok, loadWorkingFacts, loadSettings } from '@/lib/data';
 import { evaluate, targets } from '@/lib/sla';
 import { canDecide, canSeeForecast, canSeeMonthly, canWrite } from '@/lib/roles';
+import { GROUPS, groupOf, type Group } from '@/lib/regime';
 import { db } from '@/lib/supabase/server';
 
 export const dynamic = 'force-dynamic';
@@ -28,6 +29,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     next: rows.filter((r) => r.next_action_owner_id === me.profile.id).length,
     toApprove: (pr.count ?? 0) + (lim.data ?? []).filter((q) => canDecide(q, me.profile.id, me.profile.role, settings)).length,
     exceptions: ex.count ?? 0,
+    groups: Object.fromEntries(GROUPS.map((g) => [g.k, rows.filter((r) => groupOf(r) === g.k).length])) as Record<Group, number>,
   };
   return (
     <div className="shell">
