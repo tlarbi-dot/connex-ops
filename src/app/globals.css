@@ -730,3 +730,12 @@ tr.grand > td { border-bottom: 3px double var(--ink); font-size: 16px; }
 .icums-how kbd { font: 500 13px/18px var(--mono); padding: 0 5px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); }
 .fld .icums-paste { min-height: 52px; max-width: 560px; }
 .icums .tick-label { display: flex; }
+
+/* Forecast assumptions: a sheet of boxes and ticks */
+.fc-rates .input { width: 86px; padding-inline: 8px; } .fc-rates input[type="number"] { appearance: textfield; } .fc-rates input::-webkit-inner-spin-button { appearance: none; margin: 0; } .fc-rates .input.payee { width: 142px; } .fc-rates :is(td, th) { padding-inline: 7px; } .fc-rates :is(td, th):first-child { padding-left: 20px; }
+.fc-rates td.tick, .fc-clients td.tick { text-align: center; }
+.fc-clients th:not(:first-child) { text-align: center; white-space: normal; min-width: 68px; font-size: 13px; line-height: 16px; } .fc-clients :is(td, th):not(:first-child) { padding-inline: 5px; }
+.fc-rates td:first-child, .fc-clients td:first-child { position: sticky; left: 0; background: var(--surface); z-index: 1; min-width: 150px; }
+.figs.amounts .v { font-size: clamp(19px, 1.75vw, 28px); line-height: 34px; white-space: nowrap; }
+.tight :is(td, th) { padding-inline: 8px; } .tight :is(td, th):first-child { padding-left: 20px; } .tight :is(td, th):last-child { padding-right: 20px; }
+.tight td:first-child { white-space: normal; }

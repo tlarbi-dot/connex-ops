@@ -6,11 +6,12 @@ import { randomBytes } from 'crypto';
 import { db } from '@/lib/supabase/server';
 import { adminDb } from '@/lib/supabase/admin';
 import { requireMe } from '@/lib/auth';
-import { approves, canFill, canPay, canSeePrices, canWork, homeOf, canSetLimits, isManager } from '@/lib/roles';
+import { approves, canFill, canPay, canSeeForecast, canSeePrices, canWork, homeOf, canSetLimits, isManager } from '@/lib/roles';
 import { act, backPath, bool, date, dateTime, file, files, friendly, go, num, oneOf, str, type Err, type SB } from '@/lib/action';
 import type { Uploaded } from '@/lib/upload';
 import { every, isId, loadSettings } from '@/lib/data';
 import { BOE_STATUSES, ENUMS, costName, PERMIT_STATUSES, CURRENCIES, STAGES, WAITING_ON, type Stage } from '@/lib/constants';
+import { CHARGES } from '@/lib/forecast';
 import { ICUMS_BOXES, type IcumsBox } from '@/lib/icums';
 import { sameCustomer } from '@/lib/intake/match';
 import { CONDITIONS, MAX_ITEMS, MAX_PRINT, type Item } from '@/lib/waybill/parts';
@@ -105,7 +106,7 @@ export async function updateMyProfile(fd: FormData) {
 const TEXT = ['register_no', 'bl_or_awb_no', 'shipping_line_or_airline', 'vessel_or_flight', 'voyage', 'port_of_loading', 'port_of_discharge', 'cargo_description', 'declaration_no', 'do_no',
   'assigned_officer_id', 'desk_lead_id', 'shipper', 'container_spec', 'permit_agencies', 'regime', 'register_remarks',
   'delay_cargo', 'delay_permits', 'delay_customs', 'delay_line', 'delay_terminal', 'delay_clearance', 'delay_money'] as const;
-const NUMBERS = ['packages', 'weight_kg', 'quoted_amount', 'estimated_cost', 'free_days', 'truck_delay_days'] as const;
+const NUMBERS = ['packages', 'weight_kg', 'cif_value', 'quoted_amount', 'estimated_cost', 'free_days', 'truck_delay_days'] as const;
 const DATES = ['eta', 'ata', 'etd', 'pre_alert_on', 'opened_on', 'permits_applied_on', 'permits_approved_on', 'exemption_applied_on', 'exemption_approved_on', 'boe_submitted_on', 'boe_assessed_on',
   'duty_paid_on', 'line_requested_on', 'line_paid_on', 'do_requested_on', 'do_valid_until', 'ucl_on', 'ucl_cleared_on', 'terminal_requested_on', 'terminal_paid_on', 'trucks_requested_on', 'trucks_received_on', 'cleared_on', 'delivered_at', 'invoiced_at', 'invoice_sent_on', 'operation_date', 'closed_at'] as const;
 const STAMPS = new Set(['delivered_at', 'invoiced_at', 'closed_at']);
@@ -869,15 +870,53 @@ export async function updateLimits(fd: FormData) {
   });
 }
 
-/** Who may open the Monthly dashboard. The database refuses this from anybody but the Managing Director. */
-export async function updateMonthlyAccess(fd: FormData) {
+/** Who may open the Monthly dashboard or the Cash flow forecast. The database refuses this from anybody but the Managing Director. */
+export async function updateMonthlyAccess(fd: FormData) { await saveAccess(fd, 'access.monthly', '/reports/monthly'); }
+export async function updateForecastAccess(fd: FormData) { await saveAccess(fd, 'access.forecast', '/reports/forecast'); }
+async function saveAccess(fd: FormData, key: string, page: string) {
   const me = await requireMe();
   if (!canSetLimits(me.profile.role)) go('/dashboard', 'err', 'Only the Managing Director can choose who sees this page.');
   const people = [...new Set(fd.getAll('people').map(String).filter(isId))].slice(0, 200);
-  await act(fd, '/reports/monthly', people.length ? `Saved. ${people.length} other ${people.length === 1 ? 'person' : 'people'} can open this page.` : 'Saved. Only you can open this page.', async (sb) => {
-    const { data, error } = await sb.from('settings').update({ value: { people } }).eq('key', 'access.monthly').select('key');
+  await act(fd, page, people.length ? `Saved. ${people.length} other ${people.length === 1 ? 'person' : 'people'} can open this page.` : 'Saved. Only you can open this page.', async (sb) => {
+    const { data, error } = await sb.from('settings').update({ value: { people } }).eq('key', key).select('key');
     return error ?? (data.length ? null : { message: 'Nothing was saved. Please try again.' });
   });
+}
+
+/** The rates of the cash flow forecast. The names of the charges are fixed, so an amount can never land on another charge. */
+export async function updateForecastRates(fd: FormData) {
+  await forecastEditor();
+  await act(fd, FORECAST, 'Rates saved. The forecast uses them at once.', async (sb) => {
+    const now = await forecastNow(sb);
+    if ('message' in now) return now;
+    const charges = CHARGES.map((c, i) => {
+      const n = (k: string) => Math.max(0, num(fd, `${k}_${i}`) ?? 0);
+      return { name: c.name, r20: n('r20'), r40: n('r40'), flat: n('flat'), pct: Math.min(100, n('pct')), currency: oneOf(fd, `cur_${i}`, CURRENCIES) ?? 'GHS',
+        days: Math.max(-365, Math.min(365, Math.round(num(fd, `days_${i}`) ?? c.days))), payee: str(fd, `payee_${i}`)?.slice(0, 80) ?? c.payee, imports: bool(fd, `imp_${i}`), exports: bool(fd, `exp_${i}`) };
+    });
+    const history = Math.max(0, Math.min(12, Math.round(num(fd, 'history') ?? 4)));
+    return (await sb.from('settings').update({ value: { ...now.value, charges, history } as unknown as NonNullable<Json> }).eq('key', 'forecast.assumptions')).error;
+  });
+}
+/** Which charges we pay for which customer. */
+export async function updateForecastClients(fd: FormData) {
+  await forecastEditor();
+  await act(fd, FORECAST, 'Customers saved. The forecast uses them at once.', async (sb) => {
+    const now = await forecastNow(sb);
+    if ('message' in now) return now;
+    const picked = (k: string) => { const l = fd.getAll(`on_${k}`).map(String); return CHARGES.map((c) => c.name).filter((n) => l.includes(n)); };
+    const rows = fd.getAll('row').map(String).slice(0, 2000).flatMap((v) => { try { const r = JSON.parse(v) as { k: string; id?: string; name: string }; return [{ ...(r.id && isId(r.id) && { id: r.id }), name: String(r.name).slice(0, 200), on: picked(r.k) }]; } catch { return []; } });
+    return (await sb.from('settings').update({ value: { ...now.value, standard: picked('standard'), clients: rows } as unknown as NonNullable<Json> }).eq('key', 'forecast.assumptions')).error;
+  });
+}
+const FORECAST = '/reports/forecast/assumptions';
+async function forecastEditor() {
+  const me = await requireMe();
+  if (!isManager(me.profile.role) || !canSeeForecast(me.profile, await loadSettings())) go('/dashboard', 'err', 'Only the Managing Director and managers they chose can change these assumptions.');
+}
+async function forecastNow(sb: SB): Promise<{ value: Record<string, Json> } | { message: string }> {
+  const { data, error } = await sb.from('settings').select('value').eq('key', 'forecast.assumptions').single();
+  return error ? error : { value: (data.value ?? {}) as Record<string, Json> };
 }
 
 export async function updateSetting(fd: FormData) {

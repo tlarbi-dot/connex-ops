@@ -11,7 +11,7 @@ import { Menu } from './Menu';
 
 export interface NavCounts { open: number; red: number; mine: number; next: number; toApprove: number; exceptions: number }
 
-export function Sidebar({ me, counts, monthly }: { me: Profile; counts: NavCounts; monthly: boolean }) {
+export function Sidebar({ me, counts, monthly, forecast }: { me: Profile; counts: NavCounts; monthly: boolean; forecast: boolean }) {
   const item = (href: string, icon: GlyphName, label: string, badge?: number, hot = false) => (
     <NavLink key={href} href={href}>
       <Glyph name={icon} /><span className="lb">{label}</span>
@@ -29,6 +29,8 @@ export function Sidebar({ me, counts, monthly }: { me: Profile; counts: NavCount
           {item('/dashboard', 'dash', 'Command Center', counts.red, true)}
           {canSeeFinance(me.role) && item('/finance', 'fin', 'Finance')}
           {monthly && item('/reports/monthly', 'month', 'Monthly dashboard')}
+          {forecast && item('/reports/forecast', 'cash', 'Cash flow forecast')}
+          {item('/reports/aging', 'clock', 'Aging report')}
           {item('/performance', 'perf', 'Performance')}
           {item('/board', 'board', 'Status board')}
         </div>

@@ -152,6 +152,14 @@ The database enforces these rules, not only the screens:
 - **Files worked on**: open from before + came in = finished + moved on. **Expected**: files that move on, new files as in the last three full months, and finished files still to be invoiced.
 - The operation date is under File details, Trucks and clearance, or for many files at once under Shipments. The database refuses it before a file is cleared, before the cleared date and more than a month ahead, and takes it out when the file is opened again.
 - Who may open the page is the setting `access.monthly`. The database lets only the Managing Director change it. It protects this page; managers, finance and viewers still see prices on Finance.
+
+### Cash flow forecast and Aging report
+
+- **Cash flow forecast** (`/reports/forecast`, rules in `src/lib/forecast.ts`): money still to be paid per week or month. Estimate per file = (rate 20ft × number of 20ft + rate 40ft × number of 40ft + flat rate) × exchange rate + % of the CIF value. Pay by = ETA + the timing of the charge.
+- A charge that is booked on the file replaces its estimate; then only the unpaid part counts, on the deadline of its payment request. Released and cleared files have no estimates left. Files without an ETA, container size or CIF value are listed, not guessed.
+- Rates and the charges per customer are the setting `forecast.assumptions`, filled in on `/reports/forecast/assumptions`. Managers change them; a Field Clerk cannot read them. The migration leaves them empty.
+- Only the Managing Director and the people in the setting `access.forecast` see the page.
+- **Aging report** (`/reports/aging`, rules in `src/lib/aging.ts`): files over 30 days not cleared (from arrival), cleared but not invoiced, invoiced but not closed, or idle. Everybody who is signed in can open it; a Field Clerk sees no amounts.
 - Cleared, delivered, invoiced and days: what was done in that month.
 - A month that is not over is compared with the same days of the month before.
 - Cost is what is booked as our own cost, else the planned cost. The page says how many files have costs booked, no price or no cost.

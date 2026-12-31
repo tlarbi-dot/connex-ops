@@ -39,7 +39,7 @@ export const canReceive = (r?: Role | null) => canWork(r, 'invoices') && r !== '
 export const approves = (r: Role) => r !== 'Support Team Leader' && !(r in AREAS);
 
 const DOC_PARTS = ['mode', 'bl_or_awb_no', 'shipping_line_or_airline', 'vessel_or_flight', 'voyage', 'port_of_loading', 'port_of_discharge', 'eta', 'ata', 'etd',
-  'cargo_description', 'hs_codes', 'packages', 'weight_kg', 'shipper', 'container_spec', 'regime',
+  'cargo_description', 'hs_codes', 'packages', 'weight_kg', 'cif_value', 'shipper', 'container_spec', 'regime',
   'permits', 'permit_agencies', 'permits_applied_on', 'permits_approved_on', 'permit_status', 'exemption_applied_on', 'exemption_approved_on', 'exemption_status',
   'declaration_no', 'boe_submitted_on', 'boe_assessed_on', 'boe_status',
   'do_no', 'do_valid_until', 'ucl_on', 'ucl_cleared_on', 'icums_status', 'icums_checked_at'];
@@ -51,10 +51,15 @@ const PARTS: Partial<Record<Role, string[]>> = {
 /** May this role fill in this box of a file? The same list as private.file_parts() in the database. */
 export const canFill = (r: Role | null | undefined, column: string) => canWrite(r) && (PARTS[r!]?.includes(column) ?? true);
 
+const chosen = (settings: Record<string, unknown>, key: string) => (settings[key] as { people?: string[] } | undefined)?.people ?? [];
 /** The Monthly dashboard: the Managing Director, and who they chose. Never a Field Clerk, who sees no prices. */
-export const monthlyPeople = (settings: Record<string, unknown>) => (settings['access.monthly'] as { people?: string[] } | undefined)?.people ?? [];
+export const monthlyPeople = (settings: Record<string, unknown>) => chosen(settings, 'access.monthly');
 export const canSeeMonthly = (p: { id: string; role: Role }, settings: Record<string, unknown>) =>
   p.role === 'Managing Director' || (canSeePrices(p.role) && monthlyPeople(settings).includes(p.id));
+/** The Cash flow forecast works the same way, with its own list of people. */
+export const forecastPeople = (settings: Record<string, unknown>) => chosen(settings, 'access.forecast');
+export const canSeeForecast = (p: { id: string; role: Role }, settings: Record<string, unknown>) =>
+  p.role === 'Managing Director' || (canSeePrices(p.role) && forecastPeople(settings).includes(p.id));
 
 /** Which limit in Settings a request falls under. */
 export const LIMIT_KEYS: Record<string, string> = {

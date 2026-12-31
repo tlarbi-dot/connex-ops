@@ -800,6 +800,15 @@ allowed('invoicing confirms a handover to them', await upd(inv, 'handovers', han
   denied('manager cannot rename the list', await mgr.from('settings').update({ key: 'x' }).eq('key', 'access.monthly').select());
   denied('manager cannot archive the list', await mgr.from('settings').update({ archived: true }).eq('key', 'access.monthly').select());
   allowed('the MD chooses', await md.from('settings').update({ value: { people: [] } }).eq('key', 'access.monthly').select());
+  // The Cash flow forecast: its own list of people, rates that a Field Clerk cannot read, and the CIF value of a file.
+  for (const [n, c] of [['manager', mgr], ['finance', fin], ['officer', off]]) denied(`${n} cannot open the forecast for themselves`, await c.from('settings').update(seen).eq('key', 'access.forecast').select());
+  allowed('the MD chooses who sees the forecast', await md.from('settings').update({ value: { people: [] } }).eq('key', 'access.forecast').select());
+  const rates = async (c) => (await c.from('settings').select('value').eq('key', 'forecast.assumptions')).data.length;
+  check('a field clerk cannot read the forecast rates', (await rates(clerk)) === 0 && (await clerk.from('settings').select('key')).data.length > 5); check('an officer can', (await rates(off)) === 1);
+  for (const [n, c] of [['officer', off], ['finance', fin], ['viewer', view]]) denied(`${n} cannot change the forecast rates`, await c.from('settings').update({ description: 'x' }).eq('key', 'forecast.assumptions').select());
+  allowed('documentation fills in the CIF value', await upd(doc, 'shipments', oid, { cif_value: 5000 }));
+  denied('customer service may not', await upd(cs, 'shipments', oid, { cif_value: 1 })); denied('and it is never below zero', await upd(off, 'shipments', oid, { cif_value: -1 }));
+  { const { data } = await clerk.rpc('field_files', { p_id: oid }); check('a field clerk gets the file without its CIF value', data.length === 1 && data[0].cif_value === null); }
 
   // The accounts of a file.
   {

@@ -62,6 +62,7 @@ export function DetailsTab({ me, file, people, leads, here, names, settings }: C
           <Field label="HS codes" name="hs_codes" disabled={off('hs_codes')} defaultValue={s.hs_codes.join(', ')} />
           <Field label="Packages" name="packages" disabled={off('packages')} type="number" min="0" defaultValue={s.packages} />
           <Field label="Weight (kg)" name="weight_kg" disabled={off('weight_kg')} type="number" min="0" defaultValue={s.weight_kg} />
+          <Field label="CIF value (GHS)" name="cif_value" disabled={off('cif_value')} type="number" min="0" defaultValue={s.cif_value} hint="For the cash flow forecast" />
           <Field label="Shipper" name="shipper" disabled={off('shipper')} defaultValue={s.shipper} />
           <Field label="Containers, if numbers are not known" name="container_spec" disabled={off('container_spec')} defaultValue={s.container_spec} placeholder="2 x 40, 1 x 20" />
           <Field label="Free days" name="free_days" disabled={off('free_days')} type="number" min="0" defaultValue={s.free_days} hint="Empty: the customer’s or the standard" />
