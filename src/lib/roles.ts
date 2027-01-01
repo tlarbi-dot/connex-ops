@@ -63,6 +63,11 @@ export const forecastPeople = (settings: Record<string, unknown>) => chosen(sett
 export const canSeeForecast = (p: { id: string; role: Role }, settings: Record<string, unknown>) =>
   p.role === 'Managing Director' || (canSeePrices(p.role) && forecastPeople(settings).includes(p.id));
 
+/** The Commercial pages (quotations and their tracker) too, with their own list of people. The same rule as can_see_commercial() in the database. */
+export const commercialPeople = (settings: Record<string, unknown>) => chosen(settings, 'access.commercial');
+export const canSeeCommercial = (p: { id: string; role: Role }, settings: Record<string, unknown>) =>
+  p.role === 'Managing Director' || (canSeePrices(p.role) && commercialPeople(settings).includes(p.id));
+
 /** Which limit in Settings a request falls under. */
 export const LIMIT_KEYS: Record<string, string> = {
   Quote: 'authority.quote_discount', Invoice: 'authority.quote_discount', 'Write-off': 'authority.cost_write_off',

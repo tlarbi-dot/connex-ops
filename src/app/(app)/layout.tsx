@@ -6,7 +6,7 @@ import { Icon } from '@/components/Icon';
 import { Toast } from '@/components/Toast';
 import { ok, loadWorkingFacts, loadSettings } from '@/lib/data';
 import { evaluate, targets } from '@/lib/sla';
-import { canDecide, canSeeForecast, canSeeMonthly, canWrite } from '@/lib/roles';
+import { canDecide, canSeeCommercial, canSeeForecast, canSeeMonthly, canWrite } from '@/lib/roles';
 import { GROUPS, groupOf, type Group } from '@/lib/regime';
 import { db } from '@/lib/supabase/server';
 
@@ -31,10 +31,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     exceptions: ex.count ?? 0,
     groups: Object.fromEntries(GROUPS.map((g) => [g.k, rows.filter((r) => groupOf(r) === g.k).length])) as Record<Group, number>,
   };
+  const commercial = canSeeCommercial(me.profile, settings);
+  // Quotations to contact the client about today or earlier.
+  const chase = commercial ? ok(await sb.from('quotations').select('id', { count: 'exact', head: true }).eq('status', 'Sent').eq('archived', false).lte('follow_up_on', new Date().toISOString().slice(0, 10))).count ?? 0 : 0;
   return (
     <div className="shell">
       <a href="#main" className="skip-link">Skip to content</a>
-      <Sidebar me={me.profile} counts={counts} monthly={canSeeMonthly(me.profile, settings)} forecast={canSeeForecast(me.profile, settings)} />
+      <Sidebar me={me.profile} counts={counts} monthly={canSeeMonthly(me.profile, settings)} forecast={canSeeForecast(me.profile, settings)} commercial={commercial} chase={chase} />
       <main className={`main ${canWrite(me.profile.role) ? '' : 'readonly'}`} id="main" tabIndex={-1}>
         {me.mustChangePassword && (
           <div className="callout orange no-print">

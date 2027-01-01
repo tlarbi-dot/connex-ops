@@ -872,9 +872,10 @@ export async function updateLimits(fd: FormData) {
   });
 }
 
-/** Who may open the Monthly dashboard or the Cash flow forecast. The database refuses this from anybody but the Managing Director. */
+/** Who may open the Monthly dashboard, the Cash flow forecast or the Commercial pages. The database refuses this from anybody but the Managing Director. */
 export async function updateMonthlyAccess(fd: FormData) { await saveAccess(fd, 'access.monthly', '/reports/monthly'); }
 export async function updateForecastAccess(fd: FormData) { await saveAccess(fd, 'access.forecast', '/reports/forecast'); }
+export async function updateCommercialAccess(fd: FormData) { await saveAccess(fd, 'access.commercial', '/commercial/quotations'); }
 async function saveAccess(fd: FormData, key: string, page: string) {
   const me = await requireMe();
   if (!canSetLimits(me.profile.role)) go('/dashboard', 'err', 'Only the Managing Director can choose who sees this page.');

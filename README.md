@@ -215,6 +215,14 @@ Under **Details** of a shipment:
 - A payment on an invoice stays on the invoice. A payment on a file without an invoice is a row in `customer_receipts`: only the Managing Director reads and adds them, never more than is owed, and a wrong one is taken back (archived), not changed.
 - The invoice list on Payments and the Money card on the Command Center hold only the invoices made in the app.
 
+## Commercial: quotations and the tracker
+
+- `/commercial/quotations` lists the quotations with price, cost and profit; `/commercial/tracker` shows when each one was requested and sent, what the client answered and the next follow-up. For the Managing Director and the people they choose with the button on these pages (setting `access.commercial`, `can_see_commercial()` in the database). A Viewer on that list can only look; a Field Clerk never gets in. The change log follows the same rule.
+- Draft → Sent → Accepted or Declined. Only a draft can be changed: "Change the quotation" turns a sent one into a draft again with the next revision number. Declined needs a reason.
+- Every line has our cost (in its own currency) and the price for the client. Profit and margin are before tax and are worked out while typing (`src/lib/quotation/parts.ts`) and again by the database (`private.quotation_rules()`). A line without a cost is named, because the profit then looks too high.
+- The PDF (`/quotation-pdf`) has no cost, profit or team notes on it, and says DRAFT until the quotation is marked as sent.
+- "Sent" sets a follow-up after 3 days, which can be changed. Each contact is a row in `quotation_followups` and sets the next date. The number in the menu counts the follow-ups of today and earlier.
+
 ## Main currency
 
 Cedis. New files, Finance, Customer SOA, the Monthly report and the Management report start in GHS, with a USD button. Every record keeps its own currency and exchange rate; other currencies are converted at the rate of the record. The rate for new records is in Limits & thresholds. A statement for a customer stays in the currency of the invoice.

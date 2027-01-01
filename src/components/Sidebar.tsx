@@ -13,7 +13,7 @@ import { Menu } from './Menu';
 
 export interface NavCounts { open: number; red: number; mine: number; next: number; toApprove: number; exceptions: number; groups: Record<Group, number> }
 
-export function Sidebar({ me, counts, monthly, forecast }: { me: Profile; counts: NavCounts; monthly: boolean; forecast: boolean }) {
+export function Sidebar({ me, counts, monthly, forecast, commercial, chase }: { me: Profile; counts: NavCounts; monthly: boolean; forecast: boolean; commercial: boolean; chase: number }) {
   const prices = canSeePrices(me.role), clerk = me.role === 'Field Clerk';
   const item = (href: string, icon: GlyphName, label: string, badge?: number, hot = false, also?: string) => (
     <NavLink key={href} href={href} also={also}>
@@ -41,6 +41,12 @@ export function Sidebar({ me, counts, monthly, forecast }: { me: Profile; counts
           {prices && item('/customers', 'clients', 'Customers')}
           {canWork(me.role, 'field') && item('/field', 'truck', clerk ? 'My work' : 'Field work', clerk ? counts.next : undefined)}
         </NavGroup>
+        {commercial && (
+          <NavGroup label="Commercial" paths={['/commercial']} badge={chase} hot>
+            {item('/commercial/quotations', 'tasks', 'Quotations')}
+            {item('/commercial/tracker', 'clock', 'Quotation tracker', chase, true)}
+          </NavGroup>
+        )}
         <NavGroup label="Finance & accounting" paths={['/payments', '/cash', '/reports/forecast', '/finance', '/statements']} badge={prices ? counts.toApprove : 0} hot>
           {prices ? item('/payments', 'pay', 'Payments & advances', counts.toApprove, true, '/cash') : item('/cash', 'cash', 'Cash advances')}
           {forecast && item('/reports/forecast', 'cash', 'Cash forecast')}

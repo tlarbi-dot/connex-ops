@@ -9,14 +9,14 @@ import { LOGO_PNG } from './logo';
 
 /** The company waybill on A4, one page each. The sections, their order and their words follow the WAYBILL-CMR sheet of the register. */
 
-const NAVY = rgb(7 / 255, 55 / 255, 99 / 255), ORANGE = rgb(1, 102 / 255, 0), INK = rgb(0.06, 0.12, 0.2), SOFT = rgb(0.32, 0.38, 0.46), LINE = rgb(0.62, 0.68, 0.75), TINT = rgb(0.945, 0.957, 0.973), WHITE = rgb(1, 1, 1);
+export const NAVY = rgb(7 / 255, 55 / 255, 99 / 255), ORANGE = rgb(1, 102 / 255, 0), INK = rgb(0.06, 0.12, 0.2), SOFT = rgb(0.32, 0.38, 0.46), LINE = rgb(0.62, 0.68, 0.75), TINT = rgb(0.945, 0.957, 0.973), WHITE = rgb(1, 1, 1);
 const L = 30, W = 535, R = L + W;
-interface Kit { regular: Face; bold: Face; italic: Face; logo: PDFImage }
+export interface Kit { regular: Face; bold: Face; italic: Face; logo: PDFImage }
 
 const font = (path: string) => readFile(join(process.cwd(), 'node_modules', path));
 
 /** Liberation Sans, and DejaVu Sans for the letters it does not have, such as Ɛ and Ɔ. A sign that neither has is printed as a question mark. */
-class Face {
+export class Face {
   private has: Set<number>; private hasSpare: Set<number>;
   constructor(private main: PDFFont, private spare: PDFFont) { this.has = new Set(main.getCharacterSet()); this.hasSpare = new Set(spare.getCharacterSet()); }
   private runs(t: string): [PDFFont, string][] {
@@ -33,7 +33,7 @@ class Face {
 }
 
 /** Splits a text over lines. A word that is too long for a line is cut. */
-function lines(t: string, f: Face, size: number, width: number): string[] {
+export function lines(t: string, f: Face, size: number, width: number): string[] {
   const out: string[] = [];
   for (const part of t.split('\n')) {
     let now = '';
@@ -53,7 +53,7 @@ function lines(t: string, f: Face, size: number, width: number): string[] {
 }
 
 /** Writes a text inside a box: as large as fits, and on as many lines as the box is high. Only what cannot fit at all ends in dots. */
-function write(p: PDFPage, t: string | null | undefined, x: number, top: number, w: number, h: number, f: Face, o: { size?: number; min?: number; color?: typeof INK; align?: 'left' | 'right' | 'center'; pad?: number } = {}) {
+export function write(p: PDFPage, t: string | null | undefined, x: number, top: number, w: number, h: number, f: Face, o: { size?: number; min?: number; color?: typeof INK; align?: 'left' | 'right' | 'center'; pad?: number } = {}) {
   const text = (t ?? '').normalize('NFC').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ').trim();
   if (!text) return;
   const pad = o.pad ?? 4, room = w - 2 * pad, min = o.min ?? 5.5;
@@ -170,14 +170,19 @@ function sheet(doc: PDFDocument, k: Kit, w: Waybill, co: Company) {
   write(p, w.waybill_no, L, bottom - 2, W, 12, k.regular, { size: 6.5, color: SOFT, align: 'right', pad: 0 });
 }
 
-/** One PDF with a page for each waybill. print = the print window opens by itself. */
-export async function waybillPdf(list: Waybill[], co: Company, print: boolean): Promise<Uint8Array> {
-  const doc = await PDFDocument.create();
+/** The fonts and the logo of the company papers, put in this PDF. */
+export async function makeKit(doc: PDFDocument): Promise<Kit> {
   doc.registerFontkit(fontkit);
   const embed = async (path: string) => doc.embedFont(await font(path), { subset: true });
   const own = (n: string) => embed(`pdfjs-dist/standard_fonts/LiberationSans-${n}.ttf`), spare = (n: string) => embed(`dejavu-fonts-ttf/ttf/DejaVuSansCondensed${n}.ttf`);
   const [regular, bold, italic, more, moreBold] = await Promise.all([own('Regular'), own('Bold'), own('Italic'), spare(''), spare('-Bold')]);
-  const kit: Kit = { regular: new Face(regular, more), bold: new Face(bold, moreBold), italic: new Face(italic, more), logo: await doc.embedPng(Buffer.from(LOGO_PNG, 'base64')) };
+  return { regular: new Face(regular, more), bold: new Face(bold, moreBold), italic: new Face(italic, more), logo: await doc.embedPng(Buffer.from(LOGO_PNG, 'base64')) };
+}
+
+/** One PDF with a page for each waybill. print = the print window opens by itself. */
+export async function waybillPdf(list: Waybill[], co: Company, print: boolean): Promise<Uint8Array> {
+  const doc = await PDFDocument.create();
+  const kit = await makeKit(doc);
   for (const w of list) sheet(doc, kit, w, co);
   doc.setTitle(list.length === 1 ? `Waybill ${list[0]!.waybill_no}` : `${list.length} waybills`, { showInWindowTitleBar: true });
   doc.setAuthor('Connex Africa'); doc.setCreator('CONNEX Operations');

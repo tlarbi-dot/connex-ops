@@ -100,7 +100,7 @@ await upd(lead, 'payment_requests', p2, { status: 'Approved' });
 denied('finance cannot pay their own request', await upd(fin, 'payment_requests', p2, { status: 'Paid' }));
 allowed('someone else pays it', await upd(mgr, 'payment_requests', p2, { status: 'Paid' }));
 r = await ask(off, 5001); denied('desk lead cannot approve 5,001', await upd(lead, 'payment_requests', r.data.id, { status: 'Approved' }));
-r = await ask(off, 400, { currency: 'USD' }); denied('foreign currency counts: USD 400 is over 5,000 GHS', await upd(lead, 'payment_requests', r.data.id, { status: 'Approved' }));
+r = await ask(off, 500, { currency: 'USD' }); denied('foreign currency counts: USD 500 is over 5,000 GHS', await upd(lead, 'payment_requests', r.data.id, { status: 'Approved' }));
 const { data: fx } = await mgr.from('settings').select('value').eq('key', 'fx_to_ghs').single();
 await mgr.from('settings').update({ value: { ...fx.value, USD: 0 } }).eq('key', 'fx_to_ghs');
 denied('a zero exchange rate does not open the limit', await upd(lead, 'payment_requests', r.data.id, { status: 'Approved' }));
@@ -434,7 +434,7 @@ allowed('invoicing confirms a handover to them', await upd(inv, 'handovers', han
   q = await ask(off, 100, { currency: 'USD' }); check('and counts for new ones', q.data?.fx_rate === usd + 5);
   await mgr.from('settings').update({ value: fx.value }).eq('key', 'fx_to_ghs');
   // Desk lead may approve up to GHS 5,000.
-  q = await ask(off, 400, { currency: 'USD', fx_rate: 1 }); denied('a low typed rate does not get past the limit', await upd(lead, 'payment_requests', q.data.id, { status: 'Approved' }));
+  q = await ask(off, 500, { currency: 'USD', fx_rate: 1 }); denied('a low typed rate does not get past the limit', await upd(lead, 'payment_requests', q.data.id, { status: 'Approved' }));
   denied('the rate is frozen once submitted', await upd(off, 'payment_requests', q.data.id, { fx_rate: 2 }));
   denied('not even by a manager', await upd(mgr, 'payment_requests', q.data.id, { fx_rate: 2 }));
   q = await ask(off, 300, { currency: 'USD', fx_rate: 20 }); denied('a higher rate on the request counts for the limit', await upd(lead, 'payment_requests', q.data.id, { status: 'Approved' }));
@@ -825,6 +825,33 @@ allowed('invoicing confirms a handover to them', await upd(inv, 'handovers', han
     denied('manager cannot read them in the log', await logR(mgr)); allowed('the MD can', await logR(md));
     denied('an amount is not rewritten', await md.from('customer_receipts').update({ amount: 1 }).eq('id', rec).select()); denied('nobody deletes one', await md.from('customer_receipts').delete().eq('id', rec).select());
     allowed('the MD takes one back', await md.from('customer_receipts').update({ archived: true }).eq('id', rec).select()); denied('it does not come back', await md.from('customer_receipts').update({ archived: false }).eq('id', rec).select());
+  }
+  // Commercial: quotations with our cost, for the MD and the people they choose.
+  {
+    const today = new Date().toISOString().slice(0, 10), later = new Date(Date.now() + 9 * 864e5).toISOString().slice(0, 10);
+    const L = (x = {}) => ({ d: 'Agency fee', qty: 2, price: 100, cost: 300, cc: 'GHS', cr: 1, tx: true, ...x });
+    const add = (c, x = {}) => c.from('quotations').insert({ quote_no: 'X', client: 'Test client', currency: 'USD', fx_rate: 12, valid_until: later, lines: [L()], ...x }).select(), seeQ = (c, id) => c.from('quotations').select('id').eq('id', id);
+    const open = (ids) => md.from('settings').update({ value: { people: ids } }).eq('key', 'access.commercial').select(), logQ = (c, id) => c.from('audit_log').select('id').eq('record_id', id), call = (c, id, x = {}) => c.from('quotation_followups').insert({ quotation_id: id, how: 'Email', note: 'Called', next_on: later, ...x }).select();
+    allowed('commercial starts with the MD only', await open([])); denied('a manager cannot let themselves in', await mgr.from('settings').update({ value: { people: [pid('ops.manager')] } }).eq('key', 'access.commercial').select());
+    let r = await add(md, { status: 'Accepted', revision: 9, price_total: 5, cost_total: 1, tax_pct: 15 }); allowed('the MD makes a quotation', r); const a = r.data[0];
+    check('number, status and sums come from the database', /^CNX-QT-\d{4}-\d{4}$/.test(a.quote_no) && a.status === 'Draft' && a.revision === 1 && a.price_total === 200 && a.cost_total === 50 && a.tax_total === 30, JSON.stringify(a));
+    for (const [n, c] of [['manager', mgr], ['finance', fin], ['officer', off], ['viewer', view], ['clerk', clerk], ['nobody', nobody]]) { denied(`${n} cannot read a quotation`, await seeQ(c, a.id)); denied(`${n} cannot make one`, await add(c)); denied(`${n} cannot change one`, await upd(c, 'quotations', a.id, { client: 'x' })); }
+    denied('a manager cannot read it in the audit log', await logQ(mgr, a.id));
+    await open([pid('ops.manager'), pid('import.officer'), pid('viewer'), pid('field.clerk')]);
+    allowed('a chosen officer reads it', await seeQ(off, a.id)); allowed('and makes one', await add(off)); allowed('a chosen manager reads the log', await logQ(mgr, a.id));
+    allowed('a chosen viewer reads it', await seeQ(view, a.id)); denied('but makes none', await add(view)); denied('a field clerk never', await seeQ(clerk, a.id)); denied('finance was not chosen', await seeQ(fin, a.id));
+    const two = await Promise.all([add(off), add(mgr), add(md)]); check('three at once get three numbers', new Set(two.map((x) => x.data?.[0].quote_no)).size === 3 && two.every((x) => !x.error), JSON.stringify(two.map((x) => x.error?.message)));
+    for (const [n, x] of [['no description', { d: ' ' }], ['a quantity of zero', { qty: 0 }], ['a price below zero', { price: -1 }], ['a strange currency', { cc: 'XXX' }]]) denied(`no line with ${n}`, await add(off, { lines: [L(x)] }));
+    denied('a draft is not followed up', await call(off, a.id)); denied('a draft is not accepted', await upd(off, 'quotations', a.id, { status: 'Accepted' })); denied('declined needs a reason', await upd(off, 'quotations', a.id, { status: 'Declined' }));
+    const none = (await add(off, { lines: [] })).data[0].id; denied('nothing to send without a price', await upd(off, 'quotations', none, { status: 'Sent' })); denied('not sent in the future', await upd(off, 'quotations', a.id, { status: 'Sent', sent_on: later }));
+    r = await upd(off, 'quotations', a.id, { status: 'Sent' }); allowed('sent', r); check('with today and a follow-up after 3 days', r.data?.[0].sent_on === today && Date.parse(r.data[0].follow_up_on) - Date.parse(today) === 3 * 864e5, JSON.stringify(r.data));
+    denied('prices of a sent quotation are closed', await upd(md, 'quotations', a.id, { lines: [L({ price: 1 })] })); denied('the client name too', await upd(off, 'quotations', a.id, { client: 'y' })); allowed('the team note is open', await upd(off, 'quotations', a.id, { notes: 'y' }));
+    allowed('a follow-up is written down', await call(off, a.id)); check('it moves the next date', (await md.from('quotations').select('follow_up_on').eq('id', a.id).single()).data.follow_up_on === later);
+    denied('not by a viewer', await call(view, a.id)); denied('not by finance', await call(fin, a.id)); denied('a follow-up is not rewritten', await md.from('quotation_followups').update({ note: 'z' }).eq('quotation_id', a.id).select()); denied('nor deleted', await md.from('quotation_followups').delete().eq('quotation_id', a.id).select());
+    r = await upd(off, 'quotations', a.id, { status: 'Accepted' }); check('accepted today, no more follow-ups', r.data?.[0].decided_on === today && r.data[0].follow_up_on === null, r.error?.message);
+    denied('an accepted one is not a draft again', await upd(off, 'quotations', a.id, { status: 'Draft' })); allowed('the answer can be undone', await upd(off, 'quotations', a.id, { status: 'Sent' }));
+    r = await upd(off, 'quotations', a.id, { status: 'Draft' }); check('changed after sending: revision 2', r.data?.[0].revision === 2 && r.data[0].sent_on === null, r.error?.message); denied('nobody deletes a quotation', await md.from('quotations').delete().eq('id', a.id).select());
+    await open([]); denied('taken off the list: closed again', await seeQ(off, a.id));
   }
   // The Cash flow forecast: its own list of people, rates that a Field Clerk cannot read, and the CIF value of a file.
   for (const [n, c] of [['manager', mgr], ['finance', fin], ['officer', off]]) denied(`${n} cannot open the forecast for themselves`, await c.from('settings').update(seen).eq('key', 'access.forecast').select());

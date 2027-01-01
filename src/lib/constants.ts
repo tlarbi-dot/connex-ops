@@ -62,6 +62,7 @@ const PILL: Record<string, string> = {
   Planned: 'mute', Dispatched: 'info', 'In transit': 'info', Delivered: 'ok', Cancelled: 'mute',
   'Part-paid': 'warn', 'To pay': 'warn', Accrued: 'info', Open: 'warn', 'In progress': 'info', Done: 'ok',
   Critical: 'bad', High: 'warn', Routine: 'mute', Low: 'ok', Medium: 'warn',
+  Accepted: 'ok', Declined: 'bad', Sent: 'info', Expired: 'warn',
   Closed: 'ok', Invoiced: 'ok', Waiting: 'warn',
 };
 export const pill = (v?: string | null) => PILL[v ?? ''] ?? 'mute';
