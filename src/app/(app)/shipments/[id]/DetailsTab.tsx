@@ -152,8 +152,8 @@ export function DetailsTab({ me, file, people, leads, here, names, settings }: C
           <Field label="Estimated cost" name="estimated_cost" disabled={off('estimated_cost')} type="number" defaultValue={s.estimated_cost} hint="Our own costs. The costs booked under Payments & money take its place in the margin" />
         </div>
         <dl className="kv gap-top">
-          <dt>Our costs booked</dt><dd>{money(s.actual_cost, s.currency)} <span className="xs muted">from the cost lines, without what the customer refunds</span></dd>
-          <dt>Invoiced</dt><dd>{money(s.invoiced_amount, s.currency)} <span className="xs muted">our fee, from the invoices</span></dd>
+          <dt>Our costs booked</dt><dd>{money(s.actual_cost, s.currency)} <span className="xs muted">from the cost lines, without the outlay</span></dd>
+          <dt>Invoiced</dt><dd>{money(s.invoiced_amount, s.currency)} <span className="xs muted">our fees and the disbursement fee, from the invoices, without VAT</span></dd>
           <dt>Margin</dt><dd>{money(s.margin, s.currency)}</dd>
         </dl>
         {delay('delay_money')}

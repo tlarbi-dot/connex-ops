@@ -8,7 +8,7 @@ import { completedOn, fileDate } from './metrics';
  *   With invoices in the app: one line per issued invoice, less what was paid on it.
  *   Without one (files of the register): one line for the price of the file, less the customer receipts.
  */
-export type SoaInvoice = Pick<Tables<'invoices'>, 'id' | 'shipment_id' | 'invoice_no' | 'invoice_date' | 'due_date' | 'amount' | 'refund_amount' | 'amount_paid' | 'paid_at' | 'currency' | 'fx_rate' | 'status'>;
+export type SoaInvoice = Pick<Tables<'invoices'>, 'id' | 'shipment_id' | 'invoice_no' | 'invoice_date' | 'due_date' | 'amount' | 'refund_amount' | 'disbursement_fee' | 'vat_amount' | 'amount_paid' | 'paid_at' | 'currency' | 'fx_rate' | 'status'>;
 export type Receipt = Pick<Tables<'customer_receipts'>, 'id' | 'shipment_id' | 'received_on' | 'amount' | 'currency' | 'fx_rate' | 'reference'>;
 export interface SoaLine { key: string; file: Facts; invoice: SoaInvoice | null; date: string; dateIs: 'Invoiced' | 'Finished' | 'Came in'; currency: string; fx_rate: number; amount: number; paid: number; left: number; days: number; band: string }
 

@@ -11,6 +11,7 @@ import { act, backPath, bool, date, dateTime, file, files, friendly, go, num, on
 import type { Uploaded } from '@/lib/upload';
 import { every, isId, loadSettings } from '@/lib/data';
 import { BOE_STATUSES, ENUMS, costName, PERMIT_STATUSES, CURRENCIES, STAGES, WAITING_ON, type Stage } from '@/lib/constants';
+import { FEES, billing, cents, invoiceParts } from '@/lib/billing';
 import { CHARGES } from '@/lib/forecast';
 import { boxLabel, gateOf, ICUMS_BOXES, type IcumsBox } from '@/lib/icums';
 import { sameCustomer } from '@/lib/intake/match';
@@ -529,20 +530,45 @@ export async function costStep(fd: FormData) {
     async (sb) => (await sb.from('cost_lines').update(patch).eq('id', id)).error);
 }
 
-/** An invoice is our fee plus the charges the customer refunds. */
-function invoiceAmounts(fd: FormData) {
+/** Our fees of a file, one by one. Their sum is the quote, so the limit on a discount works as before. */
+export async function saveFees(fd: FormData) {
+  await requireMe();
+  const id = str(fd, 'id')!;
+  const fees = [...FEES.map((n, i) => ({ n, a: num(fd, `fee_${i}`) ?? 0 })), ...[0, 1, 2].map((i) => ({ n: str(fd, `name_${i}`)?.slice(0, 80) ?? '', a: num(fd, `other_${i}`) ?? 0 }))].map((f) => ({ ...f, a: cents(f.a) })).filter((f) => f.a || (f.n && !FEES.includes(f.n)));
+  await act(fd, `/shipments/${id}?tab=money`, 'Our fees are saved.', async (sb) => {
+    if (!fees.length) return { message: 'Enter at least one fee.' };
+    if (fees.some((f) => !f.n || f.a <= 0)) return { message: 'Every fee needs a name and an amount above zero. Nothing was changed.' };
+    if (new Set(fees.map((f) => f.n.toLowerCase())).size < fees.length) return { message: 'The same fee is there twice. Nothing was changed.' };
+    const e = (await sb.from('shipments').update({ fee_lines: fees }).eq('id', id)).error;
+    return e ?? quoteWaits(sb, id, cents(fees.reduce((t, f) => t + f.a, 0)));
+  });
+}
+
+/** The disbursement fee agreed with a customer, in %. Empty: none. */
+export async function updateDisbursement(fd: FormData) {
+  const id = str(fd, 'id')!, pct = num(fd, 'disbursement_pct');
+  await act(fd, `/customers/${id}`, pct == null ? 'Saved: no disbursement fee for this customer.' : `Saved: ${pct}% of the outlay. Files that are not invoiced yet are worked out again.`, async (sb) => {
+    const { data, error } = await sb.from('customers').update({ disbursement_pct: pct }).eq('id', id).select('id');
+    return error ?? (data.length ? null : { message: 'You cannot change this customer.' });
+  });
+}
+
+/** An invoice is the outlay at cost, our fees, the disbursement fee of the customer and the VAT on those two. */
+async function invoiceAmounts(fd: FormData, shipmentId: string) {
   const fee = num(fd, 'fee') ?? 0, refund_amount = num(fd, 'refund_amount') ?? 0;
   if (fee < 0 || refund_amount < 0) go(backPath(fd), 'err', 'The amounts of an invoice cannot be below zero.');
-  return { amount: Math.round((fee + refund_amount) * 100) / 100, refund_amount };
+  const [file, settings] = await Promise.all([db().from('shipments').select('customers(disbursement_pct)').eq('id', shipmentId).maybeSingle(), loadSettings()]);
+  const vat_pct = billing(settings).vat, p = invoiceParts(cents(fee), cents(refund_amount), { vat: vat_pct, pct: file.data?.customers?.disbursement_pct ?? null });
+  return { amount: p.amount, refund_amount: p.outlay, disbursement_fee: p.disbursement, vat_pct, vat_amount: p.vat };
 }
 
 export async function addInvoice(fd: FormData) {
   const sid = str(fd, 'shipment_id')!;
   const no = str(fd, 'invoice_no');
-  const { amount, refund_amount } = invoiceAmounts(fd);
-  if (!no || !amount) go(backPath(fd), 'err', 'Invoice number and amount are needed.');
+  const parts = await invoiceAmounts(fd, sid);
+  if (!no || !parts.amount) go(backPath(fd), 'err', 'Invoice number and amount are needed.');
   await act(fd, `/shipments/${sid}?tab=money`, `Invoice ${no} saved.`, async (sb) => {
-    const { data, error: e } = await sb.from('invoices').insert({ shipment_id: sid, invoice_no: no, amount, refund_amount, ...inCurrency(fd), invoice_date: date(fd, 'invoice_date') ?? undefined, due_date: date(fd, 'due_date'), status: fd.get('issue') === 'yes' ? 'Issued' : 'Draft' }).select('status').single();
+    const { data, error: e } = await sb.from('invoices').insert({ shipment_id: sid, invoice_no: no, ...parts, ...inCurrency(fd), invoice_date: date(fd, 'invoice_date') ?? undefined, due_date: date(fd, 'due_date'), status: fd.get('issue') === 'yes' ? 'Issued' : 'Draft' }).select('status').single();
     return e ?? (data?.status === 'Draft' && fd.get('issue') === 'yes' ? INVOICE_WAITS : null);
   });
 }
@@ -570,7 +596,9 @@ export async function invoiceStep(fd: FormData) {
       return error ?? (data?.status === 'Draft' ? INVOICE_WAITS : null);
     }
     if (step === 'edit') {
-      const amounts = invoiceAmounts(fd);
+      const { data: inv } = await sb.from('invoices').select('shipment_id').eq('id', id).maybeSingle();
+      if (!inv) return { message: 'This invoice was not found.' };
+      const amounts = await invoiceAmounts(fd, inv.shipment_id);
       if (!amounts.amount) return { message: 'Enter the amount.' };
       // Only a draft: what the customer already received is not rewritten here.
       const { data, error } = await sb.from('invoices').update({ ...amounts, invoice_date: date(fd, 'invoice_date') ?? undefined, due_date: date(fd, 'due_date') }).eq('id', id).eq('status', 'Draft').select('shipment_id').maybeSingle();
@@ -949,6 +977,10 @@ export async function updateSetting(fd: FormData) {
       }
     }
     if (value == null) return { message: 'Enter a number. Nothing was changed.' };
+    if (key === 'billing') {
+      const b = value as { vat_pct: number; disbursement_min_pct: number; disbursement_max_pct: number };
+      if (b.vat_pct > 100 || b.disbursement_max_pct > 100 || b.disbursement_min_pct > b.disbursement_max_pct) return { message: 'Percentages go up to 100, and the lowest disbursement fee cannot be above the highest. Nothing was changed.' };
+    }
     return (await sb.from('settings').update({ value }).eq('key', key)).error;
   });
 }

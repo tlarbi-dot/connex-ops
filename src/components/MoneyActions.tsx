@@ -1,3 +1,5 @@
+import { feeOn, type Terms } from '@/lib/billing';
+import { InvoiceBoxes } from './InvoiceBoxes';
 import { paymentStep, cashStep, invoiceStep } from '@/app/actions';
 import { Field, Popover, Back } from './form';
 import { FileField } from './FileField';
@@ -68,16 +70,15 @@ export function CashActions({ c, meId, role, settings, back }: { c: CA; meId: st
   );
 }
 
-export function InvoiceActions({ i, role, back, waiting }: { role: Role; i: Pick<Tables<'invoices'>, 'id' | 'status' | 'amount' | 'refund_amount' | 'amount_paid' | 'invoice_date' | 'due_date'>; back: string; waiting?: boolean }) {
+export function InvoiceActions({ i, role, back, waiting, terms }: { terms?: Terms; role: Role; i: Pick<Tables<'invoices'>, 'id' | 'status' | 'amount' | 'refund_amount' | 'disbursement_fee' | 'vat_amount' | 'amount_paid' | 'invoice_date' | 'due_date'>; back: string; waiting?: boolean }) {
   return (
     <div className="actions-cell">
       {i.status === 'Draft' && waiting && <span className="xs muted">Waiting for approval</span>}
       {i.status === 'Draft' && !waiting && canWork(role, 'invoices') && <form action={invoiceStep}><Hidden id={i.id} step="issue" back={back} /><SubmitButton className="btn sm pri">Issue</SubmitButton></form>}
-      {i.status === 'Draft' && canWork(role, 'invoices') && (
+      {i.status === 'Draft' && terms && canWork(role, 'invoices') && (
         <Popover label="Edit">
           <form action={invoiceStep} className="stack"><Hidden id={i.id} step="edit" back={back} />
-            <Field label="Our fee" name="fee" type="number" min="0" defaultValue={Math.round((i.amount - i.refund_amount) * 100) / 100} />
-            <Field label="Charges the customer refunds" name="refund_amount" type="number" min="0" defaultValue={i.refund_amount} />
+            <InvoiceBoxes fee={feeOn(i)} outlay={i.refund_amount} terms={terms} />
             <Field label="Date" name="invoice_date" type="date" defaultValue={i.invoice_date} />
             <Field label="Due" name="due_date" type="date" defaultValue={i.due_date} />
             {waiting && <p className="xs muted">A change takes back the request that is waiting.</p>}

@@ -10,6 +10,8 @@ import { Empty, InGhs, Pill } from '@/components/ui';
 import { PaymentActions, CashActions, InvoiceActions } from '@/components/MoneyActions';
 import { canSeePrices, canWork } from '@/lib/roles';
 import { ledger } from '@/lib/ledger';
+import { billing, feeOn } from '@/lib/billing';
+import { InvoiceBoxes } from '@/components/InvoiceBoxes';
 import { CostLedger, Financials, lineName } from './Accounts';
 import type { Ctx } from './data';
 import { LimitRequests } from '@/components/LimitRequests';
@@ -25,7 +27,8 @@ export function MoneyTab({ me, file, names, people, here, settings }: Ctx) {
   const variance = Number(settings['cost_variance_pct'] ?? 10);
   const docs = file.docs.filter((d) => d.file_path).map((d) => ({ value: d.id, label: d.doc_type }));
   const waiting = new Set(file.limits.filter((q) => q.status === 'Waiting').map((q) => q.invoice_id));
-  const b = ledger(s, file.costs, file.pays, file.invoices), books = { b, s, role, here };
+  const terms = { vat: billing(settings).vat, pct: (s.customers as { disbursement_pct?: number | null } | null)?.disbursement_pct ?? null };
+  const b = ledger(s, file.costs, file.pays, file.invoices, terms), books = { b, s, role, here, terms };
   // Only what is really billed to us; an expected amount can still change.
   const toRefund = Math.round((b.refunded.actual - b.refunded.billed) * 100) / 100;
   const cost = new Map(b.lines.map((l) => [l.id, l])), open = b.lines.filter((l) => !l.waiting.length && !l.paid_on && l.left > 0);
@@ -44,20 +47,19 @@ export function MoneyTab({ me, file, names, people, here, settings }: Ctx) {
         <h2>Revenue: customer invoices</h2>
         {file.invoices.length > 0 && (
           <Table excel={`Invoices ${s.file_ref}`}>
-            <thead><tr><th>Invoice</th><th>Date</th><th>Due</th><th className="r">Our fee</th><th className="r">Refunded charges</th><th className="r">Total</th><th className="r">Received</th><th>Status</th><th /></tr></thead>
+            <thead><tr><th>Invoice</th><th>Date</th><th>Due</th><th className="r">Outlay</th><th className="r">Our fees</th><th className="r">Disbursement fee</th><th className="r">VAT</th><th className="r">Total</th><th className="r">Received</th><th>Status</th><th /></tr></thead>
             <tbody>{file.invoices.map((i) => (
               <tr key={i.id}>
                 <td className="mono">{i.invoice_no}</td><td>{fmtDate(i.invoice_date)}</td><td>{fmtDate(i.due_date)}</td>
-                <td className="r" {...x(Math.round((i.amount - i.refund_amount) * 100) / 100)}>{exact(i.amount - i.refund_amount, i.currency)}</td><td className="r" {...x(i.refund_amount)}>{i.refund_amount ? exact(i.refund_amount, i.currency) : '—'}</td>
+                {[i.refund_amount, feeOn(i), i.disbursement_fee, i.vat_amount].map((v, n) => <td key={n} className="r" {...x(v)}>{v ? exact(v, i.currency) : '—'}</td>)}
                 <td className="r" {...xMoney(i.amount, i.currency, i.fx_rate)}><b>{exact(i.amount, i.currency)}</b><InGhs v={i} /></td><td className="r" {...x(i.amount_paid)}>{exact(i.amount_paid, i.currency)}</td>
-                <td><Pill v={i.status} /></td><td><InvoiceActions i={i} role={role} back={here} waiting={waiting.has(i.id)} /></td>
+                <td><Pill v={i.status} /></td><td><InvoiceActions terms={terms} i={i} role={role} back={here} waiting={waiting.has(i.id)} /></td>
               </tr>))}</tbody>
           </Table>)}
         <form action={addInvoice} className="card sunk pad row end">
           <input type="hidden" name="shipment_id" value={s.id} /><Back to={here} />
           <Field label="Invoice no." name="invoice_no" required />
-          <Field label="Our fee" name="fee" type="number" min="0" defaultValue={b.fee.notInvoiced || null} />
-          <Field label="Refunded charges" name="refund_amount" type="number" min="0" defaultValue={toRefund > 0.005 ? toRefund : null} hint="Costs booked, not invoiced yet" />
+          <InvoiceBoxes fee={b.fee.notInvoiced || null} outlay={toRefund > 0.005 ? toRefund : null} terms={terms} outlayHint="Bills booked, not invoiced yet" />
           <CurrencyRate currency={s.currency} rate={s.fx_rate} rates={rates} />
           <Field label="Date" name="invoice_date" type="date" defaultValue={new Date().toISOString().slice(0, 10)} />
           <Field label="Due" name="due_date" type="date" />

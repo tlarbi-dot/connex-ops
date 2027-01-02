@@ -930,12 +930,41 @@ allowed('invoicing confirms a handover to them', await upd(inv, 'handovers', han
 
     // Invoices: our fee and refunded charges.
     const bill = (c, x) => c.from('invoices').insert({ shipment_id: aid, invoice_no: newId(), currency: 'USD', fx_rate: 10, status: 'Issued', ...x }).select().single();
-    refused('refunds cannot be more than the invoice', await bill(fin, { amount: 10, refund_amount: 11 }), /refund_within/);
+    refused('refunds cannot be more than the invoice', await bill(fin, { amount: 10, refund_amount: 11 }), /(refund|parts)_within/);
     let i = await bill(fin, { amount: 480, refund_amount: 480 }); a = await see(aid);
     check('charges alone are no revenue and no discount', i.data?.status === 'Issued' && a.invoiced_amount === null && a.margin === 755, JSON.stringify([i.error?.message, i.data?.status, a.invoiced_amount, a.margin]));
     i = await bill(fin, { amount: 900, refund_amount: 100 }); a = await see(aid); check('only the fee is revenue', a.invoiced_amount === 800, a.invoiced_amount);
     refused('the split of an issued invoice is fixed', await upd(fin, 'invoices', i.data.id, { refund_amount: 0 }), /already issued/);
     await upd(mgr, 'cost_lines', own.id, { archived: true }); a = await see(aid); check('no own cost left: the plan counts again', a.actual_cost === null && a.margin === 710, JSON.stringify([a.actual_cost, a.margin]));
+  }
+
+  // Outlay, inlay, VAT and the disbursement fee.
+  {
+    const cid = (await mgr.from('customers').insert({ name: `Outlay test ${newId()}` }).select('id').single()).data.id, set = (c, v2) => upd(c, 'customers', cid, { disbursement_pct: v2 });
+    for (const [n, c] of [['customer service', cs], ['an officer', off], ['a viewer', view]]) denied(`${n} cannot set a disbursement fee`, await set(c, 6));
+    refused('not below the range', await set(fin, 4), /from 5 to 7/); refused('nor above it', await set(mgr, 8), /from 5 to 7/); allowed('finance sets it', await set(fin, 5));
+    const fid = (await mgr.from('shipments').insert({ customer_id: cid, service_type: 'Import', currency: 'GHS', estimated_cost: 0, ...crew }).select('id').single()).data.id, now = () => see(fid);
+    allowed('the fees of a file', await upd(mgr, 'shipments', fid, { fee_lines: [{ n: 'Agency fee', a: 300 }, { n: 'Customs clearance fee', a: 700 }] }));
+    let f = await now(); check('their sum is the quote', f.quoted_amount === 1000, f.quoted_amount);
+    for (const [n, l] of [['no name', [{ n: '', a: 1 }]], ['below zero', [{ n: 'x', a: -1 }]], ['a text', [{ n: 'x', a: '1' }]], ['none', []], ['no list', { n: 'x' }]]) denied(`not fees with: ${n}`, await upd(mgr, 'shipments', fid, { fee_lines: l }));
+    for (const [n, c] of [['documentation', doc], ['customer service', cs], ['a clerk', clerk], ['a viewer', view]]) denied(`${n} cannot change our fees`, await upd(c, 'shipments', fid, { fee_lines: [{ n: 'x', a: 1 }] }));
+    const duty = (await doc.from('cost_lines').insert({ shipment_id: fid, category: 'Duty', currency: 'GHS', estimated_amount: 9000 }).select('id').single()).data;
+    f = await now(); check('the disbursement fee follows the outlay, no profit in the outlay itself', f.disbursement_fee === 450 && f.margin === 1450, JSON.stringify([f.disbursement_fee, f.margin]));
+    await upd(doc, 'cost_lines', duty.id, { actual_amount: 10000 }); check('the bill takes the place of the accrual', (await now()).disbursement_fee === 500);
+    await set(mgr, 6); f = await now(); check('a new agreement counts for open files', f.disbursement_fee === 600 && f.margin === 1600, JSON.stringify([f.disbursement_fee, f.margin]));
+    check('the views say the same', (await mgr.from('shipment_facts').select('revenue').eq('id', fid).single()).data.revenue === 1600);
+    await upd(mgr, 'shipments', fid, { disbursement_fee: 1 }); check('nobody types it', (await now()).disbursement_fee === 600);
+    await upd(mgr, 'shipments', fid, { quoted_amount: 1100 }); f = await now(); check('one amount typed instead: the split goes', f.fee_lines === null && f.quoted_amount === 1100);
+    await upd(mgr, 'shipments', fid, { fee_lines: [{ n: 'Agency fee', a: 1000 }] });
+    { const { data } = await clerk.rpc('field_files', { p_id: fid }); check('a field clerk sees none of it', data[0].fee_lines === null && data[0].disbursement_fee === null && (await clerk.rpc('field_customers', { p_id: cid })).data[0].disbursement_pct === null); }
+    const bill = (x) => fin.from('invoices').insert({ shipment_id: fid, invoice_no: newId(), currency: 'GHS', status: 'Issued', ...x }).select().single();
+    denied('wrong VAT is refused', await bill({ amount: 1100, vat_pct: 20, vat_amount: 100 })); denied('VAT on the outlay too', await bill({ amount: 1200, refund_amount: 1000, vat_pct: 20, vat_amount: 200 }));
+    let i = await bill({ amount: 10720, refund_amount: 10000, disbursement_fee: 600, vat_pct: 20, vat_amount: 120 }); f = await now();
+    check('outlay first: our fee still to come', i.data?.status === 'Issued' && f.invoiced_amount === null && f.margin === 1600, JSON.stringify([i.error?.message, i.data?.status, f.invoiced_amount, f.margin]));
+    i = await bill({ amount: 1200, vat_pct: 20, vat_amount: 200 }); f = await now();
+    check('all invoiced: revenue without VAT and outlay', i.data?.status === 'Issued' && f.invoiced_amount === 1600 && f.margin === 1600, JSON.stringify([i.error?.message, i.data?.status, f.invoiced_amount, f.margin]));
+    refused('the VAT of an issued invoice is fixed', await upd(fin, 'invoices', i.data.id, { vat_pct: 0, vat_amount: 0 }), /already issued/); refused('the disbursement fee too', await upd(fin, 'invoices', i.data.id, { disbursement_fee: 5 }), /already issued/);
+    await set(mgr, 7); check('an invoiced file keeps its fee', (await now()).disbursement_fee === 600);
   }
 }
 console.log(bad ? `${bad} FAILED` : 'all passed'); process.exit(bad ? 1 : 0);

@@ -3,8 +3,9 @@ import { notFound, redirect } from 'next/navigation';
 import { requireMe } from '@/lib/auth';
 import { db } from '@/lib/supabase/server';
 import { fmtDate, money } from '@/lib/format';
-import { updateCustomer } from '@/app/actions';
-import { Back } from '@/components/form';
+import { updateCustomer, updateDisbursement } from '@/app/actions';
+import { Back, Field } from '@/components/form';
+import { billing } from '@/lib/billing';
 import { PageHead, Empty, Pill, StageMini } from '@/components/ui';
 import { RateCard } from './RateCard';
 import { canPay, canSeePrices, canWork } from '@/lib/roles';
@@ -30,6 +31,7 @@ export default async function CustomerPage(props: { params: Promise<{ id: string
     sb.from('limit_requests').select(LIMIT_REQUEST).eq('customer_id', params.id).eq('kind', 'Credit terms').in('status', ['Waiting', 'Approved', 'Rejected']).order('created_at', { ascending: false }).limit(20),
   ]));
   if (!c) notFound();
+  const terms = billing(settings);
   return (
     <>
       <PageHead art="customers" title={c.name} crumb={<Link href="/customers">Customers</Link>} sub={<span className="row"><Pill v={c.risk_rating}>{c.risk_rating} risk</Pill>{c.prepayment_required && <Pill cls="warn">Prepayment required</Pill>}</span>} />
@@ -39,6 +41,9 @@ export default async function CustomerPage(props: { params: Promise<{ id: string
         {!files.length ? <Empty>No files yet.</Empty> : (
           <Table excel={`Files of ${c.name}`}><thead><tr><th>File</th><th>Cargo</th><th>Stage</th><th>ETA</th><th className="r">Margin</th></tr></thead>
             <tbody>{files.map((f) => <tr key={f.id} className="hover"><td><Link className="mono go" href={`/shipments/${f.id}`}>{f.file_ref}</Link></td><td className="wrap">{f.cargo_description ?? '—'}</td><td><StageMini status={f.status} /> <span className="small">{f.status}</span></td><td>{fmtDate(f.eta)}</td><td className="r" {...xMoney(f.margin, f.currency, f.fx_rate)}>{money(f.margin, f.currency)}</td></tr>)}</tbody></Table>)}</section>
+      {canPay(me.profile.role) && <form action={updateDisbursement} className="card pad stack" id="disbursement"><input type="hidden" name="id" value={c.id} /><Back to={`/customers/${c.id}`} />
+        <div><h2>Disbursement fee</h2><p className="small muted">Our fee for paying duty, shipping line and other outlay beforehand, as agreed with this customer. It comes on top of the outlay, with VAT.</p></div>
+        <div className="row end"><Field label={`% of the outlay (${terms.min} to ${terms.max})`} name="disbursement_pct" type="number" min="0" defaultValue={c.disbursement_pct} hint="Empty: no fee agreed" /><SubmitButton className="btn pri">Save fee</SubmitButton></div></form>}
       {canPay(me.profile.role) && <RateCard id={c.id} card={c.rate_card} currency={formDefaults(settings).currency} />}
       {canWork(me.profile.role, 'customers') && <form action={updateCustomer} className="card pad stack"><input type="hidden" name="id" value={c.id} /><Back to={`/customers/${c.id}`} /><h2>Details</h2><CustomerFields c={c} /><div><SubmitButton className="btn pri">Save customer</SubmitButton></div></form>}
     </>

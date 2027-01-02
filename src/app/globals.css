@@ -801,3 +801,9 @@ legend.h2 { font-size: 18px; }
   .qline > button { position: absolute; top: 6px; right: 6px; }
 }
 @media (max-width: 699px) { .qsum { grid-template-columns: repeat(2, minmax(0, 1fr)); } .qmark { margin-left: 0; } }
+
+/* The parts of an invoice that the app works out, next to the boxes. */
+.invoice-sum { flex-basis: 100%; grid-template-columns: minmax(0, 360px) max-content; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface, #fff); }
+.invoice-sum dd { text-align: right; font-variant-numeric: tabular-nums; }
+/* Six boxes next to each other: an amount with cents stays on one line. */
+@media (min-width: 1251px) and (max-width: 1600px) { .sums .sum dt + dd { font-size: 17px; letter-spacing: -.2px; } }

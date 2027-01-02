@@ -28,9 +28,10 @@ const RULES: Record<string, { t: string; below?: boolean }> = {
   'thresholds.margin': { t: 'Customer margin on Finance (%)', below: true },
   sla_targets: { t: 'Service targets' },
   'thresholds.invoice_overdue': { t: 'Customer invoice: days overdue' },
+  billing: { t: 'VAT and disbursement fee (%)' },
   invoicing_days_after_delivery: { t: 'Days allowed from delivery to invoice (files without customs clearance)' },
 };
-const TARGETS: Record<string, string> = { boe_hours: 'BOE assessed (hours)', clearance_hours: 'Clear after trucks (hours)', arrival_to_clear_days: 'Arrival to cleared (days)', permit_days: 'Permits (days)', invoice_hours: 'Invoice after clearing (hours)', idle_days: 'Idle file (days)', arrival_window_days: 'Arriving soon (days)', default_free_days: 'Standard free days', on_time_pct: 'On-time goal (%)' };
+const TARGETS: Record<string, string> = { boe_hours: 'BOE assessed (hours)', clearance_hours: 'Clear after trucks (hours)', arrival_to_clear_days: 'Arrival to cleared (days)', permit_days: 'Permits (days)', invoice_hours: 'Invoice after clearing (hours)', idle_days: 'Idle file (days)', arrival_window_days: 'Arriving soon (days)', default_free_days: 'Standard free days', on_time_pct: 'On-time goal (%)', vat_pct: 'VAT on our fees', disbursement_min_pct: 'Lowest disbursement fee', disbursement_max_pct: 'Highest disbursement fee' };
 const boxLabel = (k: string, below?: boolean) => (TARGETS[k] ? TARGETS[k] : /^[A-Z]{3}$/.test(k) ? `1 ${k} =` : `${k.startsWith('amber') ? 'Amber' : 'Red'} ${below ? 'below' : 'at'}`);
 const HOW: Record<string, string> = {
   'authority.payment_request': 'The largest payment this role may approve.',

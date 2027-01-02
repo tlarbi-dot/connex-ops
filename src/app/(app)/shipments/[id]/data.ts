@@ -3,7 +3,7 @@ import { db } from '@/lib/supabase/server';
 import type { Me, Profile } from '@/lib/auth';
 import { invoiceStatus, cashStatus, loadSteps, noPrices, ok, LIMIT_REQUEST } from '@/lib/data';
 
-const CUSTOMER = 'id, name, risk_rating, prepayment_required, credit_terms_days';
+const CUSTOMER = 'id, name, risk_rating, prepayment_required, credit_terms_days, disbursement_pct';
 
 /** The file for a Field Clerk: the same row and customer, without the amounts. */
 async function withoutPrices(id: string) {
@@ -13,7 +13,7 @@ async function withoutPrices(id: string) {
   const c = await sb.rpc('field_customers', { p_id: s.data.customer_id }).select(CUSTOMER).maybeSingle();
   return { data: { ...s.data, customers: c.data }, error: c.error };
 }
-const withPrices = (id: string) => db().from('shipments').select('*, customers(id, name, risk_rating, prepayment_required, credit_terms_days, rate_card)').eq('id', id).maybeSingle();
+const withPrices = (id: string) => db().from('shipments').select('*, customers(id, name, risk_rating, prepayment_required, credit_terms_days, disbursement_pct, rate_card)').eq('id', id).maybeSingle();
 
 export async function loadFile(id: string) {
   const sb = db(), hide = await noPrices();
