@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { due, expired, lineSum, nextStep, totals, winRate, type Line } from '../src/lib/quotation/parts';
+import { due, expired, lineSum, nextStep, priceFor, rateOld, totals, winRate, type Line } from '../src/lib/quotation/parts';
 
 const line = (x: Partial<Line> = {}): Line => ({ d: 'Agency fee', qty: 1, price: 100, cost: 60, cc: 'USD', cr: 10, tx: true, ...x });
 const q = (x = {}) => ({ status: 'Sent', requested_on: '2027-01-01', sent_on: '2027-01-02', valid_until: '2027-01-20', follow_up_on: '2027-01-05', decided_on: null, ...x }) as Parameters<typeof due>[0];
@@ -27,4 +27,13 @@ test('what to do next', () => {
 });
 test('win rate counts answers only', () => {
   assert.deepEqual(winRate([{ status: 'Accepted' }, { status: 'Declined' }, { status: 'Sent' }, { status: 'Accepted' }, { status: 'Draft' }]), { won: 2, all: 3, pct: (2 / 3) * 100 });
+});
+test('markup is on top of our cost, margin is a part of the price', () => {
+  assert.deepEqual([priceFor(100, 20, 'markup'), priceFor(100, 20, 'margin'), priceFor(0, 20, 'margin'), priceFor(1.1, 10, 'markup')], [120, 125, 0, 1.21]);
+  assert.equal(priceFor(100, 33, 'margin'), 149.26);   // never below the margin that was asked
+  assert.deepEqual([priceFor(100, 100, 'margin'), priceFor(100, -1, 'markup'), priceFor(100, 150, 'markup')], [null, null, 250]);
+});
+test('a rate is out of date after its last day', () => {
+  const r = { status: 'Received', valid_until: '2027-01-10' };
+  assert.deepEqual([rateOld(r, '2027-01-10'), rateOld(r, '2027-01-11'), rateOld({ ...r, status: 'Waiting' }, '2027-02-01'), rateOld({ ...r, valid_until: null }, '2027-02-01')], [false, true, false, false]);
 });

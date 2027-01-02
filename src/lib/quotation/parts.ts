@@ -3,7 +3,19 @@ import { addDays } from '../forecast';
 
 export type Quotation = Tables<'quotations'>;
 /** One line: what the client pays (price) and what it costs us (cost, in its own currency cc at cr GHS). An empty cost is not known yet. */
-export interface Line { d: string; unit?: string | null; qty: number; price: number; cost: number | null; cc: string; cr: number; tx: boolean }
+export interface Line { d: string; unit?: string | null; qty: number; price: number; cost: number | null; cc: string; cr: number; tx: boolean; /** Who gave us the rate. Never on the paper of the client. */ s?: string | null; /** The supplier rate it was taken from. */ r?: string | null }
+
+export type Supplier = Tables<'rate_suppliers'>;
+export type SupplierRate = Tables<'supplier_rates'>;
+/** One line of what a supplier charges, in the currency of their rate. */
+export interface RateLine { d: string; unit?: string | null; qty: number; cost: number }
+export const rateLines = (r: Pick<SupplierRate, 'lines'>) => (Array.isArray(r.lines) ? r.lines : []) as unknown as RateLine[];
+export const KINDS = ['Company', 'Individual'] as const;
+export const RATE_STATUS = ['Waiting', 'Received', 'No rate'] as const;
+export const INCOTERMS = [['EXW', 'Ex Works'], ['FCA', 'Free Carrier'], ['FAS', 'Free Alongside Ship'], ['FOB', 'Free On Board'], ['CFR', 'Cost and Freight'], ['CIF', 'Cost, Insurance and Freight'], ['CPT', 'Carriage Paid To'], ['CIP', 'Carriage and Insurance Paid To'], ['DAP', 'Delivered At Place'], ['DPU', 'Delivered at Place Unloaded'], ['DDP', 'Delivered Duty Paid']].map(([value, t]) => ({ value: value!, label: `${value} · ${t}` }));
+export const incotermName = (v: string | null) => INCOTERMS.find((i) => i.value === v)?.label.replace(' · ', ' - ') ?? null;
+/** Names offered while typing what a supplier charges. Anything else can be typed. */
+export const RATE_ITEMS = ['Pick-up at the factory', 'Export clearance', 'Origin terminal charges', 'Origin documentation', 'Ocean freight', 'Air freight', 'Insurance', 'Destination charges', 'Haulage', 'Agency fee'];
 
 /** The database refuses more. */
 export const MAX_LINES = 40;
@@ -29,6 +41,15 @@ export function totals(lines: Line[], currency: string, fx: number, taxPct: numb
   const tax = r2((taxed * taxPct) / 100), profit = r2(price - cost);
   return { price, cost, tax, total: r2(price + tax), profit, margin: marginOf(price, cost), unknown: s.filter((l) => l.cost == null).length };
 }
+/** markup = a part on top of our cost (100 + 20% = 120). margin = a part of the price (20% of 125). */
+export type How = 'markup' | 'margin';
+/** The price for the client of something that costs us this much, never rounded down. Nothing when the percent makes no sense. */
+export function priceFor(cost: number, percent: number, how: How) {
+  if (!(percent >= 0) || (how === 'margin' && percent >= 100) || percent > 1000) return null;
+  return Math.ceil(Number(((how === 'markup' ? cost * (1 + percent / 100) : cost / (1 - percent / 100)) * 100).toPrecision(13)) - 1e-6) / 100 + 0;   // + 0: never -0
+}
+/** A received rate past its last day. */
+export const rateOld = (r: Pick<SupplierRate, 'status' | 'valid_until'>, today: string) => r.status === 'Received' && !!r.valid_until && r.valid_until < today;
 /** Profit as a part of the price, in percent. */
 export const marginOf = (price: number, cost: number) => (price > 0 ? ((price - cost) / price) * 100 : null);
 export const pct = (v: number | null) => (v == null ? '—' : `${v.toFixed(1)}%`);

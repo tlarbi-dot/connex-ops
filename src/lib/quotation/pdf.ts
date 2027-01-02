@@ -3,7 +3,7 @@ import { PDFDocument, PDFName, PDFString, type PDFPage } from 'pdf-lib';
 import { exact, fmtDate } from '@/lib/format';
 import type { Company } from '@/lib/waybill/parts';
 import { INK, LINE, lines as wrap, makeKit, NAVY, ORANGE, SOFT, TINT, WHITE, write } from '@/lib/waybill/pdf';
-import { linesOf, lineSum, totals, type Quotation } from './parts';
+import { incotermName, linesOf, lineSum, totals, type Quotation } from './parts';
 
 const L = 36, W = 523, R = L + W, FOOT = 48;
 const plain = (t?: string | null) => (t ?? '').normalize('NFC').replace(/\r/g, '').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ').trim();
@@ -46,7 +46,7 @@ export async function quotationPdf(q: Quotation, by: string | null, co: Company,
   y = Math.min(y, ry) - 12;
 
   // The job
-  const job = ([['Service', q.service], ['From', q.route_from], ['To', q.route_to], ['Cargo', q.cargo], ['Containers / volume', q.volume]] as [string, string | null][]).filter(([, v]) => plain(v));
+  const job = ([['Service', q.service], ['From', q.route_from], ['To', q.route_to], ['Incoterm', incotermName(q.incoterm)], ['Cargo', q.cargo], ['Containers / volume', q.volume]] as [string, string | null][]).filter(([, v]) => plain(v));
   for (const [a, b] of job) {
     const ls = wrap(plain(b), k.regular, 9, W - 128), h = Math.max(18, ls.length * 12 + 6); need(h);
     p!.drawRectangle({ x: L, y: y - h, width: 116, height: h, color: TINT, borderColor: LINE, borderWidth: 0.5 }); p!.drawRectangle({ x: L + 116, y: y - h, width: W - 116, height: h, borderColor: LINE, borderWidth: 0.5 });

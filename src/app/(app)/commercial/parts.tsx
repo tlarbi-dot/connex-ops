@@ -23,6 +23,8 @@ export async function Team({ back }: { back: string }) {
         {others.length ? <div className="stack xs-gap">{others.map((p) => <label key={p.id} className="row"><input type="checkbox" name="people" value={p.id} defaultChecked={team.includes(p)} />{p.full_name} <span className="xs muted">{p.role}</span></label>)}</div> : <p className="small muted">There is nobody else to choose yet.</p>}
         <SubmitButton className="btn acc">Save</SubmitButton></form></Popover>);
 }
+/** Where a supplier is and how to reach them, on one line. */
+export const about = (s: { country: string | null; contact: string | null; email: string | null; phone: string | null }) => [s.country, s.contact, s.phone, s.email].filter(Boolean).join(' · ');
 export const QuoteStatus = ({ q, today }: { q: Quotation; today: string }) => <Pill v={expired(q, today) ? 'Expired' : q.status} />;
 export const PdfButtons = ({ q, small }: { q: Pick<Quotation, 'id' | 'quote_no' | 'price_total'>; small?: boolean }) => q.price_total <= 0 ? null : <>
   <a className={`btn ${small ? 'sm' : 'acc'}`} href={quotePath(q.id, 'download')} aria-label={`Download ${q.quote_no}`}><Icon name="download" size={small ? 16 : 18} />{small ? 'PDF' : 'Download PDF'}</a>

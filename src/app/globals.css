@@ -785,7 +785,8 @@ legend.h2 { font-size: 18px; }
 .qhead { font-size: 13px; color: var(--ink-soft); font-weight: 500; }
 .qcost { display: grid; grid-template-columns: 82px minmax(0, 1fr); gap: 4px; }
 .qpct { display: block; } .ql { display: none; }
-.qmark { margin-left: auto; } .qmark .input { width: 64px; }
+.qmark { margin-left: auto; } .qmark .input { width: 64px; } .qmark select.input { width: auto; } .qfrom { min-height: 36px; font-size: 13px; }
+.rline { grid-template-columns: minmax(150px, 1fr) 120px 90px 150px 150px 36px; }
 .qsum { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .qsum > div { display: grid; align-content: start; gap: 2px; padding: 12px 16px; border-radius: 10px; background: var(--ground); font-size: 14px; }
 .qsum b { font-size: 20px; line-height: 28px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; } .qsum small { font-size: 13px; color: var(--ink-soft); }
@@ -796,6 +797,7 @@ legend.h2 { font-size: 18px; }
   .qline { grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 12px; border: 1px solid var(--line); border-radius: 10px; position: relative; align-items: end; }
   .qline > :nth-child(1) { grid-column: 1 / -1; padding-right: 44px; } .qline > :nth-child(4), .qline > :nth-child(2), .qline > :nth-child(5) { grid-column: span 2; }
   .qline > :nth-child(3) { grid-column: span 2; } .qline > :nth-child(6), .qline > :nth-child(7) { grid-column: span 2; text-align: left; }
+  .rline > :nth-child(4), .rline > :nth-child(5) { grid-column: span 2; }
   .qline > button { position: absolute; top: 6px; right: 6px; }
 }
 @media (max-width: 699px) { .qsum { grid-template-columns: repeat(2, minmax(0, 1fr)); } .qmark { margin-left: 0; } }

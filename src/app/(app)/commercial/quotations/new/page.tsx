@@ -17,5 +17,5 @@ export default async function NewQuotation() {
   if (!canWrite(me.role)) return <>{head}<section className="card"><Empty icon="lock">Your role can view but not change.</Empty></section></>;
   const [lists, terms] = await Promise.all([formLists(me.id), lastTerms()]);
   return <>{head}<QuoteForm action={saveQuotation} rates={ratesOf(settings)} {...lists} back="/commercial/quotations/new"
-    q={{ client: '', contact: null, email: null, phone: null, officer_id: me.id, requested_on: inDays(0), valid_until: inDays(14), service: null, route_from: null, route_to: null, cargo: null, volume: null, currency: 'GHS', fx_rate: 1, tax_pct: 0, lines: [], terms, notes: null }} /></>;
+    q={{ client: '', contact: null, email: null, phone: null, officer_id: me.id, requested_on: inDays(0), valid_until: inDays(14), service: null, route_from: null, route_to: null, incoterm: null, cargo: null, volume: null, currency: 'GHS', fx_rate: 1, tax_pct: 0, lines: [], terms, notes: null }} /></>;
 }

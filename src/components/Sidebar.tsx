@@ -44,6 +44,7 @@ export function Sidebar({ me, counts, monthly, forecast, commercial, chase }: { 
         {commercial && (
           <NavGroup label="Commercial" paths={['/commercial']} badge={chase} hot>
             {item('/commercial/quotations', 'tasks', 'Quotations')}
+            {item('/commercial/rates', 'vessel', 'Supplier rates')}
             {item('/commercial/tracker', 'clock', 'Quotation tracker', chase, true)}
           </NavGroup>
         )}

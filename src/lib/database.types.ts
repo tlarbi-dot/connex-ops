@@ -823,14 +823,14 @@ isOneToOne: false
                   ]
                 },"quotations": {
                   Row: {
-                    "archived": boolean,"cargo": string | null,"client": string,"contact": string | null,"cost_total": number,"created_at": string,"created_by": string | null,"currency": string,"customer_id": string | null,"decided_note": string | null,"decided_on": string | null,"email": string | null,"follow_up_on": string | null,"fx_rate": number,"id": string,"lines": NonNullable<Json>,"notes": string | null,"officer_id": string | null,"phone": string | null,"price_total": number,"quote_no": string,"requested_on": string,"revision": number,"route_from": string | null,"route_to": string | null,"sent_on": string | null,"service": string | null,"status": string,"tax_pct": number,"tax_total": number,"terms": string | null,"updated_at": string,"updated_by": string | null,"valid_until": string | null,"volume": string | null
+                    "archived": boolean,"cargo": string | null,"client": string,"contact": string | null,"cost_total": number,"created_at": string,"created_by": string | null,"currency": string,"customer_id": string | null,"decided_note": string | null,"decided_on": string | null,"email": string | null,"follow_up_on": string | null,"fx_rate": number,"id": string,"incoterm": string | null,"lines": NonNullable<Json>,"notes": string | null,"officer_id": string | null,"phone": string | null,"price_total": number,"quote_no": string,"requested_on": string,"revision": number,"route_from": string | null,"route_to": string | null,"sent_on": string | null,"service": string | null,"status": string,"tax_pct": number,"tax_total": number,"terms": string | null,"updated_at": string,"updated_by": string | null,"valid_until": string | null,"volume": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "archived"?: boolean,"cargo"?: string | null,"client": string,"contact"?: string | null,"cost_total"?: number,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"customer_id"?: string | null,"decided_note"?: string | null,"decided_on"?: string | null,"email"?: string | null,"follow_up_on"?: string | null,"fx_rate"?: number,"id"?: string,"lines"?: NonNullable<Json>,"notes"?: string | null,"officer_id"?: string | null,"phone"?: string | null,"price_total"?: number,"quote_no": string,"requested_on"?: string,"revision"?: number,"route_from"?: string | null,"route_to"?: string | null,"sent_on"?: string | null,"service"?: string | null,"status"?: string,"tax_pct"?: number,"tax_total"?: number,"terms"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"valid_until"?: string | null,"volume"?: string | null
+                    "archived"?: boolean,"cargo"?: string | null,"client": string,"contact"?: string | null,"cost_total"?: number,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"customer_id"?: string | null,"decided_note"?: string | null,"decided_on"?: string | null,"email"?: string | null,"follow_up_on"?: string | null,"fx_rate"?: number,"id"?: string,"incoterm"?: string | null,"lines"?: NonNullable<Json>,"notes"?: string | null,"officer_id"?: string | null,"phone"?: string | null,"price_total"?: number,"quote_no": string,"requested_on"?: string,"revision"?: number,"route_from"?: string | null,"route_to"?: string | null,"sent_on"?: string | null,"service"?: string | null,"status"?: string,"tax_pct"?: number,"tax_total"?: number,"terms"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"valid_until"?: string | null,"volume"?: string | null
                   }
                   Update: {
-                    "archived"?: boolean,"cargo"?: string | null,"client"?: string,"contact"?: string | null,"cost_total"?: number,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"customer_id"?: string | null,"decided_note"?: string | null,"decided_on"?: string | null,"email"?: string | null,"follow_up_on"?: string | null,"fx_rate"?: number,"id"?: string,"lines"?: NonNullable<Json>,"notes"?: string | null,"officer_id"?: string | null,"phone"?: string | null,"price_total"?: number,"quote_no"?: string,"requested_on"?: string,"revision"?: number,"route_from"?: string | null,"route_to"?: string | null,"sent_on"?: string | null,"service"?: string | null,"status"?: string,"tax_pct"?: number,"tax_total"?: number,"terms"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"valid_until"?: string | null,"volume"?: string | null
+                    "archived"?: boolean,"cargo"?: string | null,"client"?: string,"contact"?: string | null,"cost_total"?: number,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"customer_id"?: string | null,"decided_note"?: string | null,"decided_on"?: string | null,"email"?: string | null,"follow_up_on"?: string | null,"fx_rate"?: number,"id"?: string,"incoterm"?: string | null,"lines"?: NonNullable<Json>,"notes"?: string | null,"officer_id"?: string | null,"phone"?: string | null,"price_total"?: number,"quote_no"?: string,"requested_on"?: string,"revision"?: number,"route_from"?: string | null,"route_to"?: string | null,"sent_on"?: string | null,"service"?: string | null,"status"?: string,"tax_pct"?: number,"tax_total"?: number,"terms"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"valid_until"?: string | null,"volume"?: string | null
                   }
                   Relationships: [
                     {
@@ -853,6 +853,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     },{
       foreignKeyName: "quotations_updated_by_fkey"
+      columns: ["updated_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"rate_suppliers": {
+                  Row: {
+                    "archived": boolean,"contact": string | null,"country": string | null,"created_at": string,"created_by": string | null,"email": string | null,"id": string,"kind": string,"name": string,"notes": string | null,"phone": string | null,"updated_at": string,"updated_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "archived"?: boolean,"contact"?: string | null,"country"?: string | null,"created_at"?: string,"created_by"?: string | null,"email"?: string | null,"id"?: string,"kind"?: string,"name": string,"notes"?: string | null,"phone"?: string | null,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Update: {
+                    "archived"?: boolean,"contact"?: string | null,"country"?: string | null,"created_at"?: string,"created_by"?: string | null,"email"?: string | null,"id"?: string,"kind"?: string,"name"?: string,"notes"?: string | null,"phone"?: string | null,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "rate_suppliers_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "rate_suppliers_updated_by_fkey"
       columns: ["updated_by"]
 isOneToOne: false
       referencedRelation: "profiles"
@@ -985,6 +1011,44 @@ isOneToOne: false
       referencedColumns: ["id"]
     },{
       foreignKeyName: "shipments_updated_by_fkey"
+      columns: ["updated_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"supplier_rates": {
+                  Row: {
+                    "archived": boolean,"asked_on": string,"created_at": string,"created_by": string | null,"currency": string,"id": string,"incoterm": string | null,"lines": NonNullable<Json>,"notes": string | null,"quotation_id": string,"received_on": string | null,"status": string,"supplier_id": string,"total": number,"transit": string | null,"updated_at": string,"updated_by": string | null,"valid_until": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "archived"?: boolean,"asked_on"?: string,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"id"?: string,"incoterm"?: string | null,"lines"?: NonNullable<Json>,"notes"?: string | null,"quotation_id": string,"received_on"?: string | null,"status"?: string,"supplier_id": string,"total"?: number,"transit"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"valid_until"?: string | null
+                  }
+                  Update: {
+                    "archived"?: boolean,"asked_on"?: string,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"id"?: string,"incoterm"?: string | null,"lines"?: NonNullable<Json>,"notes"?: string | null,"quotation_id"?: string,"received_on"?: string | null,"status"?: string,"supplier_id"?: string,"total"?: number,"transit"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"valid_until"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "supplier_rates_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "supplier_rates_quotation_id_fkey"
+      columns: ["quotation_id"]
+isOneToOne: false
+      referencedRelation: "quotations"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "supplier_rates_supplier_id_fkey"
+      columns: ["supplier_id"]
+isOneToOne: false
+      referencedRelation: "rate_suppliers"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "supplier_rates_updated_by_fkey"
       columns: ["updated_by"]
 isOneToOne: false
       referencedRelation: "profiles"
