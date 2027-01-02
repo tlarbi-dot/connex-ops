@@ -81,6 +81,8 @@ export async function login(fd: FormData) {
     await sb.auth.signOut();
     go('/login', 'err', 'Your account is not active yet. Ask the Operations Manager to activate it.');
   }
+  const { data: step } = await sb.rpc('sign_in_step');
+  if (step !== 'ok') redirect('/login/code');
   redirect(homeOf(p.role));
 }
 

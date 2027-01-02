@@ -15,7 +15,8 @@
     "reader": "node scripts/copy-reader.mjs",
     "predev": "npm run -s reader",
     "prebuild": "npm run -s reader",
-    "test:security": "node --env-file=.env.local tests/security.mjs"
+    "test:security": "node --env-file=.env.local tests/security.mjs",
+    "test:code": "node --env-file=.env.local tests/sign-in-code.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.25.0",

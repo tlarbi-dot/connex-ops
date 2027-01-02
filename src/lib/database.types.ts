@@ -1510,6 +1510,12 @@ isOneToOne: false
 "is_managing_director":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
+"sign_in_step":
+{ Args: never; Returns: string },
+"sign_in_codes":
+{ Args: never; Returns: string[] },
+"reset_sign_in_code":
+{ Args: { "p_profile_id": string }; Returns: undefined },
 "log_password_reset":
 { Args: { "p_profile_id": string }; Returns: undefined
                            },

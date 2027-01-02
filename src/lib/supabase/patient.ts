@@ -1,7 +1,7 @@
 /** How long to wait for one answer from the database. */
 export const WAIT = 8000;
 /** Functions that only read, although they are called with POST. */
-const READS = /\/rest\/v1\/rpc\/(field_files|field_customers|field_trucks)$/;
+const READS = /\/rest\/v1\/rpc\/(field_files|field_customers|field_trucks|sign_in_step|sign_in_codes)$/;
 const BUSY = new Set([502, 503, 504, 520, 521, 522, 523, 524]);
 
 /**

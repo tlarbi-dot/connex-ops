@@ -242,6 +242,14 @@ The page **Waybill (CMR)** holds the proof of delivery of every truck, in the la
 - Statuses: Draft, Printed, Signed, Cancelled. Nothing is deleted. A cancelled truck cancels its waybill.
 - Everyone reads and prints waybills (they hold no prices). Whoever may change papers fills them in. Managers set the company numbers and the days for claims.
 
+## Sign-in code
+
+- A second lock: after the password, a 6-number code from an authenticator app on the phone (Google or Microsoft Authenticator, free). Connect it on **Your account**. Each person can connect two phones, so one is a spare.
+- The Managing Director can require it from everybody in **Staff & logins**, after connecting their own phone. People without a phone connect one at their next click.
+- Lost phone: a manager presses **Reset code** beside the name. Only a Managing Director can reset another Managing Director.
+- The database checks the code too (`sign_in_step()`): with the password alone, no table, paper or function gives anything. Requires the authenticator app switched on in Supabase under Authentication > Multi-Factor.
+- Do not switch on CAPTCHA in Supabase: the sign-in page does not support it yet, so nobody could sign in.
+
 ## Dates and Excel
 
 - Dates read DD/MM/YYYY everywhere, whatever the language of the computer or phone. Type them (05/01/2027 or 5/1/27, day first) or use the calendar button. Times are Ghana time (GMT).
@@ -260,6 +268,7 @@ The look of every screen follows `DESIGN.md`. `REVIEW.md` lists every feature an
 | `npm run typecheck` | Type check |
 | `npm test` | Tests of the document and Excel readers, dates and exchange rates |
 | `npm run test:security` | Tries to break the permission rules through the API. Local stack only |
+| `npm run test:code` | The same for the sign-in code. Local stack only |
 
 A nightly job in the database marks unpaid invoices and unretired cash as overdue, if the `pg_cron` extension is available. The screens work this out themselves, so nothing breaks without it.
 
